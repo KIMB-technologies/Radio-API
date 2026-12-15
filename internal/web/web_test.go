@@ -1,0 +1,134 @@
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func newHandler(t *testing.T, allowRegister bool) http.Handler {
+	t.Helper()
+	h, err := New(Options{AllowRegister: allowRegister})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func get(t *testing.T, h http.Handler, path string, header map[string]string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestPagesRender(t *testing.T) {
+	h := newHandler(t, true)
+	for _, path := range []string{"/app/", "/app/admin", "/app/login"} {
+		rec := get(t, h, path, nil)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d", path, rec.Code)
+			continue
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
+			t.Errorf("%s: CSP = %q", path, csp)
+		}
+		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: missing nosniff", path)
+		}
+		if !strings.Contains(rec.Header().Get("Content-Type"), "text/html") {
+			t.Errorf("%s: content type %q", path, rec.Header().Get("Content-Type"))
+		}
+		if strings.Contains(rec.Body.String(), "<script>") {
+			t.Errorf("%s: contains an inline script, which the CSP forbids", path)
+		}
+	}
+	if rec := get(t, h, "/app/nope", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("/app/nope: status %d", rec.Code)
+	}
+}
+
+func TestLanguageSelection(t *testing.T) {
+	h := newHandler(t, false)
+
+	rec := get(t, h, "/app/login", map[string]string{"Accept-Language": "de-DE,de;q=0.9,en;q=0.5"})
+	if !strings.Contains(rec.Body.String(), `<html lang="de">`) {
+		t.Error("Accept-Language de: page is not German")
+	}
+
+	rec = get(t, h, "/app/login?lang=de", map[string]string{"Accept-Language": "en"})
+	if !strings.Contains(rec.Body.String(), `<html lang="de">`) {
+		t.Error("?lang=de: page is not German")
+	}
+	var set bool
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == langCookie && c.Value == "de" {
+			set = true
+		}
+	}
+	if !set {
+		t.Error("?lang=de did not set the language cookie")
+	}
+
+	rec = get(t, h, "/app/login", map[string]string{"Accept-Language": "en"}, &http.Cookie{Name: langCookie, Value: "de"})
+	if !strings.Contains(rec.Body.String(), `<html lang="de">`) {
+		t.Error("language cookie should win over Accept-Language")
+	}
+
+	rec = get(t, h, "/app/login", map[string]string{"Accept-Language": "fr"})
+	if !strings.Contains(rec.Body.String(), `<html lang="en">`) {
+		t.Error("unsupported language should fall back to en")
+	}
+}
+
+func TestI18nScriptBlockIsJSON(t *testing.T) {
+	rec := get(t, newHandler(t, false), "/app/", nil)
+	match := regexp.MustCompile(`(?s)<script type="application/json" id="i18n">(.*?)</script>`).FindStringSubmatch(rec.Body.String())
+	if match == nil {
+		t.Fatal("i18n JSON block not found")
+	}
+	var msgs map[string]string
+	if err := json.Unmarshal([]byte(match[1]), &msgs); err != nil {
+		t.Fatalf("i18n block is not valid JSON: %v", err)
+	}
+	if msgs["app.title"] != "Radio-API" {
+		t.Errorf("app.title = %q", msgs["app.title"])
+	}
+}
+
+func TestRegisterFormOnlyWhenAllowed(t *testing.T) {
+	with := get(t, newHandler(t, true), "/app/login", nil).Body.String()
+	if !strings.Contains(with, `id="register-form"`) {
+		t.Error("register form missing while registration is allowed")
+	}
+	without := get(t, newHandler(t, false), "/app/login", nil).Body.String()
+	if strings.Contains(without, `id="register-form"`) {
+		t.Error("register form shown while registration is disabled")
+	}
+}
+
+func TestStaticFiles(t *testing.T) {
+	h := newHandler(t, false)
+	for path, typ := range map[string]string{
+		"/app/static/app.js":  "javascript",
+		"/app/static/app.css": "text/css",
+	} {
+		rec := get(t, h, path, nil)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status %d", path, rec.Code)
+		}
+		if !strings.Contains(rec.Header().Get("Content-Type"), typ) {
+			t.Errorf("%s: content type %q", path, rec.Header().Get("Content-Type"))
+		}
+	}
+}

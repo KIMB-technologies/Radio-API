@@ -1,0 +1,21 @@
+{{define "content"}}
+<section>
+	<h2>{{.Tr "login.title"}}</h2>
+	<form id="login-form" class="stack">
+		<label>{{.Tr "label.username"}}<input name="username" autocomplete="username" required></label>
+		<label>{{.Tr "label.password"}}<input name="password" type="password" autocomplete="current-password" required></label>
+		<button type="submit">{{.Tr "button.login"}}</button>
+	</form>
+</section>
+{{if .AllowRegister}}
+<section>
+	<h2>{{.Tr "register.title"}}</h2>
+	<p class="hint">{{.Tr "register.hint"}}</p>
+	<form id="register-form" class="stack">
+		<label>{{.Tr "label.username"}}<input name="username" autocomplete="username" required></label>
+		<label>{{.Tr "label.password"}}<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+		<button type="submit">{{.Tr "button.register"}}</button>
+	</form>
+</section>
+{{end}}
+{{end}}

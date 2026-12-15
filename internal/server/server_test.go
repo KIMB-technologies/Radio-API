@@ -16,7 +16,7 @@ func TestRouteGroupsArePlaceholders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"))
+	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"), placeholder("web interface"))
 
 	for _, path := range []string{"/api/", "/app/", "/some/radio/route"} {
 		rec := httptest.NewRecorder()
@@ -45,7 +45,7 @@ func TestNetworkFilterUsesClientIP(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			h := New(filter, log.New(io.Discard, "", 0), tc.trust, placeholder("JSON API"))
+			h := New(filter, log.New(io.Discard, "", 0), tc.trust, placeholder("JSON API"), placeholder("web interface"))
 			req := httptest.NewRequest(http.MethodGet, "/api/", nil)
 			req.RemoteAddr = "127.0.0.1:5000"
 			req.Header.Set("X-Real-IP", tc.forwarded)

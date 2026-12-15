@@ -40,6 +40,7 @@ paths:
     post:
       operationId: login
       summary: Log in and get a token
+      description: The token is also set as HttpOnly cookie radio_api_token, which the Web UI uses. Other routes accept the cookie in place of the Bearer header.
       requestBody:
         required: true
         content:

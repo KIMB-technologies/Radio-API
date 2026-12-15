@@ -207,6 +207,41 @@ func TestRegisterDisabled(t *testing.T) {
 	f.login("alice", "alice-secret")
 }
 
+func TestLoginCookie(t *testing.T) {
+	f := newFixture(t)
+	f.register("alice", "alice-secret")
+
+	rec := f.do("POST", "/api/login", "", Credentials{Username: "alice", Password: "alice-secret"})
+	f.expect(rec, http.StatusOK)
+	token := decode[Session](t, rec).Token
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != tokenCookie {
+		t.Fatalf("cookies = %+v, want one %s cookie", cookies, tokenCookie)
+	}
+	c := cookies[0]
+	if c.Value != token || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode {
+		t.Errorf("login cookie = %+v", c)
+	}
+
+	withCookie := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(c)
+		rec := httptest.NewRecorder()
+		f.h.ServeHTTP(rec, req)
+		return rec
+	}
+	f.expect(withCookie("GET", "/api/me"), http.StatusOK)
+
+	out := withCookie("POST", "/api/logout")
+	f.expect(out, http.StatusNoContent)
+	for _, cleared := range out.Result().Cookies() {
+		if cleared.Name == tokenCookie && cleared.MaxAge >= 0 {
+			t.Errorf("logout cookie = %+v, want it removed", cleared)
+		}
+	}
+	f.expect(f.do("GET", "/api/me", token, nil), http.StatusUnauthorized)
+}
+
 func TestTokenExpiryAndLogout(t *testing.T) {
 	f := newFixture(t)
 	f.register("alice", "alice-secret")

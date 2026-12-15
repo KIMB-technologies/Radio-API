@@ -1,0 +1,29 @@
+{{define "layout"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.Title}} - {{.Tr "app.title"}}</title>
+	<link rel="stylesheet" href="/app/static/app.css">
+	<script type="application/json" id="i18n">{{.T}}</script>
+	<script src="/app/static/app.js" defer></script>
+</head>
+<body data-page="{{.Page}}">
+	<header>
+		<h1><a href="/app/">{{.Tr "app.title"}}</a></h1>
+		<nav>
+			<a href="/app/" data-auth hidden>{{.Tr "nav.radios"}}</a>
+			<a href="/app/admin" data-admin hidden>{{.Tr "nav.admin"}}</a>
+			<button type="button" id="logout" data-auth hidden>{{.Tr "button.logout"}}</button>
+			<span class="langs">
+				<a href="?lang=de" hreflang="de">{{.Tr "lang.de"}}</a>
+				<a href="?lang=en" hreflang="en">{{.Tr "lang.en"}}</a>
+			</span>
+		</nav>
+	</header>
+	<main>
+		<p id="message" role="alert" hidden></p>
+		{{template "content" .}}
+	</main>
+</body>
+</html>{{end}}

@@ -11,11 +11,11 @@ import (
 )
 
 // New returns the HTTP handler with the route groups, wrapped in request logging and the network filter.
-// jsonAPI serves /api/. trustXRealIP makes the client IP come from X-Real-IP; enable it only behind a reverse proxy that sets it.
-func New(filter *access.Filter, logger *log.Logger, trustXRealIP bool, jsonAPI http.Handler) http.Handler {
+// jsonAPI serves /api/, webUI serves /app/. trustXRealIP makes the client IP come from X-Real-IP; enable it only behind a reverse proxy that sets it.
+func New(filter *access.Filter, logger *log.Logger, trustXRealIP bool, jsonAPI, webUI http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", jsonAPI)
-	mux.Handle("/app/", placeholder("web interface"))
+	mux.Handle("/app/", webUI)
 	mux.Handle("/", placeholder("Radio-API"))
 
 	return requestLog(logger, trustXRealIP, networkFilter(filter, trustXRealIP, mux))

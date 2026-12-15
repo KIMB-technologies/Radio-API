@@ -1,0 +1,19 @@
+{{define "content"}}
+<section>
+	<h2>{{.Tr "user.heading"}}</h2>
+	<p id="radios-empty" hidden>{{.Tr "user.empty"}}</p>
+	<table id="radios" hidden>
+		<thead>
+			<tr><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th></tr>
+		</thead>
+		<tbody></tbody>
+	</table>
+</section>
+<section>
+	<h2>{{.Tr "user.claim_heading"}}</h2>
+	<form id="claim-form" class="inline">
+		<label>{{.Tr "label.code"}}<input name="code" autocomplete="off" required></label>
+		<button type="submit">{{.Tr "button.claim"}}</button>
+	</form>
+</section>
+{{end}}

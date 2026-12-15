@@ -13,6 +13,7 @@ import (
 	"github.com/KIMB-technologies/Radio-API/internal/config"
 	"github.com/KIMB-technologies/Radio-API/internal/server"
 	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"github.com/KIMB-technologies/Radio-API/internal/web"
 )
 
 func main() {
@@ -46,6 +47,10 @@ func main() {
 
 	log.Printf("radio-api listening on %s", cfg.ListenAddr)
 	jsonAPI := api.New(st, api.Options{TokenExpire: cfg.TokenExpire, AllowRegister: cfg.AllowRegister})
-	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP, jsonAPI)
+	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
+	if err != nil {
+		log.Fatal(err)
+	}
+	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP, jsonAPI, webUI)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, handler))
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -64,7 +65,35 @@ func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, userJSON(user))
 }
 
-// Login checks the credentials and returns a new token.
+// tokenCookie holds the login token for the Web UI, which cannot read it.
+const tokenCookie = "radio_api_token"
+
+// requestToken returns the Bearer token, or the login cookie if there is no Authorization header.
+func requestToken(r *http.Request) string {
+	header := r.Header.Get("Authorization")
+	if header == "" {
+		if c, err := r.Cookie(tokenCookie); err == nil {
+			return c.Value
+		}
+		return ""
+	}
+	if len(header) < len("Bearer ") || !strings.EqualFold(header[:len("Bearer ")], "Bearer ") {
+		return ""
+	}
+	return strings.TrimSpace(header[len("Bearer "):])
+}
+
+// setTokenCookie stores the token in an HttpOnly, Secure, SameSite=Strict cookie.
+func setTokenCookie(w http.ResponseWriter, token string, expires time.Time) {
+	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+}
+
+// clearTokenCookie removes the login cookie.
+func clearTokenCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+}
+
+// Login checks the credentials and returns a new token, also set as login cookie.
 func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	var body Credentials
 	if !readJSON(w, r, &body) {
@@ -100,6 +129,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	setTokenCookie(w, token, expires)
 	writeJSON(w, http.StatusOK, Session{Token: token, ExpiresAt: expires})
 }
 
@@ -113,6 +143,7 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	clearTokenCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 

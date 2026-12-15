@@ -1,0 +1,137 @@
+:root {
+	color-scheme: light dark;
+	font-family: system-ui, sans-serif;
+	line-height: 1.4;
+}
+
+body {
+	margin: 0 auto;
+	max-width: 56rem;
+	padding: 0 1rem 2rem;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	border-bottom: 1px solid #8886;
+}
+
+header h1 {
+	font-size: 1.4rem;
+	margin: 0.8rem 0;
+}
+
+header h1 a,
+nav a {
+	color: inherit;
+}
+
+header h1 a {
+	text-decoration: none;
+}
+
+nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.8rem;
+}
+
+.langs a {
+	margin-left: 0.4rem;
+}
+
+section {
+	margin-top: 1.5rem;
+}
+
+table {
+	border-collapse: collapse;
+	width: 100%;
+	margin: 0.5rem 0;
+}
+
+th,
+td {
+	border-bottom: 1px solid #8886;
+	padding: 0.35rem 0.5rem;
+	text-align: left;
+	vertical-align: top;
+}
+
+td button {
+	margin-right: 0.3rem;
+}
+
+form.stack {
+	display: grid;
+	gap: 0.6rem;
+	max-width: 26rem;
+}
+
+form.inline {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+	align-items: end;
+}
+
+label {
+	display: grid;
+	gap: 0.2rem;
+}
+
+label.check {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+input {
+	font: inherit;
+	padding: 0.35rem 0.5rem;
+}
+
+input[type="checkbox"] {
+	width: auto;
+}
+
+button,
+.button {
+	font: inherit;
+	padding: 0.35rem 0.8rem;
+	cursor: pointer;
+}
+
+.buttons {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.hint {
+	font-size: 0.9rem;
+	opacity: 0.8;
+	margin: 0.2rem 0;
+}
+
+#message {
+	padding: 0.5rem 0.75rem;
+	border-radius: 4px;
+}
+
+#message.error {
+	background: #fdd;
+	color: #600;
+}
+
+#message.ok {
+	background: #dfd;
+	color: #060;
+}

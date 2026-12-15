@@ -8,7 +8,6 @@ import (
 	_ "embed"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/KIMB-technologies/Radio-API/internal/auth"
@@ -87,15 +86,15 @@ func serveDocsScript(w http.ResponseWriter, _ *http.Request) {
 	w.Write(docsScript)
 }
 
-// authenticate returns the user of the Bearer token and the stored hash of the token.
+// authenticate returns the user of the request token and the stored hash of the token.
 // If the token is missing, unknown or expired, it writes 401 and returns false.
 func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.User, string, bool) {
-	header := r.Header.Get("Authorization")
-	if len(header) < len("Bearer ") || !strings.EqualFold(header[:len("Bearer ")], "Bearer ") {
-		writeError(w, http.StatusUnauthorized, "missing bearer token")
+	token := requestToken(r)
+	if token == "" {
+		writeError(w, http.StatusUnauthorized, "missing token")
 		return store.User{}, "", false
 	}
-	hash := auth.HashToken(strings.TrimSpace(header[len("Bearer "):]))
+	hash := auth.HashToken(token)
 	user, err := s.store.UserByToken(r.Context(), hash, s.now())
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusUnauthorized, "invalid or expired token")

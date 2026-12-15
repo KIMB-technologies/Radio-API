@@ -35,4 +35,6 @@ Every key in `config.ini` can also be set as an environment variable with the sa
 
 The JSON API is at `/api/`, and its OpenAPI spec is at `/api/openapi.yaml`. The RapiDoc preview of the spec is at `/api/`. Log in with `POST /api/login` to get a token, then send it as `Authorization: Bearer <token>`. Set `ALLOW_REGISTER = false` to turn off `POST /api/register`; admins then create accounts with `POST /api/admin/users`.
 
+The Web UI is at `/app/` (login, radios for users, users, radios, export and import for admins). The UI is German or English, chosen by `?lang=`, a saved language cookie, or the browser language. Its login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
+
 See [development.md](development.md) for building, testing and cross-compiling.

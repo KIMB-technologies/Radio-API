@@ -87,6 +87,8 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `cmd/radio-api/`: entry point, config loading and wiring
 - `internal/api/`: JSON API handlers, OpenAPI spec and generated code
 - `internal/api/docs/`: RapiDoc page and its embedded script
+- `internal/web/`: Web UI under `/app/`: Go templates, `static/app.js` and `static/app.css` (the JS only calls the JSON API)
+- `internal/i18n/`: UI texts, one INI file per language in `locales/` (`en.ini` is the reference; all languages need the same keys)
 - `internal/auth/`: password hashing (PBKDF2) and tokens
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
 - `internal/config/`: INI and environment config

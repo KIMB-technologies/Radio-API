@@ -37,10 +37,13 @@ Steps run in order. Mark a step `[x]` when done.
 	- OpenAPI spec-first: write `openapi.yaml`, generate types and the server interface with `oapi-codegen`, embed and serve the spec
 	- Tests for each endpoint
 	- Decisions: self-delete and self-demote of an admin return 409; password change and import revoke tokens; request bodies are limited to 1 MiB (import 64 MiB); `DB_FILE` (default `radio-api.db`) is the SQLite file
-6. [ ] Web interface (`/app/`), user and admin views
+6. [x] Web interface (`/app/`), user and admin views
 	- Go HTML templates with clean HTML, CSS and JS that only use the JSON API
 	- German and English texts as one INI file per language, read through the i18n function (see AGENTS.md)
 	- Token kept in an HttpOnly cookie after login (see AGENTS.md)
+	- Decisions: `POST /api/login` sets the cookie `radio_api_token` (HttpOnly, Secure, SameSite=Strict), logout clears it, and the API accepts both Bearer and cookie; pages send a strict Content-Security-Policy and have no inline script (translations in a JSON block); language from `?lang=`, saved cookie, then Accept-Language; import revokes all tokens, so the UI sends the user back to login
+	- Caveats: the Secure cookie is not sent over plain HTTP except on localhost; SameSite=Strict means the first navigation from another site may ask for a login again; API error messages are English only
+	- Checked by unit tests and curl; the browser UI itself has not been tested in a browser yet
 7. [ ] Radio parts in JSON API and web interface
 	- Radio endpoints for stations, podcasts, show preview, and the edit and update calls of the old `/gui` POST routes
 	- Radio view in the web interface
