@@ -1,0 +1,98 @@
+package store
+
+// migrations are applied in order. Entry i upgrades the schema from version i
+// to version i+1; the database stores the reached version in PRAGMA user_version.
+// Never edit a migration that has been released, add a new entry instead.
+var migrations = []string{
+	// 1: initial schema (not yet released, so it may still be rewritten)
+	`
+CREATE TABLE users (
+	id            INTEGER PRIMARY KEY,
+	username      TEXT    NOT NULL UNIQUE,
+	password_hash TEXT    NOT NULL,
+	is_admin      BOOLEAN NOT NULL DEFAULT FALSE CHECK (is_admin IN (0, 1))
+);
+
+-- login tokens, stored as hash only; never part of the JSON dump
+CREATE TABLE tokens (
+	token_hash TEXT    PRIMARY KEY,
+	user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE radios (
+	id        INTEGER PRIMARY KEY,
+	-- the account that manages this radio; NULL if unclaimed, deleting the account deletes the radio
+	user_id   INTEGER REFERENCES users (id) ON DELETE CASCADE,
+	mac       TEXT UNIQUE,
+	-- RID as sent by JSON radios in the login headers
+	r_id      TEXT UNIQUE,
+	code      TEXT NOT NULL UNIQUE,
+	-- false: finished episodes and last streams use the merge target's id; true: the radio's own id
+	own_state BOOLEAN NOT NULL DEFAULT FALSE CHECK (own_state IN (0, 1))
+);
+
+-- a radio that uses the stations and podcasts of target_radio_id (legacy merge); deleting the target unmerges it
+CREATE TABLE radio_merges (
+	radio_id        INTEGER PRIMARY KEY REFERENCES radios (id) ON DELETE CASCADE,
+	target_radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
+	CHECK (radio_id <> target_radio_id)
+);
+
+CREATE TABLE categories (
+	id       INTEGER PRIMARY KEY,
+	radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
+	name     TEXT    NOT NULL,
+	favorite BOOLEAN NOT NULL DEFAULT FALSE CHECK (favorite IN (0, 1)),
+	UNIQUE (radio_id, name)
+);
+
+-- stations and podcasts; ids start at 1000 (1-999 are own streams, kept in memory)
+CREATE TABLE items (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT CHECK (id >= 1000),
+	radio_id    INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
+	kind        TEXT    NOT NULL CHECK (kind IN ('station', 'podcast')),
+	name        TEXT    NOT NULL,
+	description TEXT    NOT NULL DEFAULT '',
+	logo        TEXT    NOT NULL DEFAULT '',
+	url         TEXT    NOT NULL,
+	type        TEXT    NOT NULL CHECK (type IN ('rss', 'nc', 'radio')),
+	final_url   BOOLEAN NOT NULL DEFAULT FALSE CHECK (final_url IN (0, 1)),
+	proxy       BOOLEAN NOT NULL DEFAULT FALSE CHECK (proxy IN (0, 1)),
+	category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL
+);
+INSERT INTO sqlite_sequence (name, seq) VALUES ('items', 999);
+
+-- podcast episode URLs the radio has already finished, keyed by the radio id own_state selects
+CREATE TABLE finished_episodes (
+	radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
+	url      TEXT    NOT NULL,
+	PRIMARY KEY (radio_id, url)
+);
+
+-- recently played streams: a local item, or a Radio-Browser station (name and url are looked up)
+CREATE TABLE last_streams (
+	radio_id     INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
+	item_id      INTEGER REFERENCES items (id) ON DELETE CASCADE,
+	browser_uuid TEXT    REFERENCES radio_browser_known (uuid) ON DELETE CASCADE,
+	played_at    INTEGER NOT NULL,
+	CHECK ((item_id IS NULL) <> (browser_uuid IS NULL)),
+	UNIQUE (radio_id, item_id),
+	UNIQUE (radio_id, browser_uuid)
+);
+
+-- Radio-Browser stations, refetched when fetched_at is older than CACHE_EXPIRE
+CREATE TABLE radio_browser_known (
+	uuid        TEXT    PRIMARY KEY CHECK (length(uuid) = 32),
+	name        TEXT    NOT NULL,
+	url         TEXT    NOT NULL,
+	logo        TEXT    NOT NULL DEFAULT '',
+	description TEXT    NOT NULL DEFAULT '',
+	fetched_at  INTEGER NOT NULL
+);
+`,
+}
+
+// currentSchema is the schema version this build of the app expects.
+var currentSchema = len(migrations)

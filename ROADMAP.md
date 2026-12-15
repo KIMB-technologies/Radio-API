@@ -16,13 +16,19 @@ Steps run in order. Mark a step `[x]` when done.
 	- Logging to a log directory (`LOG_DIR`)
 	- Internal cache with expiry (`CACHE_EXPIRE`) replaces Redis and the file cache
 	- No cron job: the UnRead and RadioBrowser data from `legacy/utils/cron.php` is stored in SQLite instead of JSON dumps
-4. [ ] SQLite database
-	- Schema for users, radios (including MAC, RID and claim code as used by the legacy PHP app), podcasts and stations
-	- Versioned migrations
-	- JSON export and import, keeping the requirements for im/export in mind
-	- Pure cache tables (e.g. RadioBrowser API responses) are excluded from the dump; tokens are excluded too
-	- Tables for UnRead (per-user podcast episode state) and RadioBrowser station data
-	- Tests for the schema and an export/import round trip
+4. [x] SQLite database
+	- Versioned migrations via `PRAGMA user_version`; migration 1 is unreleased and was rewritten in place
+	- Tables: `users`, `tokens`, `radios` (`user_id`, `r_id`, `mac`, `code`, `own_state`), `radio_merges`, `categories` (with `favorite`), `items`, `finished_episodes`, `last_streams`, `radio_browser_known`
+	- `items` holds stations and podcasts (`kind`), with ids from 1000 (`AUTOINCREMENT`); ids 1-999 are own streams, kept server-wide in memory, not in SQL
+	- `last_streams` refers to a local item (`item_id`) or a Radio-Browser station (`browser_uuid`); each has its own foreign key with `ON DELETE CASCADE`
+	- Booleans are `BOOLEAN` with `CHECK (col IN (0, 1))`; all columns are snake_case
+	- Merges are radio to radio (`radio_merges`); stations and podcasts always come from the merge target; `finished_episodes` and `last_streams` use the target id unless `own_state` is set
+	- A user manages many radios (`radios.user_id`); a radio has one user, `NULL` if unclaimed; deleting the user deletes the radio
+	- Deleting a radio deletes its items, categories, finished episodes and last streams, since they may hold private links
+	- `radio_browser_known` is not a pure cache: rows are kept, refetched when `fetched_at` is older than `CACHE_EXPIRE`; a row is removed only when the table grows too big, and its `last_streams` rows go with it
+	- JSON export and import (`format_version` 1); tokens are excluded from the dump, `radio_browser_known` is included because `last_streams` refers to it
+	- Deleting a merge target unmerges the radios that use it; they fall back to their own stations and podcasts. The GUI must warn before this
+	- Tests for the schema, foreign keys, cascades, and an export/import round trip
 5. [ ] JSON API (`/api/`), user and admin part
 	- Admin: list and edit radios and users, delete, export and import
 	- User: register, log in, list own radios, claim a radio by code

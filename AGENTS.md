@@ -8,6 +8,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - SQLite driver: `modernc.org/sqlite` (pure Go, no cgo, so cross-compiling needs no C toolchain)
 - INI parser: `gopkg.in/ini.v1` (used for config and translations)
 - OpenAPI: spec-first. A hand-written `openapi.yaml` covers only the JSON API (`/api/`), not the Radio-API routes. Go types and the server interface are generated with `oapi-codegen`, the spec is embedded and served by the app
+- Go toolchain: 1.27.5 (see `go.mod`), newest release at the time of the bump
 - Password hashing: `crypto/pbkdf2` (standard library, Go 1.24+)
 
 ## Folder Layout
