@@ -1,11 +1,10 @@
 
 > [!NOTE]
 > This branch of the repository contains a rewrite of Radio-API in go. The idea is to provide a single binary
-> for all platforms with a low resource requirement.
-> This code is to a large extend created by LLM and made to comply with the older PHP implementations.  
-> At the moment, there is not plan to deprecate or discontinue the PHP version! This is more a try that a real
+> for all platforms with low resource requirements.
+> This code is to a large extend created by an LLM and made to comply with the older PHP implementation.  
+> At the moment there is not plan to deprecate or discontinue the PHP version! This is more a try that a real
 > project!
-
 
 # Radio-API (NG)
 
