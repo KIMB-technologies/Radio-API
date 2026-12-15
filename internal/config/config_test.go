@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -65,6 +65,21 @@ func TestTrustXRealIP(t *testing.T) {
 	cfg, err = Load(path)
 	if err != nil || !cfg.TrustXRealIP {
 		t.Errorf("TrustXRealIP = %v, err = %v; want true", cfg.TrustXRealIP, err)
+	}
+}
+
+func TestAllowRegister(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+
+	cfg, err := Load(path)
+	if err != nil || !cfg.AllowRegister {
+		t.Fatalf("default AllowRegister = %v, err = %v; want true", cfg.AllowRegister, err)
+	}
+	t.Setenv("ALLOW_REGISTER", "false")
+	cfg, err = Load(path)
+	if err != nil || cfg.AllowRegister {
+		t.Errorf("AllowRegister = %v, err = %v; want false from environment", cfg.AllowRegister, err)
 	}
 }
 

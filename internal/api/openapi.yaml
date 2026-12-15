@@ -15,6 +15,7 @@ paths:
     post:
       operationId: register
       summary: Create a user account; the account is not an admin
+      description: Only available if the server has ALLOW_REGISTER set to true. Otherwise admins create accounts with POST /api/admin/users.
       requestBody:
         required: true
         content:
@@ -30,6 +31,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
 

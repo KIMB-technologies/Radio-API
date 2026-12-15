@@ -33,6 +33,6 @@ Edit `config.ini`: set `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` for the
 
 Every key in `config.ini` can also be set as an environment variable with the same name. The variable wins over the file.
 
-The JSON API is at `/api/`, and its OpenAPI spec is at `/api/openapi.yaml`. Log in with `POST /api/login` to get a token, then send it as `Authorization: Bearer <token>`.
+The JSON API is at `/api/`, and its OpenAPI spec is at `/api/openapi.yaml`. The RapiDoc preview of the spec is at `/api/`. Log in with `POST /api/login` to get a token, then send it as `Authorization: Bearer <token>`. Set `ALLOW_REGISTER = false` to turn off `POST /api/register`; admins then create accounts with `POST /api/admin/users`.
 
 See [development.md](development.md) for building, testing and cross-compiling.

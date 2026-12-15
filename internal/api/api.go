@@ -20,29 +20,42 @@ import (
 //go:embed openapi.yaml
 var openapiSpec []byte
 
+// docsIndex is the RapiDoc page at /api/, docsScript the RapiDoc bundle it loads.
+//
+//go:embed docs/index.html
+var docsIndex []byte
+
+//go:embed docs/rapidoc-min.js
+var docsScript []byte
+
 // Options configures the JSON API.
 type Options struct {
 	// TokenExpire is the lifetime of a login token.
 	TokenExpire time.Duration
+	// AllowRegister enables POST /api/register.
+	AllowRegister bool
 }
 
 // Server implements ServerInterface on top of the store.
 type Server struct {
-	store       *store.Store
-	tokenExpire time.Duration
-	now         func() time.Time
+	store         *store.Store
+	tokenExpire   time.Duration
+	allowRegister bool
+	now           func() time.Time
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
 func New(st *store.Store, opts Options) http.Handler {
-	return newServer(st, opts.TokenExpire, time.Now)
+	return newServer(st, opts.TokenExpire, opts.AllowRegister, time.Now)
 }
 
 // newServer is New with an injectable clock for tests.
-func newServer(st *store.Store, tokenExpire time.Duration, now func() time.Time) http.Handler {
-	s := &Server{store: st, tokenExpire: tokenExpire, now: now}
+func newServer(st *store.Store, tokenExpire time.Duration, allowRegister bool, now func() time.Time) http.Handler {
+	s := &Server{store: st, tokenExpire: tokenExpire, allowRegister: allowRegister, now: now}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/{$}", serveDocs)
+	mux.HandleFunc("GET /api/docs/rapidoc-min.js", serveDocsScript)
 	mux.HandleFunc("GET /api/openapi.yaml", serveSpec)
 	HandlerWithOptions(s, StdHTTPServerOptions{
 		BaseRouter: mux,
@@ -60,6 +73,18 @@ func newServer(st *store.Store, tokenExpire time.Duration, now func() time.Time)
 func serveSpec(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 	w.Write(openapiSpec)
+}
+
+// serveDocs sends the RapiDoc page.
+func serveDocs(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(docsIndex)
+}
+
+// serveDocsScript sends the embedded RapiDoc bundle.
+func serveDocsScript(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Write(docsScript)
 }
 
 // authenticate returns the user of the Bearer token and the stored hash of the token.

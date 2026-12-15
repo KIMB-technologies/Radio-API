@@ -18,6 +18,7 @@ type Config struct {
 	AllowedDomain string
 	CacheExpire   time.Duration
 	TrustXRealIP  bool
+	AllowRegister bool
 	DBFile        string
 	AdminUser     string
 	AdminPW       string
@@ -66,6 +67,10 @@ func Load(path string) (Config, error) {
 	cfg.TrustXRealIP, err = strconv.ParseBool(get("TRUST_X_REAL_IP", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("TRUST_X_REAL_IP: %w", err)
+	}
+	cfg.AllowRegister, err = strconv.ParseBool(get("ALLOW_REGISTER", "true"))
+	if err != nil {
+		return Config{}, fmt.Errorf("ALLOW_REGISTER: %w", err)
 	}
 	cfg.TokenExpire, err = parseDuration(get("TOKEN_EXPIRE", defaultTokenExpire))
 	if err != nil {

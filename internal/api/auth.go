@@ -31,6 +31,10 @@ func checkPassword(password string) error {
 
 // Register creates a user account without admin rights.
 func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
+	if !s.allowRegister {
+		writeError(w, http.StatusForbidden, "registration is disabled")
+		return
+	}
 	var body Credentials
 	if !readJSON(w, r, &body) {
 		return

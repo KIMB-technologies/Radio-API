@@ -45,7 +45,7 @@ func main() {
 	defer logFile.Close()
 
 	log.Printf("radio-api listening on %s", cfg.ListenAddr)
-	jsonAPI := api.New(st, api.Options{TokenExpire: cfg.TokenExpire})
+	jsonAPI := api.New(st, api.Options{TokenExpire: cfg.TokenExpire, AllowRegister: cfg.AllowRegister})
 	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP, jsonAPI)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, handler))
 }

@@ -50,7 +50,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := EnsureInitialAdmin(context.Background(), f.st, adminUser, adminPW); err != nil {
 		t.Fatal(err)
 	}
-	f.h = newServer(f.st, 2*time.Hour, func() time.Time { return f.now })
+	f.h = newServer(f.st, 2*time.Hour, true, func() time.Time { return f.now })
 	return f
 }
 
@@ -194,6 +194,17 @@ func TestRegisterLoginAndMe(t *testing.T) {
 	}
 	f.expect(f.do("GET", "/api/me", "", nil), http.StatusUnauthorized)
 	f.expect(f.do("GET", "/api/me", "bogus", nil), http.StatusUnauthorized)
+}
+
+func TestRegisterDisabled(t *testing.T) {
+	f := newFixture(t)
+	f.h = newServer(f.st, 2*time.Hour, false, func() time.Time { return f.now })
+
+	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "alice", Password: "alice-secret"}), http.StatusForbidden)
+
+	adminToken := f.login(adminUser, adminPW)
+	f.expect(f.do("POST", "/api/admin/users", adminToken, NewUser{Username: "alice", Password: "alice-secret", IsAdmin: boolPtr(false)}), http.StatusCreated)
+	f.login("alice", "alice-secret")
 }
 
 func TestTokenExpiryAndLogout(t *testing.T) {
@@ -414,6 +425,17 @@ func TestRoutingAndSpec(t *testing.T) {
 	}
 	if ct := spec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/yaml") {
 		t.Errorf("spec Content-Type = %q", ct)
+	}
+
+	docs := f.do("GET", "/api/", "", nil)
+	f.expect(docs, http.StatusOK)
+	if !strings.Contains(docs.Body.String(), "<rapi-doc") || !strings.Contains(docs.Header().Get("Content-Type"), "text/html") {
+		t.Error("RapiDoc page is not served at /api/")
+	}
+	script := f.do("GET", "/api/docs/rapidoc-min.js", "", nil)
+	f.expect(script, http.StatusOK)
+	if !strings.HasPrefix(script.Header().Get("Content-Type"), "text/javascript") || script.Body.Len() == 0 {
+		t.Error("RapiDoc script is not served")
 	}
 
 	rec := f.do("GET", "/api/nope", "", nil)

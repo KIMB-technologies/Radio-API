@@ -68,6 +68,10 @@ go generate ./internal/api/
 
 Do not edit `internal/api/api.gen.go` by hand. Commit the spec and the generated file together.
 
+## API docs (RapiDoc)
+
+The preview at `/api/` loads `internal/api/docs/rapidoc-min.js`, RapiDoc 15.0.0 (MIT), which is embedded in the binary. To update it, download the new `dist/rapidoc-min.js` and its `.LICENSE.txt` from unpkg into `internal/api/docs/`, and update the version noted here.
+
 ## Legacy PHP reference
 
 The PHP version in `legacy/` is the reference for the Radio-API routes. From the repo root:
@@ -82,6 +86,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 
 - `cmd/radio-api/`: entry point, config loading and wiring
 - `internal/api/`: JSON API handlers, OpenAPI spec and generated code
+- `internal/api/docs/`: RapiDoc page and its embedded script
 - `internal/auth/`: password hashing (PBKDF2) and tokens
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
 - `internal/config/`: INI and environment config
