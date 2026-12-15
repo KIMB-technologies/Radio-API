@@ -1,0 +1,92 @@
+# Development
+
+This guide covers building, running and testing the Go rewrite (branch `ng-golang`). Project rules are in [AGENTS.md](AGENTS.md), the plan is in [ROADMAP.md](ROADMAP.md).
+
+## Requirements
+
+- Go 1.27.5 (see `go.mod`)
+- Git
+- A POSIX shell for `scripts/build.sh`
+- Internet access for the first build (module download) and for `go generate` (fetches `oapi-codegen`)
+- Optional: PHP, only to run the legacy reference server in `legacy/`
+
+No C compiler is needed. The SQLite driver `modernc.org/sqlite` is pure Go, so builds use `CGO_ENABLED=0`.
+
+## Build
+
+From the repo root:
+
+```sh
+go build -o radio-api ./cmd/radio-api
+```
+
+## Run
+
+Copy and adjust `config.ini` (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
+
+```sh
+./radio-api -config config.ini
+```
+
+Or without building a binary:
+
+```sh
+go run ./cmd/radio-api -config config.ini
+```
+
+The app creates `logs/requests.log` and the SQLite file (`DB_FILE`) on start. The default config path is `radio-api.ini` if `-config` is not given.
+
+## Test, vet and format
+
+```sh
+go test -count=1 ./...
+go vet ./...
+gofmt -l .
+```
+
+`gofmt -l .` must print nothing.
+
+## Cross-compile
+
+```sh
+sh scripts/build.sh
+```
+
+This writes binaries to `dist/` for linux/amd64, linux/arm64, linux/armv7, darwin/arm64 and windows/amd64. The builds are static and use `CGO_ENABLED=0`. Edit the `targets` list in `scripts/build.sh` to add platforms. For a single target:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
+```
+
+## Change the JSON API
+
+The spec `internal/api/openapi.yaml` is the source of truth. After editing it, regenerate the Go types and server interface:
+
+```sh
+go generate ./internal/api/
+```
+
+Do not edit `internal/api/api.gen.go` by hand. Commit the spec and the generated file together.
+
+## Legacy PHP reference
+
+The PHP version in `legacy/` is the reference for the Radio-API routes. From the repo root:
+
+```sh
+php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php
+```
+
+The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to another port, e.g. `:8081`, in `config.ini` or the environment. Run the apps directly, not in Docker.
+
+## Layout
+
+- `cmd/radio-api/`: entry point, config loading and wiring
+- `internal/api/`: JSON API handlers, OpenAPI spec and generated code
+- `internal/auth/`: password hashing (PBKDF2) and tokens
+- `internal/access/`: network filter for `ALLOWED_DOMAIN`
+- `internal/config/`: INI and environment config
+- `internal/server/`: HTTP routing and request logging
+- `internal/store/`: SQLite storage and JSON export and import
+- `internal/cache/`: internal cache with expiry
+- `legacy/`: PHP reference implementation and API docs
+- `scripts/build.sh`: cross-compilation into `dist/`
