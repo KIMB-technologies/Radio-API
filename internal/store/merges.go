@@ -6,22 +6,28 @@ import (
 	"errors"
 )
 
-// GetMergeTarget returns the GUI code of the radio whose stations and podcasts radioID uses, or nil if it uses its own.
-func (s *Store) GetMergeTarget(ctx context.Context, radioID int) (*string, error) {
+// MergeTarget is the radio whose stations and podcasts another radio uses.
+type MergeTarget struct {
+	ID   int
+	Code string
+}
+
+// GetMergeTarget returns the radio whose stations and podcasts radioID uses, or nil if it uses its own.
+func (s *Store) GetMergeTarget(ctx context.Context, radioID int) (*MergeTarget, error) {
 	if err := requireRadio(ctx, s.db, radioID); err != nil {
 		return nil, err
 	}
-	var code string
+	var t MergeTarget
 	err := s.db.QueryRowContext(ctx,
-		`SELECT r.code FROM radio_merges m JOIN radios r ON r.id = m.target_radio_id WHERE m.radio_id = ?`,
-		radioID).Scan(&code)
+		`SELECT r.id, r.code FROM radio_merges m JOIN radios r ON r.id = m.target_radio_id WHERE m.radio_id = ?`,
+		radioID).Scan(&t.ID, &t.Code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &code, nil
+	return &t, nil
 }
 
 // SetMergeTarget makes radioID use the stations and podcasts of the radio with the GUI code targetCode.
@@ -114,6 +120,14 @@ func (s *Store) FinishedURLs(ctx context.Context, radioKey int) (map[string]bool
 		set[u] = true
 	}
 	return set, nil
+}
+
+// IsFinished reports whether radioKey has finished the episode URL.
+func (s *Store) IsFinished(ctx context.Context, radioKey int, episodeURL string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM finished_episodes WHERE radio_id = ? AND url = ?`, radioKey, episodeURL).Scan(&n)
+	return n > 0, err
 }
 
 // SetFinished marks an episode URL as finished (true) or unread (false) for radioKey.

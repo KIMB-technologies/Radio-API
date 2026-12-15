@@ -13,11 +13,9 @@ const (
 	KindStation = "station"
 	KindPodcast = "podcast"
 
-	// maxItemsPerKind is the number of stations or podcasts a radio can have, as in the legacy API.
-	maxItemsPerKind = 999
-	maxNameLength   = 200
-	maxDescLength   = 1000
-	maxURLLength    = 1000
+	maxNameLength = 200
+	maxDescLength = 1000
+	maxURLLength  = 1000
 )
 
 // ItemInput holds the editable fields of a station or podcast.
@@ -127,19 +125,6 @@ func (s *Store) GetItem(ctx context.Context, radioID, id int) (Item, error) {
 	return queryItem(ctx, s.db, itemColumns+` WHERE id = ? AND radio_id = ?`, id, radioID)
 }
 
-// checkItemLimit returns an invalid-input error if the radio already has the maximum number of items of kind.
-func checkItemLimit(ctx context.Context, q dbtx, radioID int, kind string) error {
-	var n int
-	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM items WHERE radio_id = ? AND kind = ?`, radioID, kind).Scan(&n); err != nil {
-		return err
-	}
-	if n >= maxItemsPerKind {
-		return invalidf("a radio can have at most %d items of kind %s", maxItemsPerKind, kind)
-	}
-	return nil
-}
-
 // CreateItem adds a station or podcast to a radio.
 func (s *Store) CreateItem(ctx context.Context, radioID int, in ItemInput) (Item, error) {
 	if err := validateItem(&in); err != nil {
@@ -155,9 +140,6 @@ func (s *Store) CreateItem(ctx context.Context, radioID int, in ItemInput) (Item
 		return Item{}, err
 	}
 	if err := checkCategory(ctx, tx, radioID, in.CategoryID); err != nil {
-		return Item{}, err
-	}
-	if err := checkItemLimit(ctx, tx, radioID, in.Kind); err != nil {
 		return Item{}, err
 	}
 	res, err := tx.ExecContext(ctx,

@@ -25,16 +25,16 @@ Requires Go 1.27.5 (see `go.mod`). Build the binary:
 go build -o radio-api ./cmd/radio-api
 ```
 
-Edit `config.ini`: set `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` for the first start. Then run:
+Without a config file, the app writes `radio-api.ini` on the first start, with every key at its default value, the admin user `gopher` and a random admin password. The file is readable by its owner only. Edit it to set `ALLOWED_DOMAIN` (it is written as `all`), then run:
 
 ```sh
-./radio-api -config config.ini
+./radio-api -config radio-api.ini
 ```
 
-Every key in `config.ini` can also be set as an environment variable with the same name. The variable wins over the file.
+Every key in the config file can also be set as an environment variable with the same name. The variable wins over the file. Note that a set `ADMIN_PW` in the environment replaces the generated password for the admin user.
 
 The JSON API is at `/api/`, and its OpenAPI spec is at `/api/openapi.yaml`. The RapiDoc preview of the spec is at `/api/`. Log in with `POST /api/login` to get a token, then send it as `Authorization: Bearer <token>`. Set `ALLOW_REGISTER = false` to turn off `POST /api/register`; admins then create accounts with `POST /api/admin/users`. Stations and podcasts of a radio are at `/api/radios/{id}/items`. Set `PROXY_LOCAL_RANGE = true` only if streams or feeds from local addresses must be proxied; it is `false` by default.
 
-The Web UI is at `/app/` (login, radios for users, users, radios, export and import for admins). Users can preview a radio at `/app/radios/{id}/preview` to listen to its stations and podcast episodes; audio is played from the stream address, so the page allows media from any http or https host. The UI is German or English, chosen by `?lang=`, a saved language cookie, or the browser language. Its login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
+The Web UI is at `/app/` (login, radios for users, users, radios, export and import for admins). Users can preview a radio at `/app/radios/{id}/preview` to listen to its stations and podcast episodes, and manage its stations and podcasts there. The same page searches Radio-Browser and adds stations from it; audio is played from the stream address, so the page allows media from any http or https host. A merged radio shows an empty preview with a link to its target. The UI is German or English, chosen by `?lang=`, a saved language cookie, or the browser language. Its login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
 
 See [development.md](development.md) for building, testing and cross-compiling.

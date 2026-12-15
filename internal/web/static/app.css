@@ -156,3 +156,18 @@ audio {
 	margin: 0.4rem 0;
 	max-width: 100%;
 }
+
+select {
+	font: inherit;
+	padding: 0.35rem 0.5rem;
+}
+
+.banner {
+	border-left: 4px solid #c90;
+	padding: 0.5rem 0.75rem;
+	margin: 0.8rem 0;
+}
+
+.banner p {
+	margin: 0.2rem 0;
+}

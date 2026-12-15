@@ -49,6 +49,7 @@ type Server struct {
 	now           func() time.Time
 	outbound      *http.Client
 	podcasts      *podcast.Loader
+	unread        *unreadTracker
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
@@ -66,6 +67,7 @@ func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler
 		now:           now,
 		outbound:      client,
 		podcasts:      podcast.NewLoader(client, opts.CacheExpire),
+		unread:        newUnreadTracker(),
 	}
 
 	mux := http.NewServeMux()

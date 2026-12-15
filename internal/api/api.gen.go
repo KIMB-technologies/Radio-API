@@ -53,6 +53,17 @@ func (e ItemType) Valid() bool {
 	}
 }
 
+// BrowserStation defines model for BrowserStation.
+type BrowserStation struct {
+	Description string `json:"description"`
+
+	// Id Radio-Browser station ID, 32 hex digits without dashes
+	Id   string `json:"id"`
+	Logo string `json:"logo"`
+	Name string `json:"name"`
+	Url  string `json:"url"`
+}
+
 // Category defines model for Category.
 type Category struct {
 	Favorite bool   `json:"favorite"`
@@ -158,6 +169,9 @@ type MergeInput struct {
 type MergeStatus struct {
 	// TargetCode GUI code of the radio whose stations and podcasts are used; null if none
 	TargetCode *string `json:"target_code"`
+
+	// TargetId ID of the radio whose stations and podcasts are used; null if none
+	TargetId *int `json:"target_id"`
 }
 
 // NewUser defines model for NewUser.
@@ -236,6 +250,9 @@ type Id = int
 // ItemId defines model for ItemId.
 type ItemId = int
 
+// StationId defines model for StationId.
+type StationId = string
+
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
 
@@ -262,6 +279,12 @@ type Unauthorized = Error
 
 // AdminImportJSONBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONBody = map[string]any
+
+// SearchBrowserStationsParams defines parameters for SearchBrowserStations.
+type SearchBrowserStationsParams struct {
+	// Name Name to search for
+	Name string `form:"name" json:"name"`
+}
 
 // ListItemsParams defines parameters for ListItems.
 type ListItemsParams struct {
@@ -349,6 +372,9 @@ type ServerInterface interface {
 	// GetMe Get the user of the token
 	// (GET /api/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// SearchBrowserStations Search stations of Radio-Browser by name, most clicked first
+	// (GET /api/radio-browser/stations)
+	SearchBrowserStations(w http.ResponseWriter, r *http.Request, params SearchBrowserStationsParams)
 	// ListOwnRadios List the radios of the user
 	// (GET /api/radios)
 	ListOwnRadios(w http.ResponseWriter, r *http.Request)
@@ -358,6 +384,9 @@ type ServerInterface interface {
 	// DeleteRadio Delete a radio; allowed for its user and for admins
 	// (DELETE /api/radios/{id})
 	DeleteRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// PlayBrowserStation Play a Radio-Browser station. It redirects to the stream and is remembered in the last streams
+	// (GET /api/radios/{id}/browser-stations/{stationId}/play)
+	PlayBrowserStation(w http.ResponseWriter, r *http.Request, id Id, stationId StationId)
 	// ListCategories List the categories of a radio, sorted by name
 	// (GET /api/radios/{id}/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, id Id)
@@ -373,7 +402,7 @@ type ServerInterface interface {
 	// ListItems List the stations and podcasts of a radio
 	// (GET /api/radios/{id}/items)
 	ListItems(w http.ResponseWriter, r *http.Request, id Id, params ListItemsParams)
-	// CreateItem Add a station or podcast; at most 999 items per kind
+	// CreateItem Add a station or podcast
 	// (POST /api/radios/{id}/items)
 	CreateItem(w http.ResponseWriter, r *http.Request, id Id)
 	// DeleteItem Delete a station or podcast
@@ -397,6 +426,9 @@ type ServerInterface interface {
 	// PlayItem Play a station. Proxied stations are streamed through the server, others redirect to the stream
 	// (GET /api/radios/{id}/items/{itemId}/play)
 	PlayItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// ListLastStreams List the Radio-Browser stations the radio played recently, newest first
+	// (GET /api/radios/{id}/last-streams)
+	ListLastStreams(w http.ResponseWriter, r *http.Request, id Id)
 	// DeleteMerge Use the radio's own stations and podcasts again
 	// (DELETE /api/radios/{id}/merge)
 	DeleteMerge(w http.ResponseWriter, r *http.Request, id Id)
@@ -624,6 +656,39 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// SearchBrowserStations operation middleware
+func (siw *ServerInterfaceWrapper) SearchBrowserStations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchBrowserStationsParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchBrowserStations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOwnRadios operation middleware
 func (siw *ServerInterfaceWrapper) ListOwnRadios(w http.ResponseWriter, r *http.Request) {
 
@@ -669,6 +734,41 @@ func (siw *ServerInterfaceWrapper) DeleteRadio(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteRadio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlayBrowserStation operation middleware
+func (siw *ServerInterfaceWrapper) PlayBrowserStation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "stationId" -------------
+	var stationId StationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stationId", r.PathValue("stationId"), &stationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlayBrowserStation(w, r, id, stationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1131,6 +1231,32 @@ func (siw *ServerInterfaceWrapper) PlayItem(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListLastStreams operation middleware
+func (siw *ServerInterfaceWrapper) ListLastStreams(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLastStreams(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteMerge operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMerge(w http.ResponseWriter, r *http.Request) {
 
@@ -1375,6 +1501,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.DeleteMerge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/stations", wrapper.SearchBrowserStations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/last-streams", wrapper.ListLastStreams)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/browser-stations/{stationId}/play", wrapper.PlayBrowserStation)
 
 	return m
 }

@@ -145,9 +145,14 @@
 			el('ol', { class: 'episodes' }, ...data.episodes.map((ep) => episodeRow(radioId, item, ep))));
 	}
 
-	function itemRow(radioId, item) {
+	// itemRow shows one station or podcast with buttons to edit and delete it.
+	function itemRow(radioId, item, onEdit, onDelete) {
 		const path = `/radios/${radioId}/items/${item.id}`;
 		const kind = el('span', { class: 'hint', text: t(item.kind === 'podcast' ? 'preview.podcast' : 'preview.station') });
+		const manage = [
+			el('button', { type: 'button', text: t('button.edit'), onclick: () => onEdit(item) }),
+			el('button', { type: 'button', text: t('button.delete'), onclick: () => onDelete(item) }),
+		];
 		if (item.kind === 'podcast') {
 			const panel = el('div');
 			const button = el('button', { type: 'button', text: t('preview.episodes'), onclick: async () => {
@@ -157,20 +162,167 @@
 					fail(err);
 				}
 			} });
-			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', button, panel);
+			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', button, ...manage, panel);
 		}
 		if (item.type === 'nc') {
-			return el('li', {}, el('strong', { text: item.name }), ' ', kind, el('p', { class: 'hint', text: t('preview.nc_note') }));
+			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
+				el('p', { class: 'hint', text: t('preview.nc_note') }));
 		}
-		return el('li', {}, el('strong', { text: item.name }), ' ', kind,
+		return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
 			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }));
+	}
+
+	// itemTypes lists the types a station or podcast can have.
+	const itemTypes = { station: ['radio', 'nc'], podcast: ['rss', 'nc'] };
+
+	// setItemKind fills the type list for the kind and enables the podcast-only option.
+	function setItemKind(form, kind) {
+		const select = form.elements.type;
+		const current = select.value;
+		select.replaceChildren(...itemTypes[kind].map((type) => el('option', { value: type, text: t('preview.type_' + type) })));
+		if (itemTypes[kind].includes(current)) select.value = current;
+		form.elements.final_url.disabled = kind !== 'podcast';
+	}
+
+	function resetItemForm(form) {
+		form.reset();
+		form.elements.id.value = '';
+		form.elements.kind.disabled = false;
+		setItemKind(form, form.elements.kind.value);
+		$('#item-form-title').textContent = t('preview.item.create');
+	}
+
+	// editItem fills the item form with an existing station or podcast. The kind cannot change, so its select is disabled.
+	function editItem(form, item) {
+		resetItemForm(form);
+		form.elements.id.value = item.id;
+		form.elements.kind.value = item.kind;
+		form.elements.kind.disabled = true;
+		setItemKind(form, item.kind);
+		form.elements.name.value = item.name;
+		form.elements.url.value = item.url;
+		form.elements.type.value = item.type;
+		form.elements.description.value = item.description;
+		form.elements.logo.value = item.logo;
+		form.elements.category_id.value = item.category_id ?? '';
+		form.elements.proxy.checked = item.proxy;
+		form.elements.final_url.checked = item.final_url;
+		$('#item-form-title').textContent = t('preview.item.edit');
+		form.scrollIntoView({ block: 'center' });
+		form.elements.name.focus();
+	}
+
+	async function saveItem(e, radioId, reload) {
+		e.preventDefault();
+		const form = e.target;
+		const id = form.elements.id.value;
+		const kind = form.elements.kind.value;
+		const category = form.elements.category_id.value;
+		const body = {
+			kind,
+			name: form.elements.name.value,
+			url: form.elements.url.value,
+			type: form.elements.type.value,
+			description: form.elements.description.value,
+			logo: form.elements.logo.value,
+			proxy: form.elements.proxy.checked,
+			final_url: kind === 'podcast' && form.elements.final_url.checked,
+			category_id: category ? Number(category) : null,
+		};
+		try {
+			if (id) await api('PUT', `/radios/${radioId}/items/${id}`, body);
+			else await api('POST', `/radios/${radioId}/items`, body);
+			resetItemForm(form);
+			show(t('preview.item.saved'), false);
+			await reload();
+		} catch (err) {
+			fail(err);
+		}
+	}
+
+	async function deleteItem(radioId, item, reload) {
+		if (!confirm(t('preview.item.confirm'))) return;
+		try {
+			await api('DELETE', `/radios/${radioId}/items/${item.id}`);
+			show(t('preview.item.deleted'), false);
+			await reload();
+		} catch (err) {
+			fail(err);
+		}
+	}
+
+	// browserRow shows a Radio-Browser station (search result or recently played) with audio and a button to add it as a station.
+	function browserRow(radioId, station, reload) {
+		return el('li', {},
+			el('strong', { text: station.name }), ' ',
+			el('span', { class: 'hint', text: station.description }),
+			el('audio', { controls: '', preload: 'none', src: `/api/radios/${radioId}/browser-stations/${station.id}/play` }),
+			el('button', { type: 'button', text: t('browser.add'), onclick: async () => {
+				try {
+					await api('POST', `/radios/${radioId}/items`, {
+						kind: 'station',
+						name: station.name,
+						url: station.url,
+						type: 'radio',
+						description: station.description,
+						logo: station.logo,
+					});
+					show(t('browser.added'), false);
+					await reload();
+				} catch (err) {
+					fail(err);
+				}
+			} }));
+	}
+
+	async function searchBrowser(e, radioId, reload) {
+		e.preventDefault();
+		const name = new FormData(e.target).get('name').trim();
+		if (!name) return;
+		try {
+			const found = await api('GET', `/radio-browser/stations?name=${encodeURIComponent(name)}`);
+			$('#browser-none').hidden = found.length > 0;
+			$('#browser-results').replaceChildren(...found.map((s) => browserRow(radioId, s, reload)));
+		} catch (err) {
+			fail(err);
+		}
+	}
+
+	async function loadLastStreams(radioId, reload) {
+		const list = await api('GET', `/radios/${radioId}/last-streams`);
+		$('#last-streams').replaceChildren(...list.map((s) => browserRow(radioId, s, reload)));
+		$('#last-empty').hidden = list.length > 0;
 	}
 
 	async function initPreview() {
 		const radioId = document.body.dataset.radioId;
-		const items = await api('GET', `/radios/${radioId}/items`);
-		$('#items').replaceChildren(...items.map((item) => itemRow(radioId, item)));
-		$('#items-empty').hidden = items.length > 0;
+		const status = await api('GET', `/radios/${radioId}/merge`);
+		if (status.target_id) {
+			// A merged radio shows the stations and podcasts of its target: this page stays empty and links there.
+			$('#merged-link').href = `/app/radios/${status.target_id}/preview`;
+			$('#merged').hidden = false;
+			$('#manage').hidden = true;
+			$('#browser').hidden = true;
+			return;
+		}
+		const form = $('#item-form');
+		const loadItems = async () => {
+			const items = await api('GET', `/radios/${radioId}/items`);
+			const onEdit = (item) => editItem(form, item);
+			const onDelete = (item) => deleteItem(radioId, item, loadItems);
+			$('#items').replaceChildren(...items.map((item) => itemRow(radioId, item, onEdit, onDelete)));
+			$('#items-empty').hidden = items.length > 0;
+		};
+		const categories = await api('GET', `/radios/${radioId}/categories`);
+		form.elements.category_id.replaceChildren(
+			el('option', { value: '', text: t('preview.item.no_category') }),
+			...categories.map((c) => el('option', { value: c.id, text: c.name })));
+		form.elements.kind.addEventListener('change', () => setItemKind(form, form.elements.kind.value));
+		form.addEventListener('submit', (e) => saveItem(e, radioId, loadItems));
+		$('#item-reset').addEventListener('click', () => resetItemForm(form));
+		$('#browser-form').addEventListener('submit', (e) => searchBrowser(e, radioId, loadItems));
+		resetItemForm(form);
+		await Promise.all([loadItems(), loadLastStreams(radioId, loadItems)]);
 	}
 
 	// Admin page

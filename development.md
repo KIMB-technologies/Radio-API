@@ -22,7 +22,7 @@ go build -o radio-api ./cmd/radio-api
 
 ## Run
 
-Copy and adjust `config.ini` (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
+Without a config file, the app writes `radio-api.ini` (or the `-config` path) on the first start, with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Set `ALLOWED_DOMAIN` in it (it is written as `all`), or copy and adjust a `config.ini` yourself (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
 
 ```sh
 ./radio-api -config config.ini
@@ -94,7 +94,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `internal/outbound/`: outgoing requests with the local address block (`PROXY_LOCAL_RANGE`)
 - `internal/podcast/`: RSS, Atom and Nextcloud feed loading
 - `internal/proxy/`: stream and final-URL proxying for `proxy` and `final_url` items
-- `internal/config/`: INI and environment config
+- `internal/config/`: INI and environment config, and writing the default `radio-api.ini` on first start
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage and JSON export and import
 - `internal/cache/`: internal cache with expiry

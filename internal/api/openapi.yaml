@@ -492,7 +492,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createItem
-      summary: Add a station or podcast; at most 999 items per kind
+      summary: Add a station or podcast
       security:
         - bearerAuth: []
       parameters:
@@ -747,6 +747,79 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/radio-browser/stations:
+    get:
+      operationId: searchBrowserStations
+      summary: Search stations of Radio-Browser by name, most clicked first
+      description: The found stations are cached, so they can be played and added later.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Name to search for
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Found stations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrowserStation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/last-streams:
+    get:
+      operationId: listLastStreams
+      summary: List the Radio-Browser stations the radio played recently, newest first
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Recently played stations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BrowserStation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/browser-stations/{stationId}/play:
+    get:
+      operationId: playBrowserStation
+      summary: Play a Radio-Browser station. It redirects to the stream and is remembered in the last streams
+      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/StationId'
+      responses:
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
 
 components:
   securitySchemes:
@@ -788,6 +861,14 @@ components:
       schema:
         type: integer
         minimum: 1
+    StationId:
+      name: stationId
+      in: path
+      required: true
+      description: Radio-Browser station ID, 32 hex digits without dashes
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{32}$'
 
   responses:
     BadRequest:
@@ -1107,14 +1188,35 @@ components:
         finished:
           type: boolean
 
+    BrowserStation:
+      type: object
+      required: [id, name, url, logo, description]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: Radio-Browser station ID, 32 hex digits without dashes
+        name:
+          type: string
+        url:
+          type: string
+        logo:
+          type: string
+        description:
+          type: string
+
     MergeStatus:
       type: object
-      required: [target_code]
+      required: [target_code, target_id]
       properties:
         target_code:
           type: string
           nullable: true
           description: GUI code of the radio whose stations and podcasts are used; null if none
+        target_id:
+          type: integer
+          nullable: true
+          description: ID of the radio whose stations and podcasts are used; null if none
 
     MergeInput:
       type: object

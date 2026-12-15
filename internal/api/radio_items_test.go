@@ -126,8 +126,8 @@ func TestMergeAPI(t *testing.T) {
 
 	f.expect(f.do("PUT", merge, aliceToken, MergeInput{TargetCode: other.Code}), http.StatusOK)
 	status := expectJSON[MergeStatus](f, f.do("GET", merge, aliceToken, nil), http.StatusOK)
-	if status.TargetCode == nil || *status.TargetCode != other.Code {
-		t.Errorf("merge = %+v, want %s", status, other.Code)
+	if status.TargetCode == nil || *status.TargetCode != other.Code || status.TargetId == nil || *status.TargetId != other.Id {
+		t.Errorf("merge = %+v, want %s with id %d", status, other.Code, other.Id)
 	}
 
 	f.expect(f.do("DELETE", merge, aliceToken, nil), http.StatusNoContent)

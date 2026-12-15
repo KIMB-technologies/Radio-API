@@ -20,6 +20,13 @@ func main() {
 	cfgPath := flag.String("config", "radio-api.ini", "path to the INI config file")
 	flag.Parse()
 
+	created, err := config.WriteDefault(*cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if created {
+		log.Printf("no config file found, wrote %s with default values and admin user %q", *cfgPath, config.DefaultAdminUser)
+	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
 		log.Fatal(err)

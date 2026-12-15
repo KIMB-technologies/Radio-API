@@ -98,6 +98,7 @@ func (s *Server) ListEpisodes(w http.ResponseWriter, r *http.Request, id Id, ite
 		writeStoreError(w, err)
 		return
 	}
+	s.touch(r.Context(), key, "")
 	finished, err := s.store.FinishedURLs(r.Context(), key)
 	if err != nil {
 		writeStoreError(w, err)
@@ -134,6 +135,16 @@ func (s *Server) PlayEpisode(w http.ResponseWriter, r *http.Request, id Id, item
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
+	key, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	s.touch(r.Context(), key, ep.URL)
+	if err := s.startEpisode(r.Context(), key, ep.URL); err != nil {
+		// playing must not fail because the state could not be stored
+		log.Printf("api: start episode of state %d: %v", key, err)
+	}
 	s.playURL(w, r, it, ep.URL)
 }
 
@@ -169,6 +180,7 @@ func (s *Server) SetEpisodeFinished(w http.ResponseWriter, r *http.Request, id I
 		writeStoreError(w, err)
 		return
 	}
+	s.forgetEpisode(key)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -191,5 +203,11 @@ func (s *Server) PlayItem(w http.ResponseWriter, r *http.Request, id Id, itemId 
 		writeError(w, http.StatusNotImplemented, "playing Nextcloud stations is not supported yet")
 		return
 	}
+	key, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	s.touch(r.Context(), key, "")
 	s.playURL(w, r, it, it.URL)
 }

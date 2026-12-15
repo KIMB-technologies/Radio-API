@@ -151,21 +151,22 @@ func TestItemsValidationAndOwnership(t *testing.T) {
 	}
 }
 
-func TestItemLimitPerKind(t *testing.T) {
+// There is no limit of stations or podcasts per radio, so more than 999 of each are accepted.
+func TestNoItemLimitPerKind(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTemp(t)
 	rd := newRadio(t, s)
 
-	for i := 0; i < maxItemsPerKind; i++ {
+	for i := 0; i < 1000; i++ {
 		if _, err := s.CreateItem(ctx, rd.ID, station("s")); err != nil {
 			t.Fatalf("station %d: %v", i, err)
 		}
+		if _, err := s.CreateItem(ctx, rd.ID, podcast("p")); err != nil {
+			t.Fatalf("podcast %d: %v", i, err)
+		}
 	}
-	if _, err := s.CreateItem(ctx, rd.ID, station("too many")); !isInvalid(err) {
-		t.Fatalf("station over limit err = %v", err)
-	}
-	if _, err := s.CreateItem(ctx, rd.ID, podcast("podcasts still allowed")); err != nil {
-		t.Fatalf("podcast after station limit: %v", err)
+	if list, err := s.ListItems(ctx, rd.ID, KindStation); err != nil || len(list) != 1000 {
+		t.Fatalf("ListItems stations = %d, %v", len(list), err)
 	}
 }
 
@@ -212,8 +213,8 @@ func TestMergeTarget(t *testing.T) {
 	if err := s.SetMergeTarget(ctx, a.ID, b.Code); err != nil {
 		t.Fatalf("SetMergeTarget: %v", err)
 	}
-	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target == nil || *target != b.Code {
-		t.Fatalf("GetMergeTarget = %v, %v", target, err)
+	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target == nil || target.Code != b.Code || target.ID != b.ID {
+		t.Fatalf("GetMergeTarget = %+v, %v", target, err)
 	}
 	if id, err := s.ContentRadioID(ctx, a.ID); err != nil || id != b.ID {
 		t.Fatalf("ContentRadioID(a) = %d, %v; want %d", id, err, b.ID)

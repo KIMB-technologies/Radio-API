@@ -1,8 +1,49 @@
 {{define "content"}}
+<p><a href="/app/">{{.Tr "preview.back"}}</a></p>
 <section>
-	<p><a href="/app/">{{.Tr "preview.back"}}</a></p>
 	<h2>{{.Tr "preview.heading"}}</h2>
+	<div id="merged" class="banner" hidden>
+		<p>{{.Tr "preview.merged"}}</p>
+		<p><a id="merged-link" href="/app/">{{.Tr "preview.merged_link"}}</a></p>
+	</div>
 	<p id="items-empty" class="hint" hidden>{{.Tr "preview.empty"}}</p>
 	<ul id="items" class="preview-list"></ul>
+</section>
+<section id="manage">
+	<h3 id="item-form-title">{{.Tr "preview.item.create"}}</h3>
+	<form id="item-form" class="stack">
+		<input type="hidden" name="id">
+		<label>{{.Tr "preview.item.kind"}}
+			<select name="kind">
+				<option value="station">{{.Tr "preview.station"}}</option>
+				<option value="podcast">{{.Tr "preview.podcast"}}</option>
+			</select>
+		</label>
+		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
+		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" required></label>
+		<label>{{.Tr "preview.item.type"}}<select name="type"></select></label>
+		<label>{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
+		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
+		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>
+		<label class="check"><input name="final_url" type="checkbox">{{.Tr "label.final_url"}}</label>
+		<div class="buttons">
+			<button type="submit">{{.Tr "button.save"}}</button>
+			<button type="button" id="item-reset">{{.Tr "button.cancel"}}</button>
+		</div>
+	</form>
+</section>
+<section id="browser">
+	<h3>{{.Tr "browser.heading"}}</h3>
+	<p class="hint">{{.Tr "browser.hint"}}</p>
+	<form id="browser-form" class="inline">
+		<label>{{.Tr "browser.search"}}<input name="name" maxlength="200" required></label>
+		<button type="submit">{{.Tr "button.search"}}</button>
+	</form>
+	<p id="browser-none" class="hint" hidden>{{.Tr "browser.none"}}</p>
+	<ul id="browser-results" class="preview-list"></ul>
+	<h3>{{.Tr "browser.last"}}</h3>
+	<p id="last-empty" class="hint" hidden>{{.Tr "browser.last_empty"}}</p>
+	<ul id="last-streams" class="preview-list"></ul>
 </section>
 {{end}}

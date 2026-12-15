@@ -14,6 +14,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- Config from INI file and environment, keys without `CONF_` prefix (e.g. `ALLOWED_DOMAIN`, `CACHE_EXPIRE`)
 	- Network filter middleware for all web requests (`ALLOWED_DOMAIN`)
 	- Logging to a log directory (`LOG_DIR`)
+	- Without a config file, `radio-api.ini` is written on start with all keys at their defaults, admin user `gopher` and a random `ADMIN_PW` (file mode 0600, an existing file is never changed)
 	- Internal cache with expiry (`CACHE_EXPIRE`) replaces Redis and the file cache
 	- No cron job: the UnRead and RadioBrowser data from `legacy/utils/cron.php` is stored in SQLite instead of JSON dumps
 4. [x] SQLite database
@@ -57,16 +58,19 @@ Steps run in order. Mark a step `[x]` when done.
         - Web preview at `/app/radios/{id}/preview`: stations with audio, podcasts with episodes and a finished toggle; the CSP allows `media-src` from any http or https host, because play redirects to the stream; logos are not shown, so no third-party images are loaded
         - Checked by unit tests, a curl smoke test (station play redirect, local proxy block, preview and CSP) and the i18n key check; the preview has not been tested in a browser yet
         - Caveats: a merged radio's items list is empty, since items are read from the radio itself and are managed on the merge target; Nextcloud stations return 501 on play; Atom feeds are new (not in PHP); `LEGACY_NEXTCLOUD` is not implemented
-        - Deferred: Radio-Browser search and last streams, logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, legacy `/` routes (step 8)
+        - Radio-Browser search, add and last streams are in the preview (station IDs as in the legacy API, 32 hex digits); logos are stored but not shown
+        - Deferred: logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, legacy `/` routes (step 8)
 8. [ ] Radio-API compatibility (`/` routes, XML and JSON)
 	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
-	- Translation layer between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
+	- A new radio will get a "claim" code assigned and a user can claim it
+	- Translation layer (in go) between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
+	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected in  (can be selected in the the rapidoc interface's dropdown)
 	- Verify by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
-	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use prox as urls for streams.
+	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library
-10. [ ] Implement the audiofiles as stream: m3u.php
+10. [ ] Implement the audiofiles as stream: m3u.php (enable nextcloud radio stations)
 	- Consider to change the way of streaming, i.e., see https://github.com/KIMB-technologies/Radio-API/issues/78
 	- Do we need a audio library?!
 11. [ ] Testing approaches

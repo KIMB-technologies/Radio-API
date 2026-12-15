@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -157,6 +158,12 @@ func (s *Server) ListItems(w http.ResponseWriter, r *http.Request, id Id, params
 		writeError(w, http.StatusBadRequest, "kind must be station or podcast")
 		return
 	}
+	key, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	s.touch(r.Context(), key, "")
 	list, err := s.store.ListItems(r.Context(), rd.ID, kind)
 	if err != nil {
 		writeStoreError(w, err)
@@ -232,18 +239,30 @@ func (s *Server) DeleteItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// GetMerge returns the GUI code of the radio whose stations and podcasts a radio uses, or null.
+// mergeStatus returns the merge state of rd: the target radio's ID and GUI code, or nulls if rd uses its own items.
+func (s *Server) mergeStatus(ctx context.Context, rd store.Radio) (MergeStatus, error) {
+	target, err := s.store.GetMergeTarget(ctx, rd.ID)
+	if err != nil {
+		return MergeStatus{}, err
+	}
+	if target == nil {
+		return MergeStatus{}, nil
+	}
+	return MergeStatus{TargetId: &target.ID, TargetCode: &target.Code}, nil
+}
+
+// GetMerge returns the radio whose stations and podcasts a radio uses, or nulls.
 func (s *Server) GetMerge(w http.ResponseWriter, r *http.Request, id Id) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
 		return
 	}
-	target, err := s.store.GetMergeTarget(r.Context(), rd.ID)
+	status, err := s.mergeStatus(r.Context(), rd)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, MergeStatus{TargetCode: target})
+	writeJSON(w, http.StatusOK, status)
 }
 
 // SetMerge makes a radio use the stations and podcasts of the radio with the given GUI code.
@@ -260,8 +279,12 @@ func (s *Server) SetMerge(w http.ResponseWriter, r *http.Request, id Id) {
 		writeStoreError(w, err)
 		return
 	}
-	target := body.TargetCode
-	writeJSON(w, http.StatusOK, MergeStatus{TargetCode: &target})
+	status, err := s.mergeStatus(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 // DeleteMerge makes a radio use its own stations and podcasts again.
