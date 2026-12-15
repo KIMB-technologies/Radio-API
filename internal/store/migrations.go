@@ -33,7 +33,7 @@ CREATE TABLE radios (
 	own_state BOOLEAN NOT NULL DEFAULT FALSE CHECK (own_state IN (0, 1))
 );
 
--- a radio that uses the stations and podcasts of target_radio_id (legacy merge); deleting the target unmerges it
+-- a radio that uses the stations and podcasts of target_radio_id; deleting the target unmerges it
 CREATE TABLE radio_merges (
 	radio_id        INTEGER PRIMARY KEY REFERENCES radios (id) ON DELETE CASCADE,
 	target_radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
