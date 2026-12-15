@@ -29,7 +29,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- JSON export and import (`format_version` 1); tokens are excluded from the dump, `radio_browser_known` is included because `last_streams` refers to it
 	- Deleting a merge target unmerges the radios that use it; they fall back to their own stations and podcasts. The GUI must warn before this
 	- Tests for the schema, foreign keys, cascades, and an export/import round trip
-5. [x] JSON API (`/api/`), user and admin part
+5. [x] JSON OpenAPI API (`/api/`), user and admin part
 	- Admin: list and edit radios and users, delete, export and import
 	- User: register, log in, list own radios, claim a radio by code
 	- Authentication: login with username and password issues a token with a lifetime (`TOKEN_EXPIRE`, default `2h`), stored hashed; logout revokes it (rules in AGENTS.md)
@@ -44,16 +44,38 @@ Steps run in order. Mark a step `[x]` when done.
 	- Decisions: `POST /api/login` sets the cookie `radio_api_token` (HttpOnly, Secure, SameSite=Strict), logout clears it, and the API accepts both Bearer and cookie; pages send a strict Content-Security-Policy and have no inline script (translations in a JSON block); language from `?lang=`, saved cookie, then Accept-Language; import revokes all tokens, so the UI sends the user back to login
 	- Caveats: the Secure cookie is not sent over plain HTTP except on localhost; SameSite=Strict means the first navigation from another site may ask for a login again; API error messages are English only
 	- Checked by unit tests and curl; the browser UI itself has not been tested in a browser yet
-7. [ ] Radio parts in JSON API and web interface
+7. [ ] Radio parts in JSON OpenAPI API and web interface
 	- Radio endpoints for stations, podcasts, show preview, and the edit and update calls of the old `/gui` POST routes
-	- Radio view in the web interface
+		- Focus on what the old /gui does and implement all this with new clear JSON OpenAPI API route to the new database setup
+		- Parts like merging radios were already partly implemented in step 6
+	- Radio preview in the web interface
+		- The radio preview does what the older XML radios do. It lives mostly in /legacy/php/gui/viewer.js. This js is uses as preview in view.php and index.pgp
+		- The new preview should use the new JSON API, but follow the radios's features
+	- Skip m3u.php, image.php
+	- Implement proxy.php and end_url/ final_url (add a flag in config: proxy proxy_local_range to prevent proxying local ip ranges)
 8. [ ] Radio-API compatibility (`/` routes, XML and JSON)
-	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID, code)
-	- Translation layer between the Radio-specific parts and the Radio part of the JSON API
+	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
+	- Translation layer between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
 	- Verify by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
-9. [ ] Release preparation (after 8)
+	- Skip m3u.php, image.php
+9. [ ] Implement the image proxy: image.php
+	- To decide: go image processing library
+10. [ ] Implement the audiofiles as stream: m3u.php
+	- Consider to change the way of streaming, i.e., see https://github.com/KIMB-technologies/Radio-API/issues/78
+	- Do we need a audio library?!
+11. [ ] Testing approaches
+	- Real tests and more radio-like test cases; to be defined in detail
+12. [ ] Code quality
+	- Optimize code layout, structure and quality
+13. [ ] Release preparation (after 8)
 	- Update `Readme.md` and `VERSION` for the new version
 	- Docker image and CI workflow in `.github`
+14. [ ] DNS integration
+	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
+	- Use a go-based DNS implementation
+15. [ ] More features
+	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
+	- Update r_id parsing and update docs at https://github.com/kimbtech/WiFi-RadioAPI
 
 ## Open questions
 - None
