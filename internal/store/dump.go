@@ -204,10 +204,10 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&d); err != nil {
-		return fmt.Errorf("import: decode: %w", err)
+		return invalidf("import: decode: %w", err)
 	}
 	if err := d.validate(); err != nil {
-		return fmt.Errorf("import: %w", err)
+		return invalidf("import: %w", err)
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -227,26 +227,26 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO users (id, username, password_hash, is_admin) VALUES (?, ?, ?, ?)`,
 			u.ID, u.Username, u.PasswordHash, u.IsAdmin); err != nil {
-			return fmt.Errorf("import: user %d: %w", u.ID, err)
+			return invalidf("import: user %d: %w", u.ID, err)
 		}
 	}
 	for _, rd := range d.Radios {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO radios (id, user_id, mac, r_id, code, own_state) VALUES (?, ?, ?, ?, ?, ?)`,
 			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, rd.OwnState); err != nil {
-			return fmt.Errorf("import: radio %d: %w", rd.ID, err)
+			return invalidf("import: radio %d: %w", rd.ID, err)
 		}
 	}
 	for _, m := range d.RadioMerges {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO radio_merges (radio_id, target_radio_id) VALUES (?, ?)`, m.RadioID, m.TargetRadioID); err != nil {
-			return fmt.Errorf("import: merge of radio %d: %w", m.RadioID, err)
+			return invalidf("import: merge of radio %d: %w", m.RadioID, err)
 		}
 	}
 	for _, c := range d.Categories {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO categories (id, radio_id, name, favorite) VALUES (?, ?, ?, ?)`, c.ID, c.RadioID, c.Name, c.Favorite); err != nil {
-			return fmt.Errorf("import: category %d: %w", c.ID, err)
+			return invalidf("import: category %d: %w", c.ID, err)
 		}
 	}
 	for _, it := range d.Items {
@@ -255,27 +255,27 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			it.ID, it.RadioID, it.Kind, it.Name, it.Description, it.Logo,
 			it.URL, it.Type, it.FinalURL, it.Proxy, it.CategoryID); err != nil {
-			return fmt.Errorf("import: item %d: %w", it.ID, err)
+			return invalidf("import: item %d: %w", it.ID, err)
 		}
 	}
 	for _, b := range d.RadioBrowserKnown {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO radio_browser_known (uuid, name, url, logo, description, fetched_at) VALUES (?, ?, ?, ?, ?, ?)`,
 			b.UUID, b.Name, b.URL, b.Logo, b.Description, b.FetchedAt); err != nil {
-			return fmt.Errorf("import: radio-browser station %s: %w", b.UUID, err)
+			return invalidf("import: radio-browser station %s: %w", b.UUID, err)
 		}
 	}
 	for _, f := range d.FinishedEpisodes {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO finished_episodes (radio_id, url) VALUES (?, ?)`, f.RadioID, f.URL); err != nil {
-			return fmt.Errorf("import: finished episode of radio %d: %w", f.RadioID, err)
+			return invalidf("import: finished episode of radio %d: %w", f.RadioID, err)
 		}
 	}
 	for _, l := range d.LastStreams {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO last_streams (radio_id, item_id, browser_uuid, played_at) VALUES (?, ?, ?, ?)`,
 			l.RadioID, l.ItemID, l.BrowserUUID, l.PlayedAt); err != nil {
-			return fmt.Errorf("import: last stream of radio %d: %w", l.RadioID, err)
+			return invalidf("import: last stream of radio %d: %w", l.RadioID, err)
 		}
 	}
 
@@ -329,8 +329,8 @@ func queryItems(ctx context.Context, q querier) ([]Item, error) {
 }
 
 // queryAll runs query and maps every row with scan. It never returns a nil slice.
-func queryAll[T any](ctx context.Context, q querier, query string, scan func(*sql.Rows) (T, error)) ([]T, error) {
-	rows, err := q.QueryContext(ctx, query)
+func queryAll[T any](ctx context.Context, q querier, query string, scan func(*sql.Rows) (T, error), args ...any) ([]T, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

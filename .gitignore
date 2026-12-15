@@ -9,4 +9,7 @@
 # Default LOG_DIR
 /logs/
 
+# Default DB_FILE
+/radio-api.db
+
 .DS_Store

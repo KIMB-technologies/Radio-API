@@ -29,13 +29,14 @@ Steps run in order. Mark a step `[x]` when done.
 	- JSON export and import (`format_version` 1); tokens are excluded from the dump, `radio_browser_known` is included because `last_streams` refers to it
 	- Deleting a merge target unmerges the radios that use it; they fall back to their own stations and podcasts. The GUI must warn before this
 	- Tests for the schema, foreign keys, cascades, and an export/import round trip
-5. [ ] JSON API (`/api/`), user and admin part
+5. [x] JSON API (`/api/`), user and admin part
 	- Admin: list and edit radios and users, delete, export and import
 	- User: register, log in, list own radios, claim a radio by code
 	- Authentication: login with username and password issues a token with a lifetime (`TOKEN_EXPIRE`, default `2h`), stored hashed; logout revokes it (rules in AGENTS.md)
 	- Initial admin from `ADMIN_USER` and `ADMIN_PW`, rules in AGENTS.md
 	- OpenAPI spec-first: write `openapi.yaml`, generate types and the server interface with `oapi-codegen`, embed and serve the spec
 	- Tests for each endpoint
+	- Decisions: self-delete and self-demote of an admin return 409; password change and import revoke tokens; request bodies are limited to 1 MiB (import 64 MiB); `DB_FILE` (default `radio-api.db`) is the SQLite file
 6. [ ] Web interface (`/app/`), user and admin views
 	- Go HTML templates with clean HTML, CSS and JS that only use the JSON API
 	- German and English texts as one INI file per language, read through the i18n function (see AGENTS.md)

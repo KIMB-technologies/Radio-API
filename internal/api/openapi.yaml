@@ -1,0 +1,542 @@
+openapi: 3.0.3
+info:
+  title: Radio-API JSON API
+  version: 1.0.0
+  description: |
+    JSON API for users and admins of the Radio-API. Log in with username and password to get a token,
+    and send it as `Authorization: Bearer <token>`. A token expires after the configured `TOKEN_EXPIRE`
+    and is revoked by logout or by a password change. The routes of the legacy Radio-API are not part of this document.
+  license:
+    name: GPL-3.0-or-later
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+
+paths:
+  /api/register:
+    post:
+      operationId: register
+      summary: Create a user account; the account is not an admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/login:
+    post:
+      operationId: login
+      summary: Log in and get a token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/logout:
+    post:
+      operationId: logout
+      summary: Revoke the token used for this request
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Token revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/me:
+    get:
+      operationId: getMe
+      summary: Get the user of the token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/radios:
+    get:
+      operationId: listOwnRadios
+      summary: List the radios of the user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The radios of the user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Radio'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/radios/claim:
+    post:
+      operationId: claimRadio
+      summary: Claim an unclaimed radio with the code shown on the radio
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Claim'
+      responses:
+        '200':
+          description: The claimed radio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Radio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/radios/{id}:
+    delete:
+      operationId: deleteRadio
+      summary: Delete a radio; allowed for its user and for admins
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Radio deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/admin/users:
+    get:
+      operationId: adminListUsers
+      summary: List all users (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: All users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateUser
+      summary: Create a user, optionally as admin (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewUser'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/admin/users/{id}:
+    put:
+      operationId: adminUpdateUser
+      summary: Change username, admin flag and, if given, password (admin). A password change revokes all tokens of the user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: adminDeleteUser
+      summary: Delete a user and its radios (admin); the own account cannot be deleted
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: User deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/admin/radios:
+    get:
+      operationId: adminListRadios
+      summary: List all radios (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: All radios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Radio'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateRadio
+      summary: Register a radio; the GUI code is generated (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RadioInput'
+      responses:
+        '201':
+          description: Radio created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Radio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/admin/radios/{id}:
+    put:
+      operationId: adminUpdateRadio
+      summary: Replace the user, MAC, R-ID and own state of a radio (admin); the GUI code does not change
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RadioInput'
+      responses:
+        '200':
+          description: Radio updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Radio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/admin/export:
+    get:
+      operationId: adminExport
+      summary: Export all data as a JSON document (admin); tokens are not included
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: JSON export
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/import:
+    post:
+      operationId: adminImport
+      summary: Replace all data with a JSON export (admin). All tokens are revoked, the importing admin has to log in again
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '204':
+          description: Data replaced
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token from /api/login
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: ID of the user or radio
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, unknown or expired token, or wrong credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Admin rights required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The change clashes with existing data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: Request body too large
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        password:
+          $ref: '#/components/schemas/Password'
+
+    Session:
+      type: object
+      required: [token, expires_at]
+      properties:
+        token:
+          type: string
+          description: Send as Bearer token
+        expires_at:
+          type: string
+          format: date-time
+
+    User:
+      type: object
+      required: [id, username, is_admin]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        is_admin:
+          type: boolean
+
+    NewUser:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        password:
+          $ref: '#/components/schemas/Password'
+        is_admin:
+          type: boolean
+          default: false
+
+    UserUpdate:
+      type: object
+      required: [username, is_admin]
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        password:
+          type: string
+          minLength: 8
+          maxLength: 1024
+          description: New password; omit to keep the current one
+        is_admin:
+          type: boolean
+
+    Radio:
+      type: object
+      required: [id, code, own_state]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+          description: User that manages the radio; null if unclaimed
+        mac:
+          type: string
+          nullable: true
+          description: 28 to 40 lowercase hex digits
+        r_id:
+          type: string
+          nullable: true
+          description: 10 to 20 uppercase letters or digits
+        code:
+          type: string
+          description: GUI code, Z followed by four letters or digits
+        own_state:
+          type: boolean
+          description: false - the state is kept under the merge target's id; true - under the radio's own id
+
+    RadioInput:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          nullable: true
+        mac:
+          type: string
+          nullable: true
+        r_id:
+          type: string
+          nullable: true
+        own_state:
+          type: boolean
+          default: false
+
+    Claim:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: GUI code shown on the radio
+
+    Username:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[A-Za-z0-9_.-]{1,64}$'
+
+    Password:
+      type: string
+      minLength: 8
+      maxLength: 1024

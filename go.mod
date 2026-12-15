@@ -3,11 +3,13 @@ module github.com/KIMB-technologies/Radio-API
 go 1.27.5
 
 require (
+	github.com/oapi-codegen/runtime v1.10.0
 	gopkg.in/ini.v1 v1.68.0
 	modernc.org/sqlite v1.64.0
 )
 
 require (
+	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

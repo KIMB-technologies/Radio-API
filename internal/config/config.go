@@ -18,12 +18,18 @@ type Config struct {
 	AllowedDomain string
 	CacheExpire   time.Duration
 	TrustXRealIP  bool
+	DBFile        string
+	AdminUser     string
+	AdminPW       string
+	TokenExpire   time.Duration
 }
 
 const (
 	defaultListenAddr  = ":8080"
 	defaultLogDir      = "logs"
 	defaultCacheExpire = "1200" // seconds, as in the legacy env.json
+	defaultDBFile      = "radio-api.db"
+	defaultTokenExpire = "2h"
 )
 
 // Load reads the INI file at path (a missing file is allowed), then applies environment overrides.
@@ -46,6 +52,9 @@ func Load(path string) (Config, error) {
 		ListenAddr:    get("LISTEN_ADDR", defaultListenAddr),
 		LogDir:        get("LOG_DIR", defaultLogDir),
 		AllowedDomain: get("ALLOWED_DOMAIN", ""),
+		DBFile:        get("DB_FILE", defaultDBFile),
+		AdminUser:     get("ADMIN_USER", ""),
+		AdminPW:       get("ADMIN_PW", ""),
 	}
 	if cfg.AllowedDomain == "" {
 		return Config{}, errors.New("ALLOWED_DOMAIN is required")
@@ -57,6 +66,13 @@ func Load(path string) (Config, error) {
 	cfg.TrustXRealIP, err = strconv.ParseBool(get("TRUST_X_REAL_IP", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("TRUST_X_REAL_IP: %w", err)
+	}
+	cfg.TokenExpire, err = parseDuration(get("TOKEN_EXPIRE", defaultTokenExpire))
+	if err != nil {
+		return Config{}, fmt.Errorf("TOKEN_EXPIRE: %w", err)
+	}
+	if cfg.TokenExpire == 0 {
+		return Config{}, errors.New("TOKEN_EXPIRE: must be greater than zero")
 	}
 	return cfg, nil
 }

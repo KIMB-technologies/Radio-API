@@ -1,0 +1,426 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/KIMB-technologies/Radio-API/internal/store"
+)
+
+const (
+	adminUser = "admin"
+	adminPW   = "admin-password"
+	mac1      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	mac2      = "bbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	mac3      = "cccccccccccccccccccccccccccc"
+	rid1      = "NAJJG59PI2"
+	rid2      = "ABCDEF1234"
+)
+
+func openStore(t *testing.T) *store.Store {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "api.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
+// fixture is an API with an injectable clock and the initial admin already created.
+type fixture struct {
+	t   *testing.T
+	st  *store.Store
+	h   http.Handler
+	now time.Time
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := &fixture{t: t, st: openStore(t), now: time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)}
+	if err := EnsureInitialAdmin(context.Background(), f.st, adminUser, adminPW); err != nil {
+		t.Fatal(err)
+	}
+	f.h = newServer(f.st, 2*time.Hour, func() time.Time { return f.now })
+	return f
+}
+
+// do sends a request with an optional JSON body and bearer token.
+func (f *fixture) do(method, path, token string, body any) *httptest.ResponseRecorder {
+	f.t.Helper()
+	if body == nil {
+		return f.raw(method, path, token, nil)
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return f.raw(method, path, token, bytes.NewReader(b))
+}
+
+func (f *fixture) raw(method, path, token string, body io.Reader) *httptest.ResponseRecorder {
+	f.t.Helper()
+	req := httptest.NewRequest(method, path, body)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, req)
+	return rec
+}
+
+func (f *fixture) expect(rec *httptest.ResponseRecorder, want int) {
+	f.t.Helper()
+	if rec.Code != want {
+		f.t.Fatalf("status = %d, want %d; body: %s", rec.Code, want, rec.Body.String())
+	}
+}
+
+func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body.String(), err)
+	}
+	return v
+}
+
+func (f *fixture) register(username, password string) User {
+	f.t.Helper()
+	rec := f.do("POST", "/api/register", "", Credentials{Username: username, Password: password})
+	f.expect(rec, http.StatusCreated)
+	return decode[User](f.t, rec)
+}
+
+func (f *fixture) login(username, password string) string {
+	f.t.Helper()
+	rec := f.do("POST", "/api/login", "", Credentials{Username: username, Password: password})
+	f.expect(rec, http.StatusOK)
+	return decode[Session](f.t, rec).Token
+}
+
+func (f *fixture) me(token string) User {
+	f.t.Helper()
+	rec := f.do("GET", "/api/me", token, nil)
+	f.expect(rec, http.StatusOK)
+	return decode[User](f.t, rec)
+}
+
+func (f *fixture) createRadio(adminToken, mac, rid string, userID *int) Radio {
+	f.t.Helper()
+	rec := f.do("POST", "/api/admin/radios", adminToken, RadioInput{Mac: &mac, RId: &rid, UserId: userID})
+	f.expect(rec, http.StatusCreated)
+	return decode[Radio](f.t, rec)
+}
+
+func strPtr(s string) *string { return &s }
+func intPtr(i int) *int       { return &i }
+func boolPtr(b bool) *bool    { return &b }
+
+func TestEnsureInitialAdmin(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+
+	if err := EnsureInitialAdmin(ctx, st, "", ""); err == nil {
+		t.Error("empty database without ADMIN_USER/ADMIN_PW: expected error")
+	}
+	if err := EnsureInitialAdmin(ctx, st, adminUser, ""); err == nil {
+		t.Error("only ADMIN_USER set: expected error")
+	}
+	if err := EnsureInitialAdmin(ctx, st, "", adminPW); err == nil {
+		t.Error("only ADMIN_PW set: expected error")
+	}
+	if err := EnsureInitialAdmin(ctx, st, "bad name", adminPW); err == nil {
+		t.Error("invalid ADMIN_USER: expected error")
+	}
+	if err := EnsureInitialAdmin(ctx, st, adminUser, "short"); err == nil {
+		t.Error("too short ADMIN_PW: expected error")
+	}
+	if err := EnsureInitialAdmin(ctx, st, adminUser, adminPW); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	if err := EnsureInitialAdmin(ctx, st, "", ""); err != nil {
+		t.Errorf("existing user without credentials: %v", err)
+	}
+}
+
+func TestEnsureInitialAdminResetsPassword(t *testing.T) {
+	f := newFixture(t)
+	oldToken := f.login(adminUser, adminPW)
+
+	if err := EnsureInitialAdmin(context.Background(), f.st, adminUser, "second-password"); err != nil {
+		t.Fatal(err)
+	}
+	f.expect(f.do("GET", "/api/me", oldToken, nil), http.StatusUnauthorized)
+	f.expect(f.do("POST", "/api/login", "", Credentials{Username: adminUser, Password: adminPW}), http.StatusUnauthorized)
+	f.login(adminUser, "second-password")
+}
+
+func TestRegisterLoginAndMe(t *testing.T) {
+	f := newFixture(t)
+
+	u := f.register("alice", "alice-secret")
+	if u.Username != "alice" || u.IsAdmin {
+		t.Errorf("registered user = %+v", u)
+	}
+	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "alice", Password: "other-secret"}), http.StatusConflict)
+	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "bad name", Password: "alice-secret"}), http.StatusBadRequest)
+	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "bob", Password: "short"}), http.StatusBadRequest)
+
+	f.expect(f.do("POST", "/api/login", "", Credentials{Username: "alice", Password: "wrong-secret"}), http.StatusUnauthorized)
+	f.expect(f.do("POST", "/api/login", "", Credentials{Username: "nobody", Password: "wrong-secret"}), http.StatusUnauthorized)
+
+	rec := f.do("POST", "/api/login", "", Credentials{Username: "alice", Password: "alice-secret"})
+	f.expect(rec, http.StatusOK)
+	s := decode[Session](t, rec)
+	if s.Token == "" || !s.ExpiresAt.Equal(f.now.Add(2*time.Hour)) {
+		t.Errorf("session = %+v, want expiry in 2h", s)
+	}
+
+	if me := f.me(s.Token); me.Username != "alice" {
+		t.Errorf("GET /api/me = %+v", me)
+	}
+	f.expect(f.do("GET", "/api/me", "", nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", "/api/me", "bogus", nil), http.StatusUnauthorized)
+}
+
+func TestTokenExpiryAndLogout(t *testing.T) {
+	f := newFixture(t)
+	f.register("alice", "alice-secret")
+
+	tok := f.login("alice", "alice-secret")
+	f.now = f.now.Add(time.Hour + 59*time.Minute)
+	f.expect(f.do("GET", "/api/me", tok, nil), http.StatusOK)
+	f.now = f.now.Add(2 * time.Minute)
+	f.expect(f.do("GET", "/api/me", tok, nil), http.StatusUnauthorized)
+
+	tok1 := f.login("alice", "alice-secret")
+	tok2 := f.login("alice", "alice-secret")
+	f.expect(f.do("POST", "/api/logout", tok1, nil), http.StatusNoContent)
+	f.expect(f.do("GET", "/api/me", tok1, nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", "/api/me", tok2, nil), http.StatusOK)
+}
+
+func TestPasswordChangeRevokesTokens(t *testing.T) {
+	f := newFixture(t)
+	alice := f.register("alice", "alice-secret")
+	oldToken := f.login("alice", "alice-secret")
+	adminToken := f.login(adminUser, adminPW)
+
+	rec := f.do("PUT", "/api/admin/users/"+itoa(alice.Id), adminToken,
+		UserUpdate{Username: "alice", IsAdmin: false, Password: strPtr("new-alice-secret")})
+	f.expect(rec, http.StatusOK)
+
+	f.expect(f.do("GET", "/api/me", oldToken, nil), http.StatusUnauthorized)
+	f.expect(f.do("POST", "/api/login", "", Credentials{Username: "alice", Password: "alice-secret"}), http.StatusUnauthorized)
+	f.login("alice", "new-alice-secret")
+}
+
+func TestClaimRadio(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+	alice := f.register("alice", "alice-secret")
+	f.register("bob", "bob-secret-1")
+	aliceToken := f.login("alice", "alice-secret")
+	bobToken := f.login("bob", "bob-secret-1")
+
+	radio := f.createRadio(adminToken, mac1, rid1, nil)
+	if radio.UserId != nil || radio.Code == "" {
+		t.Fatalf("created radio = %+v", radio)
+	}
+
+	claim := func(token, code string) *httptest.ResponseRecorder {
+		return f.do("POST", "/api/radios/claim", token, Claim{Code: code})
+	}
+	rec := claim(aliceToken, radio.Code)
+	f.expect(rec, http.StatusOK)
+	if got := decode[Radio](t, rec); got.UserId == nil || *got.UserId != alice.Id {
+		t.Errorf("claimed radio owner = %v, want %d", got.UserId, alice.Id)
+	}
+	f.expect(claim(bobToken, radio.Code), http.StatusConflict)
+	f.expect(claim(aliceToken, radio.Code), http.StatusConflict)
+	f.expect(claim(aliceToken, "Zabcd"), http.StatusNotFound)
+	f.expect(claim(aliceToken, "not-a-code"), http.StatusBadRequest)
+	f.expect(claim("", radio.Code), http.StatusUnauthorized)
+
+	list := decode[[]Radio](t, f.do("GET", "/api/radios", aliceToken, nil))
+	if len(list) != 1 || list[0].Code != radio.Code {
+		t.Errorf("alice radios = %+v", list)
+	}
+	if list := decode[[]Radio](t, f.do("GET", "/api/radios", bobToken, nil)); len(list) != 0 {
+		t.Errorf("bob radios = %+v, want none", list)
+	}
+}
+
+func TestDeleteRadio(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+	alice := f.register("alice", "alice-secret")
+	bob := f.register("bob", "bob-secret-1")
+	aliceToken := f.login("alice", "alice-secret")
+	bobToken := f.login("bob", "bob-secret-1")
+
+	aliceRadio := f.createRadio(adminToken, mac1, rid1, intPtr(alice.Id))
+	bobRadio := f.createRadio(adminToken, mac2, rid2, intPtr(bob.Id))
+	path := func(id int) string { return "/api/radios/" + itoa(id) }
+
+	f.expect(f.do("DELETE", path(aliceRadio.Id), bobToken, nil), http.StatusNotFound)
+	f.expect(f.do("DELETE", path(aliceRadio.Id), "", nil), http.StatusUnauthorized)
+	f.expect(f.do("DELETE", path(aliceRadio.Id), aliceToken, nil), http.StatusNoContent)
+	f.expect(f.do("DELETE", path(aliceRadio.Id), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("DELETE", path(bobRadio.Id), adminToken, nil), http.StatusNoContent)
+	f.expect(f.do("DELETE", "/api/radios/abc", adminToken, nil), http.StatusBadRequest)
+}
+
+func TestAdminOnly(t *testing.T) {
+	f := newFixture(t)
+	f.register("alice", "alice-secret")
+	aliceToken := f.login("alice", "alice-secret")
+
+	for _, route := range []struct{ method, path string }{
+		{"GET", "/api/admin/users"},
+		{"POST", "/api/admin/users"},
+		{"GET", "/api/admin/radios"},
+		{"POST", "/api/admin/radios"},
+		{"GET", "/api/admin/export"},
+		{"POST", "/api/admin/import"},
+	} {
+		f.expect(f.do(route.method, route.path, aliceToken, map[string]any{}), http.StatusForbidden)
+		f.expect(f.do(route.method, route.path, "", map[string]any{}), http.StatusUnauthorized)
+	}
+}
+
+func TestAdminUsers(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+	admin := f.me(adminToken)
+
+	rec := f.do("POST", "/api/admin/users", adminToken, NewUser{Username: "carol", Password: "carol-secret", IsAdmin: boolPtr(false)})
+	f.expect(rec, http.StatusCreated)
+	carol := decode[User](t, rec)
+	if carol.IsAdmin {
+		t.Errorf("carol = %+v, want no admin", carol)
+	}
+	f.expect(f.do("POST", "/api/admin/users", adminToken, NewUser{Username: "carol", Password: "carol-secret"}), http.StatusConflict)
+
+	if list := decode[[]User](t, f.do("GET", "/api/admin/users", adminToken, nil)); len(list) != 2 {
+		t.Errorf("users = %+v, want 2", list)
+	}
+
+	f.expect(f.do("PUT", "/api/admin/users/"+itoa(carol.Id), adminToken, UserUpdate{Username: "carol", IsAdmin: true}), http.StatusOK)
+	f.expect(f.do("PUT", "/api/admin/users/"+itoa(admin.Id), adminToken, UserUpdate{Username: adminUser, IsAdmin: false}), http.StatusConflict)
+	f.expect(f.do("PUT", "/api/admin/users/9999", adminToken, UserUpdate{Username: "ghost", IsAdmin: false}), http.StatusNotFound)
+	f.expect(f.do("PUT", "/api/admin/users/"+itoa(carol.Id), adminToken, UserUpdate{Username: "bad name", IsAdmin: true}), http.StatusBadRequest)
+	f.expect(f.do("PUT", "/api/admin/users/"+itoa(carol.Id), adminToken, UserUpdate{Username: "carol", IsAdmin: true, Password: strPtr("short")}), http.StatusBadRequest)
+
+	f.expect(f.do("DELETE", "/api/admin/users/"+itoa(admin.Id), adminToken, nil), http.StatusConflict)
+	f.expect(f.do("DELETE", "/api/admin/users/"+itoa(carol.Id), adminToken, nil), http.StatusNoContent)
+	f.expect(f.do("DELETE", "/api/admin/users/"+itoa(carol.Id), adminToken, nil), http.StatusNotFound)
+	f.expect(f.do("DELETE", "/api/admin/users/abc", adminToken, nil), http.StatusBadRequest)
+	f.me(adminToken)
+}
+
+func TestAdminRadios(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+
+	f.expect(f.do("POST", "/api/admin/radios", adminToken, RadioInput{Mac: strPtr(mac1), RId: strPtr(rid1), UserId: intPtr(9999)}), http.StatusBadRequest)
+	f.expect(f.do("POST", "/api/admin/radios", adminToken, RadioInput{Mac: strPtr("xyz"), RId: strPtr(rid1)}), http.StatusBadRequest)
+
+	radio := f.createRadio(adminToken, mac1, rid1, nil)
+	f.expect(f.do("POST", "/api/admin/radios", adminToken, RadioInput{Mac: strPtr(mac1), RId: strPtr(rid2)}), http.StatusConflict)
+
+	other := f.createRadio(adminToken, mac2, rid2, nil)
+	rec := f.do("PUT", "/api/admin/radios/"+itoa(other.Id), adminToken, RadioInput{Mac: strPtr(mac2), RId: strPtr(rid1)})
+	f.expect(rec, http.StatusConflict)
+	f.expect(f.do("PUT", "/api/admin/radios/"+itoa(other.Id), adminToken, RadioInput{Mac: strPtr(mac2), RId: strPtr("bad")}), http.StatusBadRequest)
+	f.expect(f.do("PUT", "/api/admin/radios/9999", adminToken, RadioInput{Mac: strPtr(mac2), RId: strPtr(rid2)}), http.StatusNotFound)
+
+	rec = f.do("PUT", "/api/admin/radios/"+itoa(radio.Id), adminToken, RadioInput{Mac: strPtr(mac3), RId: strPtr(rid1), OwnState: boolPtr(true)})
+	f.expect(rec, http.StatusOK)
+	if got := decode[Radio](t, rec); got.Code != radio.Code || !got.OwnState {
+		t.Errorf("updated radio = %+v, want code %s and own_state", got, radio.Code)
+	}
+	if list := decode[[]Radio](t, f.do("GET", "/api/admin/radios", adminToken, nil)); len(list) != 2 {
+		t.Errorf("admin radios = %+v, want 2", list)
+	}
+}
+
+func TestExportImport(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+	admin := f.me(adminToken)
+	radio := f.createRadio(adminToken, mac1, rid1, intPtr(admin.Id))
+
+	rec := f.do("GET", "/api/admin/export", adminToken, nil)
+	f.expect(rec, http.StatusOK)
+	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, "radio-api-export.json") {
+		t.Errorf("Content-Disposition = %q", cd)
+	}
+	export := rec.Body.Bytes()
+	if !strings.Contains(string(export), mac1) {
+		t.Fatalf("export does not contain the radio: %s", export)
+	}
+
+	f.expect(f.do("DELETE", "/api/radios/"+itoa(radio.Id), adminToken, nil), http.StatusNoContent)
+
+	f.expect(f.raw("POST", "/api/admin/import", adminToken, strings.NewReader("{")), http.StatusBadRequest)
+	f.me(adminToken)
+
+	f.expect(f.raw("POST", "/api/admin/import", adminToken, bytes.NewReader(export)), http.StatusNoContent)
+	f.expect(f.do("GET", "/api/me", adminToken, nil), http.StatusUnauthorized)
+	newToken := f.login(adminUser, adminPW)
+	list := decode[[]Radio](t, f.do("GET", "/api/admin/radios", newToken, nil))
+	if len(list) != 1 || list[0].Mac == nil || *list[0].Mac != mac1 {
+		t.Errorf("radios after import = %+v", list)
+	}
+}
+
+func TestImportTooLarge(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+
+	body := strings.NewReader(`{"x":"` + strings.Repeat("a", maxImportBody) + `"}`)
+	f.expect(f.raw("POST", "/api/admin/import", adminToken, body), http.StatusRequestEntityTooLarge)
+	f.me(adminToken)
+}
+
+func TestRequestBodyLimits(t *testing.T) {
+	f := newFixture(t)
+	f.expect(f.raw("POST", "/api/login", "", strings.NewReader(strings.Repeat(" ", maxJSONBody+1))), http.StatusRequestEntityTooLarge)
+	f.expect(f.raw("POST", "/api/login", "", strings.NewReader(`{"username":"x"} {}`)), http.StatusBadRequest)
+	f.expect(f.raw("POST", "/api/login", "", strings.NewReader(`{"username":"x","nope":1}`)), http.StatusBadRequest)
+}
+
+func TestRoutingAndSpec(t *testing.T) {
+	f := newFixture(t)
+
+	spec := f.do("GET", "/api/openapi.yaml", "", nil)
+	f.expect(spec, http.StatusOK)
+	if !strings.Contains(spec.Body.String(), "openapi:") {
+		t.Error("spec is not served")
+	}
+	if ct := spec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/yaml") {
+		t.Errorf("spec Content-Type = %q", ct)
+	}
+
+	rec := f.do("GET", "/api/nope", "", nil)
+	f.expect(rec, http.StatusNotFound)
+	if got := decode[Error](t, rec); got.Error == "" {
+		t.Error("unknown route: expected JSON error document")
+	}
+}
+
+func itoa(i int) string { return strconv.Itoa(i) }

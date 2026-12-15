@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP"} {
+	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -72,6 +72,43 @@ func TestAllowedDomainRequired(t *testing.T) {
 	clearEnv(t)
 	if _, err := Load(filepath.Join(t.TempDir(), "missing.ini")); err == nil {
 		t.Fatal("expected error when ALLOWED_DOMAIN is unset")
+	}
+}
+
+func TestDatabaseAndAdminKeys(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\nADMIN_USER = admin\nADMIN_PW = secret-pw\n")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DBFile != "radio-api.db" || cfg.AdminUser != "admin" || cfg.AdminPW != "secret-pw" {
+		t.Errorf("unexpected config: %+v", cfg)
+	}
+	t.Setenv("DB_FILE", "/data/api.db")
+	cfg, err = Load(path)
+	if err != nil || cfg.DBFile != "/data/api.db" {
+		t.Errorf("DBFile = %q, err = %v; want /data/api.db", cfg.DBFile, err)
+	}
+}
+
+func TestTokenExpire(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+
+	cfg, err := Load(path)
+	if err != nil || cfg.TokenExpire != 2*time.Hour {
+		t.Fatalf("default TokenExpire = %v, err = %v; want 2h", cfg.TokenExpire, err)
+	}
+	t.Setenv("TOKEN_EXPIRE", "30m")
+	cfg, err = Load(path)
+	if err != nil || cfg.TokenExpire != 30*time.Minute {
+		t.Errorf("TokenExpire = %v, err = %v; want 30m", cfg.TokenExpire, err)
+	}
+	t.Setenv("TOKEN_EXPIRE", "0")
+	if _, err := Load(path); err == nil {
+		t.Error("TOKEN_EXPIRE=0: expected error")
 	}
 }
 

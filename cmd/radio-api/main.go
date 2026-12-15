@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
@@ -8,8 +9,10 @@ import (
 	"path/filepath"
 
 	"github.com/KIMB-technologies/Radio-API/internal/access"
+	"github.com/KIMB-technologies/Radio-API/internal/api"
 	"github.com/KIMB-technologies/Radio-API/internal/config"
 	"github.com/KIMB-technologies/Radio-API/internal/server"
+	"github.com/KIMB-technologies/Radio-API/internal/store"
 )
 
 func main() {
@@ -18,6 +21,14 @@ func main() {
 
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
+		log.Fatal(err)
+	}
+	st, err := store.Open(cfg.DBFile)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer st.Close()
+	if err := api.EnsureInitialAdmin(context.Background(), st, cfg.AdminUser, cfg.AdminPW); err != nil {
 		log.Fatal(err)
 	}
 	filter, err := access.New(cfg.AllowedDomain, cfg.CacheExpire)
@@ -34,6 +45,7 @@ func main() {
 	defer logFile.Close()
 
 	log.Printf("radio-api listening on %s", cfg.ListenAddr)
-	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP)
+	jsonAPI := api.New(st, api.Options{TokenExpire: cfg.TokenExpire})
+	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP, jsonAPI)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, handler))
 }
