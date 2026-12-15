@@ -50,7 +50,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := EnsureInitialAdmin(context.Background(), f.st, adminUser, adminPW); err != nil {
 		t.Fatal(err)
 	}
-	f.h = newServer(f.st, 2*time.Hour, true, func() time.Time { return f.now })
+	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true}, func() time.Time { return f.now })
 	return f
 }
 
@@ -198,7 +198,7 @@ func TestRegisterLoginAndMe(t *testing.T) {
 
 func TestRegisterDisabled(t *testing.T) {
 	f := newFixture(t)
-	f.h = newServer(f.st, 2*time.Hour, false, func() time.Time { return f.now })
+	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour}, func() time.Time { return f.now })
 
 	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "alice", Password: "alice-secret"}), http.StatusForbidden)
 

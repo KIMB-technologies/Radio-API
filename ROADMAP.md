@@ -44,7 +44,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- Decisions: `POST /api/login` sets the cookie `radio_api_token` (HttpOnly, Secure, SameSite=Strict), logout clears it, and the API accepts both Bearer and cookie; pages send a strict Content-Security-Policy and have no inline script (translations in a JSON block); language from `?lang=`, saved cookie, then Accept-Language; import revokes all tokens, so the UI sends the user back to login
 	- Caveats: the Secure cookie is not sent over plain HTTP except on localhost; SameSite=Strict means the first navigation from another site may ask for a login again; API error messages are English only
 	- Checked by unit tests and curl; the browser UI itself has not been tested in a browser yet
-7. [ ] Radio parts in JSON OpenAPI API and web interface
+7. [x] Radio parts in JSON OpenAPI API and web interface
 	- Radio endpoints for stations, podcasts, show preview, and the edit and update calls of the old `/gui` POST routes
 		- Focus on what the old /gui does and implement all this with new clear JSON OpenAPI API route to the new database setup
 		- Parts like merging radios were already partly implemented in step 6
@@ -53,11 +53,17 @@ Steps run in order. Mark a step `[x]` when done.
 		- The new preview should use the new JSON API, but follow the radios's features
 	- Skip m3u.php, image.php
 	- Implement proxy.php and end_url/ final_url (add a flag in config: proxy proxy_local_range to prevent proxying local ip ranges)
+        - Decisions: stations and podcasts are at `/api/radios/{id}/items` (the old `/gui` forms); merges have their own `/merge` endpoint, since `Radio` is shared with the dump format; play endpoints accept the login cookie, because audio elements cannot send a Bearer header; finished episodes are keyed by the own state (`own_state`); a feed or stream at a local address is refused unless `PROXY_LOCAL_RANGE = true`, checked when the connection is opened, so DNS names and redirects are covered
+        - Web preview at `/app/radios/{id}/preview`: stations with audio, podcasts with episodes and a finished toggle; the CSP allows `media-src` from any http or https host, because play redirects to the stream; logos are not shown, so no third-party images are loaded
+        - Checked by unit tests, a curl smoke test (station play redirect, local proxy block, preview and CSP) and the i18n key check; the preview has not been tested in a browser yet
+        - Caveats: a merged radio's items list is empty, since items are read from the radio itself and are managed on the merge target; Nextcloud stations return 501 on play; Atom feeds are new (not in PHP); `LEGACY_NEXTCLOUD` is not implemented
+        - Deferred: Radio-Browser search and last streams, logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, legacy `/` routes (step 8)
 8. [ ] Radio-API compatibility (`/` routes, XML and JSON)
 	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
 	- Translation layer between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
 	- Verify by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
+	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use prox as urls for streams.
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library
 10. [ ] Implement the audiofiles as stream: m3u.php

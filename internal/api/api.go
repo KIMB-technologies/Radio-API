@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/KIMB-technologies/Radio-API/internal/auth"
+	"github.com/KIMB-technologies/Radio-API/internal/outbound"
+	"github.com/KIMB-technologies/Radio-API/internal/podcast"
 	"github.com/KIMB-technologies/Radio-API/internal/store"
 )
 
@@ -33,6 +35,10 @@ type Options struct {
 	TokenExpire time.Duration
 	// AllowRegister enables POST /api/register.
 	AllowRegister bool
+	// ProxyLocalRange allows proxied streams and podcasts from local and private addresses.
+	ProxyLocalRange bool
+	// CacheExpire is how long a loaded podcast feed is kept.
+	CacheExpire time.Duration
 }
 
 // Server implements ServerInterface on top of the store.
@@ -41,16 +47,26 @@ type Server struct {
 	tokenExpire   time.Duration
 	allowRegister bool
 	now           func() time.Time
+	outbound      *http.Client
+	podcasts      *podcast.Loader
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
 func New(st *store.Store, opts Options) http.Handler {
-	return newServer(st, opts.TokenExpire, opts.AllowRegister, time.Now)
+	return newServer(st, opts, time.Now)
 }
 
 // newServer is New with an injectable clock for tests.
-func newServer(st *store.Store, tokenExpire time.Duration, allowRegister bool, now func() time.Time) http.Handler {
-	s := &Server{store: st, tokenExpire: tokenExpire, allowRegister: allowRegister, now: now}
+func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler {
+	client := outbound.NewClient(opts.ProxyLocalRange)
+	s := &Server{
+		store:         st,
+		tokenExpire:   opts.TokenExpire,
+		allowRegister: opts.AllowRegister,
+		now:           now,
+		outbound:      client,
+		podcasts:      podcast.NewLoader(client, opts.CacheExpire),
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/{$}", serveDocs)

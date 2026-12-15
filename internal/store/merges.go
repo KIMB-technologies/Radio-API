@@ -1,0 +1,135 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// GetMergeTarget returns the GUI code of the radio whose stations and podcasts radioID uses, or nil if it uses its own.
+func (s *Store) GetMergeTarget(ctx context.Context, radioID int) (*string, error) {
+	if err := requireRadio(ctx, s.db, radioID); err != nil {
+		return nil, err
+	}
+	var code string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT r.code FROM radio_merges m JOIN radios r ON r.id = m.target_radio_id WHERE m.radio_id = ?`,
+		radioID).Scan(&code)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &code, nil
+}
+
+// SetMergeTarget makes radioID use the stations and podcasts of the radio with the GUI code targetCode.
+// The target must use its own items, and no other radio may use radioID.
+func (s *Store) SetMergeTarget(ctx context.Context, radioID int, targetCode string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if err := requireRadio(ctx, tx, radioID); err != nil {
+		return err
+	}
+	var targetID int
+	err = tx.QueryRowContext(ctx, `SELECT id FROM radios WHERE code = ?`, targetCode).Scan(&targetID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return invalidf("no radio has the code %s", targetCode)
+	}
+	if err != nil {
+		return err
+	}
+	if targetID == radioID {
+		return invalidf("a radio cannot use its own stations and podcasts as merge target")
+	}
+
+	var n int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM radio_merges WHERE radio_id = ?`, targetID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return invalidf("the target radio uses the stations and podcasts of another radio")
+	}
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM radio_merges WHERE target_radio_id = ?`, radioID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrConflict
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT OR REPLACE INTO radio_merges (radio_id, target_radio_id) VALUES (?, ?)`, radioID, targetID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteMergeTarget makes radioID use its own stations and podcasts again.
+func (s *Store) DeleteMergeTarget(ctx context.Context, radioID int) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM radio_merges WHERE radio_id = ?`, radioID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ContentRadioID returns the ID of the radio whose stations and podcasts radioID serves (itself or its merge target).
+func (s *Store) ContentRadioID(ctx context.Context, radioID int) (int, error) {
+	var id int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE((SELECT target_radio_id FROM radio_merges WHERE radio_id = ?), id) FROM radios WHERE id = ?`,
+		radioID, radioID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
+// FinishedURLs returns the episode URLs that radioKey has finished.
+func (s *Store) FinishedURLs(ctx context.Context, radioKey int) (map[string]bool, error) {
+	urls, err := queryAll(ctx, s.db,
+		`SELECT url FROM finished_episodes WHERE radio_id = ?`,
+		func(r *sql.Rows) (string, error) {
+			var u string
+			err := r.Scan(&u)
+			return u, err
+		}, radioKey)
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[string]bool, len(urls))
+	for _, u := range urls {
+		set[u] = true
+	}
+	return set, nil
+}
+
+// SetFinished marks an episode URL as finished (true) or unread (false) for radioKey.
+func (s *Store) SetFinished(ctx context.Context, radioKey int, episodeURL string, finished bool) error {
+	if err := requireRadio(ctx, s.db, radioKey); err != nil {
+		return err
+	}
+	if err := checkURL("url", episodeURL, true); err != nil {
+		return err
+	}
+	if finished {
+		_, err := s.db.ExecContext(ctx,
+			`INSERT OR IGNORE INTO finished_episodes (radio_id, url) VALUES (?, ?)`, radioKey, episodeURL)
+		return err
+	}
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM finished_episodes WHERE radio_id = ? AND url = ?`, radioKey, episodeURL)
+	return err
+}

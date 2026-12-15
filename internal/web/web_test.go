@@ -117,6 +117,32 @@ func TestRegisterFormOnlyWhenAllowed(t *testing.T) {
 	}
 }
 
+func TestPreviewPage(t *testing.T) {
+	h := newHandler(t, false)
+
+	rec := get(t, h, "/app/radios/12/preview", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preview status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-page="preview"`) || !strings.Contains(body, `data-radio-id="12"`) {
+		t.Error("preview page does not carry the page and radio id")
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "media-src 'self' https: http:") {
+		t.Errorf("preview CSP does not allow streams: %q", csp)
+	}
+
+	for _, path := range []string{"/app/radios/abc/preview", "/app/radios/0/preview", "/app/radios/012/preview", "/app/radios/-1/preview"} {
+		if rec := get(t, h, path, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", path, rec.Code)
+		}
+	}
+
+	if body := get(t, h, "/app/", nil).Body.String(); !strings.Contains(body, `data-radio-id=""`) {
+		t.Error("other pages should carry an empty radio id")
+	}
+}
+
 func TestStaticFiles(t *testing.T) {
 	h := newHandler(t, false)
 	for path, typ := range map[string]string{

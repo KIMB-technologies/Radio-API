@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/KIMB-technologies/Radio-API/internal/i18n"
@@ -19,7 +20,8 @@ var templateFiles embed.FS
 var staticFiles embed.FS
 
 // contentSecurityPolicy allows only scripts and styles from this server; the pages have no inline script.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+// Audio may come from any http or https host, because the play routes redirect to the stream address.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' https: http:; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 const langCookie = "lang"
 
@@ -35,6 +37,8 @@ type pageData struct {
 	Title         string
 	T             i18n.Messages
 	AllowRegister bool
+	// RadioID is the radio of the preview page; empty on other pages.
+	RadioID string
 }
 
 // Tr returns the text for key; a missing key is shown as the key itself.
@@ -58,7 +62,7 @@ func New(opts Options) (http.Handler, error) {
 		return nil, err
 	}
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"user", "admin", "login"} {
+	for _, name := range []string{"user", "admin", "login", "preview"} {
 		tpl, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -75,15 +79,28 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /app/{$}", h.page("user"))
 	mux.HandleFunc("GET /app/admin", h.page("admin"))
 	mux.HandleFunc("GET /app/login", h.page("login"))
+	mux.HandleFunc("GET /app/radios/{id}/preview", canonicalID(h.page("preview")))
 	mux.Handle("GET /app/static/", http.StripPrefix("/app/static/", http.FileServerFS(static)))
 	return mux, nil
+}
+
+// canonicalID passes the request on if the {id} path value is a positive number written without leading zeros or signs; otherwise it answers 404.
+func canonicalID(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if n, err := strconv.Atoi(id); err != nil || n < 1 || strconv.Itoa(n) != id {
+			http.NotFound(w, r)
+			return
+		}
+		next(w, r)
+	}
 }
 
 func (h *handler) page(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		lang := h.language(w, r)
 		msgs := h.bundle.Messages(lang)
-		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister}
+		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister, RadioID: r.PathValue("id")}
 
 		var buf bytes.Buffer
 		if err := h.pages[name].ExecuteTemplate(&buf, "layout", data); err != nil {

@@ -13,16 +13,17 @@ import (
 
 // Config holds the app settings. Environment variables override INI values.
 type Config struct {
-	ListenAddr    string
-	LogDir        string
-	AllowedDomain string
-	CacheExpire   time.Duration
-	TrustXRealIP  bool
-	AllowRegister bool
-	DBFile        string
-	AdminUser     string
-	AdminPW       string
-	TokenExpire   time.Duration
+	ListenAddr      string
+	LogDir          string
+	AllowedDomain   string
+	CacheExpire     time.Duration
+	TrustXRealIP    bool
+	AllowRegister   bool
+	ProxyLocalRange bool
+	DBFile          string
+	AdminUser       string
+	AdminPW         string
+	TokenExpire     time.Duration
 }
 
 const (
@@ -71,6 +72,10 @@ func Load(path string) (Config, error) {
 	cfg.AllowRegister, err = strconv.ParseBool(get("ALLOW_REGISTER", "true"))
 	if err != nil {
 		return Config{}, fmt.Errorf("ALLOW_REGISTER: %w", err)
+	}
+	cfg.ProxyLocalRange, err = strconv.ParseBool(get("PROXY_LOCAL_RANGE", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("PROXY_LOCAL_RANGE: %w", err)
 	}
 	cfg.TokenExpire, err = parseDuration(get("TOKEN_EXPIRE", defaultTokenExpire))
 	if err != nil {

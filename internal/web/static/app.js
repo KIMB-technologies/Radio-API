@@ -93,7 +93,9 @@
 		$('#radios tbody').replaceChildren(...radios.map((r) => el('tr', {},
 			el('td', { text: r.code }),
 			el('td', { text: r.mac ?? '' }),
-			el('td', { text: r.r_id ?? '' }))));
+			el('td', { text: r.r_id ?? '' }),
+			el('td', {},
+				el('a', { class: 'button', href: `/app/radios/${r.id}/preview`, text: t('button.preview') })))));
 		$('#radios').hidden = radios.length === 0;
 		$('#radios-empty').hidden = radios.length > 0;
 	}
@@ -112,6 +114,63 @@
 			}
 		});
 		return loadRadios();
+	}
+
+	// Preview page
+
+	// episodeRow shows one podcast episode with its audio and its finished flag.
+	function episodeRow(radioId, item, ep) {
+		const path = `/radios/${radioId}/items/${item.id}/episodes/${ep.id}`;
+		const done = el('input', { type: 'checkbox' });
+		done.checked = ep.finished;
+		done.addEventListener('change', async () => {
+			try {
+				await api('PUT', `${path}/finished`, { finished: done.checked });
+			} catch (err) {
+				done.checked = !done.checked;
+				fail(err);
+			}
+		});
+		return el('li', { class: 'episode' },
+			el('strong', { text: ep.title }),
+			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }),
+			el('label', { class: 'check' }, done, el('span', { text: t('preview.finished') })));
+	}
+
+	// showEpisodes loads the episodes of a podcast into its panel.
+	async function showEpisodes(radioId, item, panel) {
+		const data = await api('GET', `/radios/${radioId}/items/${item.id}/episodes`);
+		panel.replaceChildren(
+			el('h3', { text: data.title || item.name }),
+			el('ol', { class: 'episodes' }, ...data.episodes.map((ep) => episodeRow(radioId, item, ep))));
+	}
+
+	function itemRow(radioId, item) {
+		const path = `/radios/${radioId}/items/${item.id}`;
+		const kind = el('span', { class: 'hint', text: t(item.kind === 'podcast' ? 'preview.podcast' : 'preview.station') });
+		if (item.kind === 'podcast') {
+			const panel = el('div');
+			const button = el('button', { type: 'button', text: t('preview.episodes'), onclick: async () => {
+				try {
+					await showEpisodes(radioId, item, panel);
+				} catch (err) {
+					fail(err);
+				}
+			} });
+			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', button, panel);
+		}
+		if (item.type === 'nc') {
+			return el('li', {}, el('strong', { text: item.name }), ' ', kind, el('p', { class: 'hint', text: t('preview.nc_note') }));
+		}
+		return el('li', {}, el('strong', { text: item.name }), ' ', kind,
+			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }));
+	}
+
+	async function initPreview() {
+		const radioId = document.body.dataset.radioId;
+		const items = await api('GET', `/radios/${radioId}/items`);
+		$('#items').replaceChildren(...items.map((item) => itemRow(radioId, item)));
+		$('#items-empty').hidden = items.length > 0;
 	}
 
 	// Admin page
@@ -277,6 +336,8 @@
 		}
 		if (page === 'user') {
 			await initUser();
+		} else if (page === 'preview') {
+			await initPreview();
 		} else if (page === 'admin') {
 			if (me.is_admin) await initAdmin();
 			else $('#forbidden').hidden = false;

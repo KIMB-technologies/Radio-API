@@ -6,12 +6,65 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for ItemKind.
+const (
+	Podcast ItemKind = "podcast"
+	Station ItemKind = "station"
+)
+
+// Valid indicates whether the value is a known member of the ItemKind enum.
+func (e ItemKind) Valid() bool {
+	switch e {
+	case Podcast:
+		return true
+	case Station:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ItemType.
+const (
+	ItemTypeNc    ItemType = "nc"
+	ItemTypeRadio ItemType = "radio"
+	ItemTypeRss   ItemType = "rss"
+)
+
+// Valid indicates whether the value is a known member of the ItemType enum.
+func (e ItemType) Valid() bool {
+	switch e {
+	case ItemTypeNc:
+		return true
+	case ItemTypeRadio:
+		return true
+	case ItemTypeRss:
+		return true
+	default:
+		return false
+	}
+}
+
+// Category defines model for Category.
+type Category struct {
+	Favorite bool   `json:"favorite"`
+	Id       int    `json:"id"`
+	Name     string `json:"name"`
+}
+
+// CategoryInput defines model for CategoryInput.
+type CategoryInput struct {
+	Favorite *bool  `json:"favorite,omitempty"`
+	Name     string `json:"name"`
+}
 
 // Claim defines model for Claim.
 type Claim struct {
@@ -25,9 +78,86 @@ type Credentials struct {
 	Username Username `json:"username"`
 }
 
+// Episode defines model for Episode.
+type Episode struct {
+	Description string `json:"description"`
+	Finished    bool   `json:"finished"`
+	Id          int    `json:"id"`
+	Title       string `json:"title"`
+}
+
+// EpisodeFinished defines model for EpisodeFinished.
+type EpisodeFinished struct {
+	Finished bool `json:"finished"`
+}
+
+// Episodes defines model for Episodes.
+type Episodes struct {
+	Episodes []Episode `json:"episodes"`
+	Logo     string    `json:"logo"`
+	Title    string    `json:"title"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Error string `json:"error"`
+}
+
+// Item defines model for Item.
+type Item struct {
+	CategoryId  *int   `json:"category_id"`
+	Description string `json:"description"`
+
+	// FinalUrl Podcasts only; resolve the redirects of the url once, then redirect to the final address
+	FinalUrl bool     `json:"final_url"`
+	Id       int      `json:"id"`
+	Kind     ItemKind `json:"kind"`
+	Logo     string   `json:"logo"`
+	Name     string   `json:"name"`
+
+	// Proxy Stream through the server instead of redirecting the client
+	Proxy bool `json:"proxy"`
+
+	// Type radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
+	Type ItemType `json:"type"`
+	Url  string   `json:"url"`
+}
+
+// ItemInput defines model for ItemInput.
+type ItemInput struct {
+	// CategoryId Category of the same radio; null for none
+	CategoryId  *int     `json:"category_id"`
+	Description *string  `json:"description,omitempty"`
+	FinalUrl    *bool    `json:"final_url,omitempty"`
+	Kind        ItemKind `json:"kind"`
+
+	// Logo http or https URL, optional
+	Logo  *string `json:"logo,omitempty"`
+	Name  string  `json:"name"`
+	Proxy *bool   `json:"proxy,omitempty"`
+
+	// Type radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
+	Type ItemType `json:"type"`
+
+	// Url http or https URL of the stream, the feed or the Nextcloud share
+	Url string `json:"url"`
+}
+
+// ItemKind defines model for ItemKind.
+type ItemKind string
+
+// ItemType radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
+type ItemType string
+
+// MergeInput defines model for MergeInput.
+type MergeInput struct {
+	TargetCode string `json:"target_code"`
+}
+
+// MergeStatus defines model for MergeStatus.
+type MergeStatus struct {
+	// TargetCode GUI code of the radio whose stations and podcasts are used; null if none
+	TargetCode *string `json:"target_code"`
 }
 
 // NewUser defines model for NewUser.
@@ -94,8 +224,20 @@ type UserUpdate struct {
 // Username defines model for Username.
 type Username = string
 
+// CategoryId defines model for CategoryId.
+type CategoryId = int
+
+// EpisodeId defines model for EpisodeId.
+type EpisodeId = int
+
 // Id defines model for Id.
 type Id = int
+
+// ItemId defines model for ItemId.
+type ItemId = int
+
+// BadGateway defines model for BadGateway.
+type BadGateway = Error
 
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
@@ -109,6 +251,9 @@ type Forbidden = Error
 // NotFound defines model for NotFound.
 type NotFound = Error
 
+// NotImplemented defines model for NotImplemented.
+type NotImplemented = Error
+
 // TooLarge defines model for TooLarge.
 type TooLarge = Error
 
@@ -117,6 +262,12 @@ type Unauthorized = Error
 
 // AdminImportJSONBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONBody = map[string]any
+
+// ListItemsParams defines parameters for ListItems.
+type ListItemsParams struct {
+	// Kind Only items of this kind
+	Kind *ItemKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
 
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONRequestBody = AdminImportJSONBody
@@ -138,6 +289,24 @@ type LoginJSONRequestBody = Credentials
 
 // ClaimRadioJSONRequestBody defines body for ClaimRadio for application/json ContentType.
 type ClaimRadioJSONRequestBody = Claim
+
+// CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
+type CreateCategoryJSONRequestBody = CategoryInput
+
+// UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
+type UpdateCategoryJSONRequestBody = CategoryInput
+
+// CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
+type CreateItemJSONRequestBody = ItemInput
+
+// UpdateItemJSONRequestBody defines body for UpdateItem for application/json ContentType.
+type UpdateItemJSONRequestBody = ItemInput
+
+// SetEpisodeFinishedJSONRequestBody defines body for SetEpisodeFinished for application/json ContentType.
+type SetEpisodeFinishedJSONRequestBody = EpisodeFinished
+
+// SetMergeJSONRequestBody defines body for SetMerge for application/json ContentType.
+type SetMergeJSONRequestBody = MergeInput
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = Credentials
@@ -189,6 +358,54 @@ type ServerInterface interface {
 	// DeleteRadio Delete a radio; allowed for its user and for admins
 	// (DELETE /api/radios/{id})
 	DeleteRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// ListCategories List the categories of a radio, sorted by name
+	// (GET /api/radios/{id}/categories)
+	ListCategories(w http.ResponseWriter, r *http.Request, id Id)
+	// CreateCategory Create a category of a radio
+	// (POST /api/radios/{id}/categories)
+	CreateCategory(w http.ResponseWriter, r *http.Request, id Id)
+	// DeleteCategory Delete a category; its items stay and lose the category
+	// (DELETE /api/radios/{id}/categories/{categoryId})
+	DeleteCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId)
+	// UpdateCategory Rename or change the favorite flag of a category
+	// (PUT /api/radios/{id}/categories/{categoryId})
+	UpdateCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId)
+	// ListItems List the stations and podcasts of a radio
+	// (GET /api/radios/{id}/items)
+	ListItems(w http.ResponseWriter, r *http.Request, id Id, params ListItemsParams)
+	// CreateItem Add a station or podcast; at most 999 items per kind
+	// (POST /api/radios/{id}/items)
+	CreateItem(w http.ResponseWriter, r *http.Request, id Id)
+	// DeleteItem Delete a station or podcast
+	// (DELETE /api/radios/{id}/items/{itemId})
+	DeleteItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// GetItem Get one station or podcast
+	// (GET /api/radios/{id}/items/{itemId})
+	GetItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// UpdateItem Replace a station or podcast; its kind cannot change
+	// (PUT /api/radios/{id}/items/{itemId})
+	UpdateItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// ListEpisodes Preview a podcast: its title, logo and episodes, with the finished state of each episode
+	// (GET /api/radios/{id}/items/{itemId}/episodes)
+	ListEpisodes(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// SetEpisodeFinished Mark an episode as finished or unread
+	// (PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished)
+	SetEpisodeFinished(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId, episodeId EpisodeId)
+	// PlayEpisode Play an episode. Proxied podcasts are streamed through the server, others redirect to the audio file
+	// (GET /api/radios/{id}/items/{itemId}/episodes/{episodeId}/play)
+	PlayEpisode(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId, episodeId EpisodeId)
+	// PlayItem Play a station. Proxied stations are streamed through the server, others redirect to the stream
+	// (GET /api/radios/{id}/items/{itemId}/play)
+	PlayItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
+	// DeleteMerge Use the radio's own stations and podcasts again
+	// (DELETE /api/radios/{id}/merge)
+	DeleteMerge(w http.ResponseWriter, r *http.Request, id Id)
+	// GetMerge Get the radio whose stations and podcasts this radio uses
+	// (GET /api/radios/{id}/merge)
+	GetMerge(w http.ResponseWriter, r *http.Request, id Id)
+	// SetMerge Use the stations and podcasts of the radio with the given GUI code
+	// (PUT /api/radios/{id}/merge)
+	SetMerge(w http.ResponseWriter, r *http.Request, id Id)
 	// Register Create a user account; the account is not an admin
 	// (POST /api/register)
 	Register(w http.ResponseWriter, r *http.Request)
@@ -461,6 +678,537 @@ func (siw *ServerInterfaceWrapper) DeleteRadio(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCategories(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", r.PathValue("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCategory(w, r, id, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", r.PathValue("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCategory(w, r, id, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListItems operation middleware
+func (siw *ServerInterfaceWrapper) ListItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListItemsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListItems(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteItem(w, r, id, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetItem operation middleware
+func (siw *ServerInterfaceWrapper) GetItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetItem(w, r, id, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateItem(w, r, id, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEpisodes operation middleware
+func (siw *ServerInterfaceWrapper) ListEpisodes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEpisodes(w, r, id, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEpisodeFinished operation middleware
+func (siw *ServerInterfaceWrapper) SetEpisodeFinished(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "episodeId" -------------
+	var episodeId EpisodeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "episodeId", r.PathValue("episodeId"), &episodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "episodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEpisodeFinished(w, r, id, itemId, episodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlayEpisode operation middleware
+func (siw *ServerInterfaceWrapper) PlayEpisode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "episodeId" -------------
+	var episodeId EpisodeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "episodeId", r.PathValue("episodeId"), &episodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "episodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlayEpisode(w, r, id, itemId, episodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlayItem operation middleware
+func (siw *ServerInterfaceWrapper) PlayItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlayItem(w, r, id, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMerge operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMerge(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMerge operation middleware
+func (siw *ServerInterfaceWrapper) GetMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMerge(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMerge operation middleware
+func (siw *ServerInterfaceWrapper) SetMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMerge(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Register operation middleware
 func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
 
@@ -611,6 +1359,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/radios/{id}", wrapper.AdminUpdateRadio)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/export", wrapper.AdminExport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/import", wrapper.AdminImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/categories", wrapper.ListCategories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/categories", wrapper.CreateCategory)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/categories/{categoryId}", wrapper.DeleteCategory)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/categories/{categoryId}", wrapper.UpdateCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items", wrapper.ListItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/items", wrapper.CreateItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.DeleteItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.GetItem)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.UpdateItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/play", wrapper.PlayItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes", wrapper.ListEpisodes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes/{episodeId}/play", wrapper.PlayEpisode)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished", wrapper.SetEpisodeFinished)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.DeleteMerge)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)
 
 	return m
 }

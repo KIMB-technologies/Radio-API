@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -80,6 +80,25 @@ func TestAllowRegister(t *testing.T) {
 	cfg, err = Load(path)
 	if err != nil || cfg.AllowRegister {
 		t.Errorf("AllowRegister = %v, err = %v; want false from environment", cfg.AllowRegister, err)
+	}
+}
+
+func TestProxyLocalRange(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+
+	cfg, err := Load(path)
+	if err != nil || cfg.ProxyLocalRange {
+		t.Fatalf("default ProxyLocalRange = %v, err = %v; want false", cfg.ProxyLocalRange, err)
+	}
+	t.Setenv("PROXY_LOCAL_RANGE", "true")
+	cfg, err = Load(path)
+	if err != nil || !cfg.ProxyLocalRange {
+		t.Errorf("ProxyLocalRange = %v, err = %v; want true from environment", cfg.ProxyLocalRange, err)
+	}
+	t.Setenv("PROXY_LOCAL_RANGE", "maybe")
+	if _, err := Load(path); err == nil {
+		t.Error("invalid PROXY_LOCAL_RANGE accepted")
 	}
 }
 

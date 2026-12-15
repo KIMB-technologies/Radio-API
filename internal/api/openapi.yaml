@@ -365,6 +365,389 @@ paths:
         '413':
           $ref: '#/components/responses/TooLarge'
 
+  /api/radios/{id}/categories:
+    get:
+      operationId: listCategories
+      summary: List the categories of a radio, sorted by name
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createCategory
+      summary: Create a category of a radio
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '201':
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/radios/{id}/categories/{categoryId}:
+    put:
+      operationId: updateCategory
+      summary: Rename or change the favorite flag of a category
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/CategoryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '200':
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteCategory
+      summary: Delete a category; its items stay and lose the category
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/CategoryId'
+      responses:
+        '204':
+          description: Category deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/items:
+    get:
+      operationId: listItems
+      summary: List the stations and podcasts of a radio
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: kind
+          in: query
+          required: false
+          description: Only items of this kind
+          schema:
+            $ref: '#/components/schemas/ItemKind'
+      responses:
+        '200':
+          description: The items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createItem
+      summary: Add a station or podcast; at most 999 items per kind
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemInput'
+      responses:
+        '201':
+          description: Item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/items/{itemId}:
+    get:
+      operationId: getItem
+      summary: Get one station or podcast
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateItem
+      summary: Replace a station or podcast; its kind cannot change
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemInput'
+      responses:
+        '200':
+          description: Item updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteItem
+      summary: Delete a station or podcast
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '204':
+          description: Item deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/items/{itemId}/play:
+    get:
+      operationId: playItem
+      summary: Play a station. Proxied stations are streamed through the server, others redirect to the stream
+      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Audio'
+        '206':
+          $ref: '#/components/responses/Audio'
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/items/{itemId}/episodes:
+    get:
+      operationId: listEpisodes
+      summary: "Preview a podcast: its title, logo and episodes, with the finished state of each episode"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The podcast content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Episodes'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/items/{itemId}/episodes/{episodeId}/play:
+    get:
+      operationId: playEpisode
+      summary: Play an episode. Proxied podcasts are streamed through the server, others redirect to the audio file
+      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/EpisodeId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Audio'
+        '206':
+          $ref: '#/components/responses/Audio'
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished:
+    put:
+      operationId: setEpisodeFinished
+      summary: Mark an episode as finished or unread
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/EpisodeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeFinished'
+      responses:
+        '204':
+          description: State saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/merge:
+    get:
+      operationId: getMerge
+      summary: Get the radio whose stations and podcasts this radio uses
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The merge target, or null if the radio uses its own items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: setMerge
+      summary: Use the stations and podcasts of the radio with the given GUI code
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeInput'
+      responses:
+        '200':
+          description: Merge target set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteMerge
+      summary: Use the radio's own stations and podcasts again
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Merge removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -378,6 +761,30 @@ components:
       in: path
       required: true
       description: ID of the user or radio
+      schema:
+        type: integer
+        minimum: 1
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      description: ID of a category of the radio
+      schema:
+        type: integer
+        minimum: 1
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      description: ID of a station or podcast of the radio
+      schema:
+        type: integer
+        minimum: 1000
+    EpisodeId:
+      name: episodeId
+      in: path
+      required: true
+      description: Number of the episode in the podcast preview, starting at 1
       schema:
         type: integer
         minimum: 1
@@ -419,6 +826,32 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    BadGateway:
+      description: The podcast source or the stream could not be reached, or answered with an error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotImplemented:
+      description: Not supported yet
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Audio:
+      description: Audio data, proxied from the source
+      content:
+        audio/*:
+          schema:
+            type: string
+            format: binary
+    Redirect:
+      description: Redirect to the stream or audio file
+      headers:
+        Location:
+          schema:
+            type: string
+            format: uri
 
   schemas:
     Error:
@@ -544,3 +977,150 @@ components:
       type: string
       minLength: 8
       maxLength: 1024
+
+    Category:
+      type: object
+      required: [id, name, favorite]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        favorite:
+          type: boolean
+
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        favorite:
+          type: boolean
+          default: false
+
+    ItemKind:
+      type: string
+      enum: [station, podcast]
+
+    ItemType:
+      type: string
+      description: 'radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)'
+      enum: [radio, nc, rss]
+
+    Item:
+      type: object
+      required: [id, kind, name, description, logo, url, type, final_url, proxy, category_id]
+      properties:
+        id:
+          type: integer
+          minimum: 1000
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        name:
+          type: string
+        description:
+          type: string
+        logo:
+          type: string
+        url:
+          type: string
+        type:
+          $ref: '#/components/schemas/ItemType'
+        final_url:
+          type: boolean
+          description: Podcasts only; resolve the redirects of the url once, then redirect to the final address
+        proxy:
+          type: boolean
+          description: Stream through the server instead of redirecting the client
+        category_id:
+          type: integer
+          nullable: true
+
+    ItemInput:
+      type: object
+      required: [kind, name, url, type]
+      properties:
+        kind:
+          $ref: '#/components/schemas/ItemKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 1000
+        logo:
+          type: string
+          description: http or https URL, optional
+          maxLength: 1000
+        url:
+          type: string
+          description: http or https URL of the stream, the feed or the Nextcloud share
+          maxLength: 1000
+        type:
+          $ref: '#/components/schemas/ItemType'
+        final_url:
+          type: boolean
+          default: false
+        proxy:
+          type: boolean
+          default: false
+        category_id:
+          type: integer
+          nullable: true
+          description: Category of the same radio; null for none
+
+    Episodes:
+      type: object
+      required: [title, logo, episodes]
+      properties:
+        title:
+          type: string
+        logo:
+          type: string
+        episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Episode'
+
+    Episode:
+      type: object
+      required: [id, title, description, finished]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        description:
+          type: string
+        finished:
+          type: boolean
+
+    EpisodeFinished:
+      type: object
+      required: [finished]
+      properties:
+        finished:
+          type: boolean
+
+    MergeStatus:
+      type: object
+      required: [target_code]
+      properties:
+        target_code:
+          type: string
+          nullable: true
+          description: GUI code of the radio whose stations and podcasts are used; null if none
+
+    MergeInput:
+      type: object
+      required: [target_code]
+      properties:
+        target_code:
+          type: string
+          minLength: 1
+          maxLength: 64

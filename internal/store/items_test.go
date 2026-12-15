@@ -1,0 +1,273 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+)
+
+// newRadio creates a radio with a generated code.
+func newRadio(t *testing.T, s *Store) Radio {
+	t.Helper()
+	rd, err := s.CreateRadio(context.Background(), Radio{})
+	if err != nil {
+		t.Fatalf("CreateRadio: %v", err)
+	}
+	return rd
+}
+
+func station(name string) ItemInput {
+	return ItemInput{Kind: KindStation, Name: name, Type: "radio", URL: "https://example.com/stream.mp3"}
+}
+
+func podcast(name string) ItemInput {
+	return ItemInput{Kind: KindPodcast, Name: name, Type: "rss", URL: "https://example.com/feed.xml"}
+}
+
+func isInvalid(err error) bool { return errors.Is(err, ErrInvalid) }
+
+func TestCategoriesCRUD(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	other := newRadio(t, s)
+
+	c, err := s.CreateCategory(ctx, rd.ID, "  News  ", true)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	if c.Name != "News" || !c.Favorite || c.RadioID != rd.ID {
+		t.Fatalf("category = %+v", c)
+	}
+	if _, err := s.CreateCategory(ctx, rd.ID, "News", false); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate name err = %v", err)
+	}
+	if _, err := s.CreateCategory(ctx, rd.ID, "   ", false); !isInvalid(err) {
+		t.Fatalf("empty name err = %v", err)
+	}
+	if _, err := s.CreateCategory(ctx, 9999, "X", false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing radio err = %v", err)
+	}
+
+	list, err := s.ListCategories(ctx, rd.ID)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ListCategories = %v, %v", list, err)
+	}
+	if foreign, err := s.ListCategories(ctx, other.ID); err != nil || len(foreign) != 0 {
+		t.Fatalf("other radio categories = %v, %v", foreign, err)
+	}
+
+	if _, err := s.UpdateCategory(ctx, other.ID, c.ID, "Hijack", false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("update of foreign category err = %v", err)
+	}
+	upd, err := s.UpdateCategory(ctx, rd.ID, c.ID, "Music", false)
+	if err != nil || upd.Name != "Music" || upd.Favorite {
+		t.Fatalf("UpdateCategory = %+v, %v", upd, err)
+	}
+	if err := s.DeleteCategory(ctx, other.ID, c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("delete of foreign category err = %v", err)
+	}
+	if err := s.DeleteCategory(ctx, rd.ID, c.ID); err != nil {
+		t.Fatalf("DeleteCategory: %v", err)
+	}
+}
+
+func TestItemsValidationAndOwnership(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	other := newRadio(t, s)
+
+	st, err := s.CreateItem(ctx, rd.ID, station("Radio One"))
+	if err != nil {
+		t.Fatalf("CreateItem station: %v", err)
+	}
+	if st.ID < 1000 || st.Kind != KindStation || st.RadioID != rd.ID {
+		t.Fatalf("station = %+v", st)
+	}
+	pod, err := s.CreateItem(ctx, rd.ID, podcast("Show"))
+	if err != nil {
+		t.Fatalf("CreateItem podcast: %v", err)
+	}
+	if pod.ID <= st.ID {
+		t.Fatalf("podcast id %d not after station id %d", pod.ID, st.ID)
+	}
+
+	bad := map[string]ItemInput{
+		"unknown kind":       {Kind: "video", Name: "x", Type: "radio", URL: "https://a.b"},
+		"station type rss":   {Kind: KindStation, Name: "x", Type: "rss", URL: "https://a.b"},
+		"podcast type radio": {Kind: KindPodcast, Name: "x", Type: "radio", URL: "https://a.b"},
+		"station final_url":  {Kind: KindStation, Name: "x", Type: "radio", URL: "https://a.b", FinalURL: true},
+		"empty name":         {Kind: KindStation, Name: " ", Type: "radio", URL: "https://a.b"},
+		"file url":           {Kind: KindStation, Name: "x", Type: "radio", URL: "file:///etc/passwd"},
+		"no host":            {Kind: KindStation, Name: "x", Type: "radio", URL: "https://"},
+		"bad logo":           {Kind: KindStation, Name: "x", Type: "radio", URL: "https://a.b", Logo: "javascript:alert(1)"},
+		"long name":          {Kind: KindStation, Name: strings.Repeat("n", 201), Type: "radio", URL: "https://a.b"},
+	}
+	for name, in := range bad {
+		if _, err := s.CreateItem(ctx, rd.ID, in); !isInvalid(err) {
+			t.Errorf("%s: err = %v, want invalid input", name, err)
+		}
+	}
+
+	foreignCat, err := s.CreateCategory(ctx, other.ID, "Foreign", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := station("With category")
+	in.CategoryID = &foreignCat.ID
+	if _, err := s.CreateItem(ctx, rd.ID, in); !isInvalid(err) {
+		t.Fatalf("foreign category err = %v", err)
+	}
+
+	if _, err := s.GetItem(ctx, other.ID, st.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetItem of foreign item err = %v", err)
+	}
+	if list, err := s.ListItems(ctx, rd.ID, KindPodcast); err != nil || len(list) != 1 || list[0].ID != pod.ID {
+		t.Fatalf("ListItems podcasts = %v, %v", list, err)
+	}
+	if list, err := s.ListItems(ctx, rd.ID, ""); err != nil || len(list) != 2 {
+		t.Fatalf("ListItems all = %v, %v", list, err)
+	}
+
+	upd := station("Radio One HD")
+	upd.Proxy = true
+	got, err := s.UpdateItem(ctx, rd.ID, st.ID, upd)
+	if err != nil || got.Name != "Radio One HD" || !got.Proxy {
+		t.Fatalf("UpdateItem = %+v, %v", got, err)
+	}
+	if _, err := s.UpdateItem(ctx, rd.ID, st.ID, podcast("Kind change")); !isInvalid(err) {
+		t.Fatalf("kind change err = %v", err)
+	}
+	if _, err := s.UpdateItem(ctx, other.ID, st.ID, station("Hijack")); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("update of foreign item err = %v", err)
+	}
+	if err := s.DeleteItem(ctx, other.ID, st.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("delete of foreign item err = %v", err)
+	}
+	if err := s.DeleteItem(ctx, rd.ID, st.ID); err != nil {
+		t.Fatalf("DeleteItem: %v", err)
+	}
+}
+
+func TestItemLimitPerKind(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+
+	for i := 0; i < maxItemsPerKind; i++ {
+		if _, err := s.CreateItem(ctx, rd.ID, station("s")); err != nil {
+			t.Fatalf("station %d: %v", i, err)
+		}
+	}
+	if _, err := s.CreateItem(ctx, rd.ID, station("too many")); !isInvalid(err) {
+		t.Fatalf("station over limit err = %v", err)
+	}
+	if _, err := s.CreateItem(ctx, rd.ID, podcast("podcasts still allowed")); err != nil {
+		t.Fatalf("podcast after station limit: %v", err)
+	}
+}
+
+func TestCategoryDeleteUncategorizesItems(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	cat, err := s.CreateCategory(ctx, rd.ID, "Jazz", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := station("Jazz FM")
+	in.CategoryID = &cat.ID
+	it, err := s.CreateItem(ctx, rd.ID, in)
+	if err != nil || it.CategoryID == nil {
+		t.Fatalf("CreateItem = %+v, %v", it, err)
+	}
+	if err := s.DeleteCategory(ctx, rd.ID, cat.ID); err != nil {
+		t.Fatal(err)
+	}
+	it, err = s.GetItem(ctx, rd.ID, it.ID)
+	if err != nil || it.CategoryID != nil {
+		t.Fatalf("after category delete: %+v, %v", it, err)
+	}
+}
+
+func TestMergeTarget(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	a := newRadio(t, s)
+	b := newRadio(t, s)
+	c := newRadio(t, s)
+
+	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target != nil {
+		t.Fatalf("initial merge = %v, %v", target, err)
+	}
+	if err := s.SetMergeTarget(ctx, a.ID, a.Code); !isInvalid(err) {
+		t.Fatalf("self merge err = %v", err)
+	}
+	if err := s.SetMergeTarget(ctx, a.ID, "ZNOPE"); !isInvalid(err) {
+		t.Fatalf("unknown code err = %v", err)
+	}
+
+	if err := s.SetMergeTarget(ctx, a.ID, b.Code); err != nil {
+		t.Fatalf("SetMergeTarget: %v", err)
+	}
+	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target == nil || *target != b.Code {
+		t.Fatalf("GetMergeTarget = %v, %v", target, err)
+	}
+	if id, err := s.ContentRadioID(ctx, a.ID); err != nil || id != b.ID {
+		t.Fatalf("ContentRadioID(a) = %d, %v; want %d", id, err, b.ID)
+	}
+	if id, err := s.ContentRadioID(ctx, b.ID); err != nil || id != b.ID {
+		t.Fatalf("ContentRadioID(b) = %d, %v", id, err)
+	}
+
+	// one hop only: b is a merge target, so it cannot merge itself into c
+	if err := s.SetMergeTarget(ctx, b.ID, c.Code); !errors.Is(err, ErrConflict) {
+		t.Fatalf("merge of a target radio err = %v", err)
+	}
+	// a radio that already merges cannot be the target of another radio
+	if err := s.SetMergeTarget(ctx, c.ID, a.Code); !isInvalid(err) {
+		t.Fatalf("target that merges err = %v", err)
+	}
+
+	if err := s.DeleteMergeTarget(ctx, a.ID); err != nil {
+		t.Fatalf("DeleteMergeTarget: %v", err)
+	}
+	if err := s.DeleteMergeTarget(ctx, a.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second delete err = %v", err)
+	}
+	if id, err := s.ContentRadioID(ctx, a.ID); err != nil || id != a.ID {
+		t.Fatalf("ContentRadioID after unmerge = %d, %v", id, err)
+	}
+	if _, err := s.ContentRadioID(ctx, 9999); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ContentRadioID missing radio err = %v", err)
+	}
+}
+
+func TestFinishedEpisodes(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	const u = "https://example.com/episode1.mp3"
+
+	if err := s.SetFinished(ctx, rd.ID, u, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetFinished(ctx, rd.ID, u, true); err != nil {
+		t.Fatalf("second mark finished: %v", err)
+	}
+	set, err := s.FinishedURLs(ctx, rd.ID)
+	if err != nil || !set[u] || len(set) != 1 {
+		t.Fatalf("FinishedURLs = %v, %v", set, err)
+	}
+	if err := s.SetFinished(ctx, rd.ID, u, false); err != nil {
+		t.Fatal(err)
+	}
+	if set, _ := s.FinishedURLs(ctx, rd.ID); set[u] {
+		t.Fatal("episode still finished after unread")
+	}
+	if err := s.SetFinished(ctx, rd.ID, "javascript:x", true); !isInvalid(err) {
+		t.Fatalf("invalid url err = %v", err)
+	}
+}

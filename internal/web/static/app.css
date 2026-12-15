@@ -135,3 +135,24 @@ button,
 	background: #dfd;
 	color: #060;
 }
+
+.preview-list,
+.episodes {
+	list-style: none;
+	padding: 0;
+}
+
+.preview-list > li {
+	border-bottom: 1px solid #8886;
+	padding: 0.6rem 0;
+}
+
+.episodes > li {
+	padding: 0.4rem 0 0.4rem 0.8rem;
+}
+
+audio {
+	display: block;
+	margin: 0.4rem 0;
+	max-width: 100%;
+}

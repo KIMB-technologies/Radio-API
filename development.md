@@ -91,6 +91,9 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `internal/i18n/`: UI texts, one INI file per language in `locales/` (`en.ini` is the reference; all languages need the same keys)
 - `internal/auth/`: password hashing (PBKDF2) and tokens
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
+- `internal/outbound/`: outgoing requests with the local address block (`PROXY_LOCAL_RANGE`)
+- `internal/podcast/`: RSS, Atom and Nextcloud feed loading
+- `internal/proxy/`: stream and final-URL proxying for `proxy` and `final_url` items
 - `internal/config/`: INI and environment config
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage and JSON export and import

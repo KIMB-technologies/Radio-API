@@ -1,0 +1,98 @@
+// Package outbound provides the HTTP client for requests that the server sends to other hosts,
+// such as podcast feeds and the stream proxy.
+package outbound
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"syscall"
+	"time"
+)
+
+// ErrLocalAddress is returned when a request would connect to a local address and PROXY_LOCAL_RANGE is false.
+var ErrLocalAddress = errors.New("connection to a local address is not allowed (PROXY_LOCAL_RANGE)")
+
+// maxRedirects bounds the redirects one request may follow.
+const maxRedirects = 10
+
+// NewClient returns a client for outbound requests. If allowLocal is false, connections to loopback,
+// private, link-local, multicast and unspecified addresses are refused. The check runs on the address
+// the socket really connects to, so DNS names that resolve to local addresses are refused too, and
+// so are redirects to such addresses.
+func NewClient(allowLocal bool) *http.Client {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	if !allowLocal {
+		dialer.Control = refuseLocal
+	}
+	transport := &http.Transport{
+		Proxy:                 nil, // never send requests through environment proxies, the address check would not see the target
+		DialContext:           dialer.DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 15 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+	}
+	return &http.Client{
+		Transport: transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxRedirects {
+				return fmt.Errorf("stopped after %d redirects", maxRedirects)
+			}
+			return checkScheme(req.URL)
+		},
+	}
+}
+
+// refuseLocal is a net.Dialer Control function that rejects local addresses.
+func refuseLocal(network, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return ErrLocalAddress
+	}
+	if isLocal(addr.Unmap()) {
+		return ErrLocalAddress
+	}
+	return nil
+}
+
+// isLocal reports whether addr is not a public unicast address.
+func isLocal(addr netip.Addr) bool {
+	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() ||
+		addr.IsLinkLocalMulticast() || addr.IsMulticast() || addr.IsUnspecified()
+}
+
+// checkScheme allows only http and https URLs.
+func checkScheme(u *url.URL) error {
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("unsupported URL scheme %q", u.Scheme)
+	}
+	return nil
+}
+
+// Fetch sends one request to rawURL with the given extra headers. It returns the response without
+// checking its status; the caller closes the body. Only http and https URLs are accepted.
+func Fetch(ctx context.Context, client *http.Client, method, rawURL string, header http.Header) (*http.Response, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid URL: %w", err)
+	}
+	if err := checkScheme(u); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	for k, vs := range header {
+		req.Header[k] = vs
+	}
+	return client.Do(req)
+}

@@ -46,7 +46,12 @@ func main() {
 	defer logFile.Close()
 
 	log.Printf("radio-api listening on %s", cfg.ListenAddr)
-	jsonAPI := api.New(st, api.Options{TokenExpire: cfg.TokenExpire, AllowRegister: cfg.AllowRegister})
+	jsonAPI := api.New(st, api.Options{
+		TokenExpire:     cfg.TokenExpire,
+		AllowRegister:   cfg.AllowRegister,
+		ProxyLocalRange: cfg.ProxyLocalRange,
+		CacheExpire:     cfg.CacheExpire,
+	})
 	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
 	if err != nil {
 		log.Fatal(err)
