@@ -3,7 +3,7 @@
 Steps run in order. Mark a step `[x]` when done.
 
 1. [x] Check the documents, especially AGENTS.md and ROADMAP.md. Refine them, clarify open questions, add missing steps.
-2. [ ] Set up the repo
+2. [x] Set up the repo
 	- `go mod init github.com/KIMB-technologies/Radio-API`, Go toolchain only (no Makefile unless needed)
 	- Source layout: `cmd/radio-api/` for the entry point, `internal/` for packages
 	- INI config via `gopkg.in/ini.v1`, `.gitignore` entries for built binaries
