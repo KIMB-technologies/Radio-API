@@ -39,7 +39,11 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - Relevant configuration shall be in an INI file or read from environment (e.g, values from PHP API, database file name, initial admin user credentials). Keys have no `CONF_` prefix, and INI and environment use the same names, e.g. `ALLOWED_DOMAIN`
 - Initial admin: `ADMIN_USER` and `ADMIN_PW` (INI or environment). If the user does not exist, it is created; if it exists, its password is reset to `ADMIN_PW`. If both are empty and a user exists in SQLite, that user is used. If both are empty and no user exists, startup fails with an error that `ADMIN_USER` and `ADMIN_PW` are required
 - We still want the network filter as in ALLOWED_DOMAIN for all web request
-- Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump
+	- `ALLOWED_DOMAIN` (required): `all`, or a comma-separated list of domains whose resolved IPs are allowed
+	- `TRUST_X_REAL_IP` (default `false`): if `true`, the client IP is read from the `X-Real-IP` header set by a reverse proxy. If `false`, only the TCP peer address counts, so a client cannot spoof its IP
+- `LISTEN_ADDR` (default `:8080`): address the app listens on
+- `LOG_DIR` (default `logs`): directory for `requests.log`
+- `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache- Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump
 - Provide the following services via HTTP:
 	- The services are divided into three "routes"
 	1. JSON API: A JSON (e.g., openAPI) based API for all tasks of the system (route /api/)

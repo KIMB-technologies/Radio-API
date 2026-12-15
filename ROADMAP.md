@@ -9,7 +9,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- INI config via `gopkg.in/ini.v1`, `.gitignore` entries for built binaries
 	- Cross-build script for the target platforms with `CGO_ENABLED=0`
 	- Docker and CI come later (step 9)
-3. [ ] Web server layout and config
+3. [x] Web server layout and config
 	- Route groups `/api/`, `/app/` and the Radio-API routes, placeholder handlers first
 	- Config from INI file and environment, keys without `CONF_` prefix (e.g. `ALLOWED_DOMAIN`, `CACHE_EXPIRE`)
 	- Network filter middleware for all web requests (`ALLOWED_DOMAIN`)

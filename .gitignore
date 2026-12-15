@@ -6,4 +6,7 @@
 /radio-api.exe
 /dist/
 
+# Default LOG_DIR
+/logs/
+
 .DS_Store
