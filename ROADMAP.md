@@ -71,9 +71,10 @@ Steps run in order. Mark a step `[x]` when done.
 	- As second substep do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API.
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library
+	- Is is possible to build it in a way that the image processing is not always part of the compiled binary, i.e., have a small and large version?
 10. [ ] Implement the audiofiles as stream: m3u.php (enable nextcloud radio stations)
 	- Consider to change the way of streaming, i.e., see https://github.com/KIMB-technologies/Radio-API/issues/78
-	- Do we need a audio library?!
+	- Do we need a audio library?!, audio should also be reserved for the large version compile
 11. [ ] Implement own streams
 	- See the heading "### Own Streams" in legacy/Setup.md, the streams are global for the server and url to be defined in INI
 	- Cache the values in memory and use the ids 1-999
@@ -86,7 +87,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- Docker image and CI workflow in `.github`
 15. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
-	- Use a go-based DNS implementation
+	- Use a go-based DNS implementation, large version compile
 16. [ ] More features
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
 	- Update r_id parsing and update docs at https://github.com/kimbtech/WiFi-RadioAPI
