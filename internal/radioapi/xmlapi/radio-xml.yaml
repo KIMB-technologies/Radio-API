@@ -1,0 +1,172 @@
+openapi: 3.0.3
+info:
+  title: Radio-API XML radio protocol
+  version: 1.0.0
+  description: |
+    The XML radio protocol of the Radio-API for WiFi radios, compatible with the
+    legacy PHP Radio-API. A radio sends GET requests to its base URL with the
+    query parameters below. The radio is identified by its MAC address, which
+    the radio server checks before a request reaches these routes.
+
+    The answer is an XML document (ListOfItems) that lists directories, stations,
+    podcasts and episodes. The route GET / is the start page; any other path
+    not listed here is answered like the start page.
+  license:
+    name: GPL-3.0-or-later
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+
+paths:
+  /:
+    get:
+      operationId: radioStart
+      summary: Start page of the radio
+      description: |
+        Lists the categories of the radio and its favorites, the Radio-Browser
+        entry and the GUI code. With a search parameter, the radio plays the
+        station or episode with that ID.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Tid'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cat'
+        - $ref: '#/components/parameters/SearchType'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Play'
+        - $ref: '#/components/parameters/ToggleUnRead'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Term'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /list:
+    get:
+      operationId: radioList
+      summary: Stations, podcasts and categories of the radio
+      description: |
+        Without tid, the list shows all stations and podcasts. With tid 1 the
+        stations, with tid 3 the podcasts are listed. With id and tid 3, the
+        episodes of that podcast are listed, unread ones first.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Tid'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cat'
+        - $ref: '#/components/parameters/SearchType'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Play'
+        - $ref: '#/components/parameters/ToggleUnRead'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /radio-browser:
+    get:
+      operationId: radioBrowse
+      summary: Radio-Browser directory
+      description: |
+        Browses the Radio-Browser directory by language, tag, country, top
+        clicks or top votes, or lists the last stations of the radio. Results
+        are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Term'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Play'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+components:
+  parameters:
+    Dlang:
+      name: dlang
+      in: query
+      description: Language of the texts. ger gives German, any other value English.
+      schema:
+        type: string
+    Tid:
+      name: tid
+      in: query
+      description: Type of the list, 1 for stations, 3 for podcasts.
+      schema:
+        type: string
+    Id:
+      name: id
+      in: query
+      description: ID of a podcast to list its episodes (with tid 3).
+      schema:
+        type: string
+    Cat:
+      name: cat
+      in: query
+      description: Category name to list.
+      schema:
+        type: string
+    SearchType:
+      name: sSearchtype
+      in: query
+      description: Search type. 3 for stations, 5 for episodes; used with Search.
+      schema:
+        type: string
+    Search:
+      name: Search
+      in: query
+      description: |
+        ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
+        Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
+        number).
+      schema:
+        type: string
+    Play:
+      name: play
+      in: query
+      description: Presence only. Selects the item to play instead of only listing it.
+      allowEmptyValue: true
+      schema:
+        type: string
+    ToggleUnRead:
+      name: toggleUnRead
+      in: query
+      description: Toggles an episode between read and unread, given as podcast ID, X and episode number, e.g. 3001X2.
+      schema:
+        type: string
+    By:
+      name: by
+      in: query
+      description: Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
+      schema:
+        type: string
+    Term:
+      name: term
+      in: query
+      description: Radio-Browser search term for the browse type.
+      schema:
+        type: string
+    Offset:
+      name: offset
+      in: query
+      description: Offset of the first Radio-Browser result, for paging.
+      schema:
+        type: string
+
+  responses:
+    ListOfItems:
+      description: The items of the page as an XML document.
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: |
+              <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+              <ListOfItems>
+                <ItemCount>1</ItemCount>
+                <Item>
+                  <ItemType>Dir</ItemType>
+                  <Title>Radio stations</Title>
+                  <UrlDir>http://radio.example/list?tid=1</UrlDir>
+                  <UrlDirBackUp>http://radio.example/list?tid=1</UrlDirBackUp>
+                </Item>
+              </ListOfItems>

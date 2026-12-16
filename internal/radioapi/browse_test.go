@@ -1,0 +1,182 @@
+package radioapi
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/store"
+)
+
+const testStationUUID = "11111111-2222-3333-4444-555555555555"
+
+// fakeRadioBrowser answers the Radio-Browser paths used by the browse tests.
+func fakeRadioBrowser() http.HandlerFunc {
+	station := `[{"stationuuid":"` + testStationUUID + `","name":"Jazz FM",` +
+		`"url":"http://stream.test/jazz.mp3","country":"Germany","tags":"jazz,swing","favicon":""}]`
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/json/countries":
+			_, _ = io.WriteString(w, `[{"name":"Germany","iso_3166_1":"DE"}]`)
+		case "/json/stations/bytagexact/jazz", "/json/stations/byuuid":
+			_, _ = io.WriteString(w, station)
+		default:
+			if strings.HasPrefix(r.URL.Path, "/json/url/") {
+				_, _ = io.WriteString(w, "{}")
+				return
+			}
+			http.NotFound(w, r)
+		}
+	}
+}
+
+// newTestCore returns a Core with a temporary store, a fake Radio-Browser server
+// and a radio with the legacy MAC and RID.
+func newTestCore(t *testing.T, browserHandler http.HandlerFunc) (*Core, store.Radio) {
+	t.Helper()
+	srv := httptest.NewServer(browserHandler)
+	t.Cleanup(srv.Close)
+
+	oldURL := browser.DefaultURL
+	browser.DefaultURL = srv.URL
+	t.Cleanup(func() { browser.DefaultURL = oldURL })
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "radio.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	mac := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	rd, err := st.RegisterRadio(context.Background(), &mac, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
+	c := New(Options{
+		Store:    st,
+		Tracker:  playback.NewTracker(st, now),
+		Podcasts: podcast.NewLoader(srv.Client(), time.Minute),
+		Browser:  browser.New(srv.Client()),
+		Client:   srv.Client(),
+		Now:      now,
+	})
+	return c, rd
+}
+
+// serveBrowse answers a Radio-Browser request with the given GET parameters.
+func serveBrowse(t *testing.T, c *Core, rd store.Radio, query url.Values) Page {
+	t.Helper()
+	p, err := c.Serve(context.Background(), rd, Request{Path: "/radio-browser", Query: query})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// entryNames returns the names of the entries of a page.
+func entryNames(p Page) []string {
+	var names []string
+	for _, e := range p.Entries {
+		names = append(names, e.Name)
+	}
+	return names
+}
+
+func TestBrowseStartMenu(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+
+	p := serveBrowse(t, c, rd, url.Values{"by": {"none"}, "term": {"none"}})
+	// Directories without a sort key are ordered by name, as the legacy natural sort does.
+	want := []string{"Countries", "Languages", "My Last", "Tags", "Top Click", "Top Vote"}
+	if got := entryNames(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("start menu = %v, want %v", got, want)
+	}
+}
+
+func TestBrowseCountriesShowsISOAndLinksByName(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+
+	p := serveBrowse(t, c, rd, url.Values{"by": {"countries"}, "term": {"none"}})
+	if len(p.Entries) < 1 {
+		t.Fatal("no countries")
+	}
+	first := p.Entries[0]
+	if first.Name != "DE - Germany" {
+		t.Errorf("name = %q, want %q", first.Name, "DE - Germany")
+	}
+	if want := "by=countries&term=Germany"; !strings.Contains(first.URL, want) {
+		t.Errorf("url = %q, want it to contain %q", first.URL, want)
+	}
+}
+
+func TestBrowseTagStationsAndPagination(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+
+	p := serveBrowse(t, c, rd, url.Values{"by": {"tags"}, "term": {"jazz"}, "offset": {"50"}})
+	if len(p.Entries) < 2 {
+		t.Fatalf("entries = %v, want a station and the next page", entryNames(p))
+	}
+	st := p.Entries[0]
+	if st.Kind != KindStation || st.Name != "Jazz FM" {
+		t.Errorf("first entry = %v %q, want station Jazz FM", st.Kind, st.Name)
+	}
+	if p.Prev == "" {
+		t.Error("offset 50 has no previous page")
+	}
+	next := p.Entries[len(p.Entries)-1]
+	if next.Name != "Next Page" || !strings.Contains(next.URL, "offset=100") {
+		t.Errorf("next entry = %q %q, want Next Page with offset=100", next.Name, next.URL)
+	}
+}
+
+func TestPlayBrowserStationAndLastList(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+	ctx := context.Background()
+	key, err := c.store.ContentRadioID(ctx, rd.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := session{radio: rd, key: key}
+
+	p := newPage(Text{})
+	if err := c.playBrowserStation(ctx, s, &p, browser.StationID(testStationUUID), true); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Entries) != 1 || p.Entries[0].Status != StatusPlay || p.Entries[0].Name != "Jazz FM" {
+		t.Fatalf("play entries = %+v, want one playing station Jazz FM", p.Entries)
+	}
+
+	last := serveBrowse(t, c, rd, url.Values{"by": {"last"}, "term": {"none"}})
+	if got := entryNames(last); !reflect.DeepEqual(got, []string{"Jazz FM"}) {
+		t.Errorf("last stations = %v, want [Jazz FM]", got)
+	}
+}
+
+func TestPlayBrowserStationInvalidID(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+	ctx := context.Background()
+	key, err := c.store.ContentRadioID(ctx, rd.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p := newPage(Text{})
+	if err := c.playBrowserStation(ctx, session{radio: rd, key: key}, &p, "nonsense", true); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Entries) != 1 || p.Entries[0].Name != "Unable to find station by ID!" {
+		t.Fatalf("entries = %+v, want the invalid-ID directory", p.Entries)
+	}
+}

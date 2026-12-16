@@ -1,0 +1,207 @@
+openapi: 3.0.3
+info:
+  title: Radio-API JSON radio protocol
+  version: 1.0.0
+  description: |
+    The JSON radio protocol of the Radio-API for radios and apps, compatible with
+    the legacy PHP Radio-API. A client sends GET requests to the base URL with
+    the query parameters below. The radio is identified by its RID, which the
+    radio server checks before a request reaches these routes.
+
+    The answer is a JSON object in the airable style: an id chain, a title, a
+    url and either the item's own content or a content.entries list. Without a
+    path and without query parameters, GET / answers the airable index with the
+    radio and podcast services. Any other path not listed here is answered like
+    the start page.
+  license:
+    name: GPL-3.0-or-later
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+
+paths:
+  /:
+    get:
+      operationId: radioStart
+      summary: Start page of the radio, or the airable index without a path
+      description: |
+        Lists the categories of the radio and its favorites, the Radio-Browser
+        entry and the GUI code. With a search parameter, the client plays the
+        station or episode with that ID. Without a path and without query, the
+        airable index with the radio and podcast services is returned.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Tid'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cat'
+        - $ref: '#/components/parameters/SearchType'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Play'
+        - $ref: '#/components/parameters/ToggleUnRead'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Term'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /list:
+    get:
+      operationId: radioList
+      summary: Stations, podcasts and categories of the radio
+      description: |
+        Without tid, the list shows all stations and podcasts. With tid 1 the
+        stations, with tid 3 the podcasts are listed. With id and tid 3, the
+        episodes of that podcast are listed, unread ones first.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Tid'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cat'
+        - $ref: '#/components/parameters/SearchType'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Play'
+        - $ref: '#/components/parameters/ToggleUnRead'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /radio-browser:
+    get:
+      operationId: radioBrowse
+      summary: Radio-Browser directory
+      description: |
+        Browses the Radio-Browser directory by language, tag, country, top
+        clicks or top votes, or lists the last stations of the radio. Results
+        are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Term'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Play'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+components:
+  parameters:
+    Dlang:
+      name: dlang
+      in: query
+      description: Language of the texts. Only the JSON Accept-Language header decides the language; this parameter is not used.
+      schema:
+        type: string
+    Tid:
+      name: tid
+      in: query
+      description: Type of the list, 1 for stations, 3 for podcasts.
+      schema:
+        type: string
+    Id:
+      name: id
+      in: query
+      description: ID of a podcast to list its episodes (with tid 3).
+      schema:
+        type: string
+    Cat:
+      name: cat
+      in: query
+      description: Category name to list.
+      schema:
+        type: string
+    SearchType:
+      name: sSearchtype
+      in: query
+      description: Search type. 3 for stations, 5 for episodes; used with Search.
+      schema:
+        type: string
+    Search:
+      name: Search
+      in: query
+      description: |
+        ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
+        Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
+        number).
+      schema:
+        type: string
+    Play:
+      name: play
+      in: query
+      description: Presence only. Selects the item to play instead of only listing it.
+      allowEmptyValue: true
+      schema:
+        type: string
+    ToggleUnRead:
+      name: toggleUnRead
+      in: query
+      description: Toggles an episode between read and unread, given as podcast ID, X and episode number, e.g. 3001X2.
+      schema:
+        type: string
+    By:
+      name: by
+      in: query
+      description: Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
+      schema:
+        type: string
+    Term:
+      name: term
+      in: query
+      description: Radio-Browser search term for the browse type.
+      schema:
+        type: string
+    Offset:
+      name: offset
+      in: query
+      description: Offset of the first Radio-Browser result, for paging.
+      schema:
+        type: string
+
+  responses:
+    Page:
+      description: The page as a JSON object in the airable style.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              id:
+                type: array
+                description: Id chain of the page, e.g. frontiersmart, directory, and the id of the last item.
+                items:
+                  oneOf:
+                    - type: string
+                    - type: integer
+              title:
+                type: string
+              url:
+                type: string
+              content:
+                type: object
+                description: Present for lists; the items are in entries.
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+            additionalProperties: true
+          example:
+            id:
+              - frontiersmart
+              - directory
+              - stations
+            title: Radio stations
+            url: http://radio.example/list?tid=1
+            content:
+              entries:
+                - id:
+                    - frontiersmart
+                    - radio
+                    - '?sSearchtype=3&Search=1001'
+                  title: Example station
+                  url: http://radio.example/?sSearchtype=3&Search=1001
+                  images:
+                    - url: http://radio.example/media/default.png
+                      size:
+                        - 150
+                        - 150
+                      type: cover
