@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/access"
+	"kimb-technologies.eu/radio-api/internal/access"
 )
 
 // New returns the HTTP handler with the route groups, wrapped in request logging and the network filter.

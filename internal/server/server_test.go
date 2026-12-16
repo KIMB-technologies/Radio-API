@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/access"
+	"kimb-technologies.eu/radio-api/internal/access"
 )
 
 func TestRouteGroupsArePlaceholders(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 const (

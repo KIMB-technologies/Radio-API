@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // ownRadio returns the radio with id if the user of the token manages it, that is its owner or an admin.

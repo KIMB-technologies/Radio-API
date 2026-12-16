@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/KIMB-technologies/Radio-API/internal/auth"
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/auth"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // EnsureInitialAdmin makes sure an admin with the given credentials exists.

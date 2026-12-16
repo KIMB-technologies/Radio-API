@@ -8,12 +8,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/KIMB-technologies/Radio-API/internal/access"
-	"github.com/KIMB-technologies/Radio-API/internal/api"
-	"github.com/KIMB-technologies/Radio-API/internal/config"
-	"github.com/KIMB-technologies/Radio-API/internal/server"
-	"github.com/KIMB-technologies/Radio-API/internal/store"
-	"github.com/KIMB-technologies/Radio-API/internal/web"
+	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/api"
+	"kimb-technologies.eu/radio-api/internal/config"
+	"kimb-technologies.eu/radio-api/internal/server"
+	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/web"
 )
 
 func main() {

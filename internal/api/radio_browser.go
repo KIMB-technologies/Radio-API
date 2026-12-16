@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/outbound"
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // radioBrowserURL is the Radio-Browser API. Its name resolves to several servers, so a failed request is retried.

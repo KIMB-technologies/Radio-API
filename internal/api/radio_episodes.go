@@ -5,9 +5,9 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/KIMB-technologies/Radio-API/internal/podcast"
-	"github.com/KIMB-technologies/Radio-API/internal/proxy"
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/proxy"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // nextcloudType is the item type of a Nextcloud share.

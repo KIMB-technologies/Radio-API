@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/outbound"
 )
 
 const rssSample = `<?xml version="1.0" encoding="UTF-8"?>

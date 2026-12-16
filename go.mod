@@ -1,4 +1,4 @@
-module github.com/KIMB-technologies/Radio-API
+module kimb-technologies.eu/radio-api
 
 go 1.27.5
 

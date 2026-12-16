@@ -1,8 +1,3 @@
-MANUAL:
----> Do a new SSL cert without www. for https://kimb-technologies.eu/radio-api
----> Change names/ links of imports
-
-
 Why do we have a config/config.go that defines the config structure and its defaults and then a config/write.go that writes a fixed string as INI, it should generate the config INI from the currently applied config, i.e., the default values. If config is set via env (any key), do not write a file at all.
 
 We will postpone the real preview feature, rename the current one as "edit" instead of "preview". 

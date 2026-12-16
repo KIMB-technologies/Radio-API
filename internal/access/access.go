@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/cache"
+	"kimb-technologies.eu/radio-api/internal/cache"
 )
 
 // Filter allows clients by IP, based on ALLOWED_DOMAIN ("all" or a comma-separated domain list).

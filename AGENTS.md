@@ -1,10 +1,10 @@
 ## General
 
-This is a GoLang rewrite of the Radio-API by KIMB-technologies, https://github.com/KIMB-technologies/Radio-API.
+This is a GoLang rewrite of the Radio-API by KIMB-technologies, https://kimb-technologies.eu/radio-api.
 The rewrite lives in the `ng-golang` branch and only in this branch. Do not change branches or commits outside of it.
 
 ## Tech decisions
-- Go module: `github.com/KIMB-technologies/Radio-API`
+- Go module: `kimb-technologies.eu/radio-api`
 - SQLite driver: `modernc.org/sqlite` (pure Go, no cgo, so cross-compiling needs no C toolchain)
 - INI parser: `gopkg.in/ini.v1` (used for config and translations)
 - OpenAPI: spec-first. A hand-written `openapi.yaml` covers only the JSON API (`/api/`), not the Radio-API routes. Go types and the server interface are generated with `oapi-codegen`, the spec is embedded and served by the app

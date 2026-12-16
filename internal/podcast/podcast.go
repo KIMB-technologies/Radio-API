@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/cache"
-	"github.com/KIMB-technologies/Radio-API/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/cache"
+	"kimb-technologies.eu/radio-api/internal/outbound"
 )
 
 // Kinds of podcast sources.

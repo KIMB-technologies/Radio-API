@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KIMB-technologies/Radio-API/internal/store"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 const (

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KIMB-technologies/Radio-API/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/i18n"
 )
 
 //go:embed templates/*.html

@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/KIMB-technologies/Radio-API/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/outbound"
 )
 
 func TestStreamForwardsRangeAndBody(t *testing.T) {
