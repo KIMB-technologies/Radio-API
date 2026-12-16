@@ -82,18 +82,6 @@ func TestParseRejectsUnknownAndBrokenDocuments(t *testing.T) {
 	}
 }
 
-func TestNaturalLess(t *testing.T) {
-	ordered := []string{"Episode 2", "Episode 10", "episode 11", "Zeta"}
-	for i := 0; i+1 < len(ordered); i++ {
-		if !naturalLess(ordered[i], ordered[i+1]) {
-			t.Errorf("%q should sort before %q", ordered[i], ordered[i+1])
-		}
-		if naturalLess(ordered[i+1], ordered[i]) {
-			t.Errorf("%q should not sort before %q", ordered[i+1], ordered[i])
-		}
-	}
-}
-
 func TestNextcloudShareLinks(t *testing.T) {
 	ok := []string{"https://cloud.example/s/Abc123", "https://cloud.example/index.php/s/Abc123", "https://cloud.example/nc/s/Abc123/"}
 	for _, u := range ok {

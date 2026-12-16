@@ -5,8 +5,8 @@ import (
 	"log"
 	"net/http"
 
+	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
-	"kimb-technologies.eu/radio-api/internal/proxy"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -61,24 +61,11 @@ func (s *Server) stateRadioID(ctx context.Context, rd store.Radio) (int, error) 
 // playURL plays the audio at rawURL for item it. A proxied item streams it through the server, a final_url
 // item redirects to the address the URL finally resolves to, and any other item redirects to rawURL.
 func (s *Server) playURL(w http.ResponseWriter, r *http.Request, it store.Item, rawURL string) {
-	if it.Proxy {
-		if err := proxy.Stream(w, r, s.outbound, rawURL); err != nil {
-			log.Printf("api: stream %d: %v", it.ID, err)
-			writeError(w, http.StatusBadGateway, "stream could not be loaded")
-		}
-		return
+	err := playback.Play(w, r, s.outbound, playback.Stream{URL: rawURL, Proxy: it.Proxy, Resolve: it.FinalURL})
+	if err != nil {
+		log.Printf("api: play item %d: %v", it.ID, err)
+		writeError(w, http.StatusBadGateway, "stream could not be loaded")
 	}
-	target := rawURL
-	if it.FinalURL {
-		final, err := proxy.FinalURL(r.Context(), s.outbound, rawURL)
-		if err != nil {
-			log.Printf("api: final url %d: %v", it.ID, err)
-			writeError(w, http.StatusBadGateway, "stream could not be loaded")
-			return
-		}
-		target = final
-	}
-	http.Redirect(w, r, target, http.StatusFound)
 }
 
 // ListEpisodes previews a podcast: its title, logo and episodes with the finished state of each.

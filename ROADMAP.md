@@ -67,10 +67,10 @@ Steps run in order. Mark a step `[x]` when done.
 	- A new radio will get a "claim" code assigned and a user can claim it
 	- Translation layer (in go) between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
 	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected selected in the the rapidoc interface's dropdown
-	- Verify by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
+	- Verify e.g. by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
 	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams
-	- As second substep do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API.
+	- As second substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API.
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library
 	- Is is possible to build it in a way that the image processing is not always part of the compiled binary, i.e., have a small and large version?

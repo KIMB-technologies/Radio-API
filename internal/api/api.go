@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/auth"
+	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -39,6 +41,9 @@ type Options struct {
 	ProxyLocalRange bool
 	// CacheExpire is how long a loaded podcast feed is kept.
 	CacheExpire time.Duration
+	// Tracker holds the listening state of episodes. It is shared with the radio protocol layer.
+	// If nil, the API uses a tracker of its own.
+	Tracker *playback.Tracker
 }
 
 // Server implements ServerInterface on top of the store.
@@ -49,7 +54,8 @@ type Server struct {
 	now           func() time.Time
 	outbound      *http.Client
 	podcasts      *podcast.Loader
-	unread        *unreadTracker
+	browser       *browser.Client
+	tracker       *playback.Tracker
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
@@ -60,6 +66,10 @@ func New(st *store.Store, opts Options) http.Handler {
 // newServer is New with an injectable clock for tests.
 func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler {
 	client := outbound.NewClient(opts.ProxyLocalRange)
+	tracker := opts.Tracker
+	if tracker == nil {
+		tracker = playback.NewTracker(st, now)
+	}
 	s := &Server{
 		store:         st,
 		tokenExpire:   opts.TokenExpire,
@@ -67,7 +77,8 @@ func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler
 		now:           now,
 		outbound:      client,
 		podcasts:      podcast.NewLoader(client, opts.CacheExpire),
-		unread:        newUnreadTracker(),
+		browser:       browser.New(client),
+		tracker:       tracker,
 	}
 
 	mux := http.NewServeMux()

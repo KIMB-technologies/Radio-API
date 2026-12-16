@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kimb-technologies.eu/radio-api/internal/browser"
 )
 
 const (
@@ -19,41 +21,41 @@ const (
 )
 
 func TestBrowserStationID(t *testing.T) {
-	uuid, ok := browserUUID("0123456789ABCDEF0123456789abcdef")
+	uuid, ok := browser.UUID("0123456789ABCDEF0123456789abcdef")
 	if !ok || uuid != jazzUUID {
-		t.Errorf("browserUUID = %q, %v; want %q", uuid, ok, jazzUUID)
+		t.Errorf("browser.UUID = %q, %v; want %q", uuid, ok, jazzUUID)
 	}
 	for _, bad := range []string{"", "0123", "0123456789abcdef0123456789abcdeg", "01234567-89ab-cdef-0123-456789abcdef"} {
-		if _, ok := browserUUID(bad); ok {
-			t.Errorf("browserUUID(%q) accepted an invalid ID", bad)
+		if _, ok := browser.UUID(bad); ok {
+			t.Errorf("browser.UUID(%q) accepted an invalid ID", bad)
 		}
 	}
-	if got := browserStationID("01234567-89AB-CDEF-0123-456789ABCDEF"); got != jazzStationID {
-		t.Errorf("browserStationID = %q, want %q", got, jazzStationID)
+	if got := browser.StationID("01234567-89AB-CDEF-0123-456789ABCDEF"); got != jazzStationID {
+		t.Errorf("browser.StationID = %q, want %q", got, jazzStationID)
 	}
-	if got := browserStationID(jazzUUID); got != jazzStationID {
-		t.Errorf("browserStationID of dashed lowercase = %q", got)
+	if got := browser.StationID(jazzUUID); got != jazzStationID {
+		t.Errorf("browser.StationID of dashed lowercase = %q", got)
 	}
 }
 
 func TestCacheStation(t *testing.T) {
 	now := int64(42)
-	got, accepted := cacheStation(upstreamStation{
+	got, accepted := browser.CacheStation(browser.Station{
 		StationUUID: "01234567-89AB-CDEF-0123-456789ABCDEF", Name: "  Jazz FM ", URL: "https://example.com/jazz.mp3",
 		Language: "jazz", Country: "", State: "Hesse", Tags: "swing,jazz",
 	}, now)
 	if !accepted || got.UUID != jazzStationID || got.Name != "Jazz FM" || got.Description != "jazz, Hesse, swing,jazz" || got.FetchedAt != now {
-		t.Errorf("cacheStation = %+v, %v", got, accepted)
+		t.Errorf("browser.CacheStation = %+v, %v", got, accepted)
 	}
 
-	for name, u := range map[string]upstreamStation{
+	for name, u := range map[string]browser.Station{
 		"no name":      {StationUUID: jazzUUID, Name: " ", URL: "https://example.com/x"},
 		"ftp url":      {StationUUID: jazzUUID, Name: "Old", URL: "ftp://example.com/x"},
 		"no host":      {StationUUID: jazzUUID, Name: "Old", URL: "https:///x"},
 		"bad id":       {StationUUID: "xyz", Name: "Old", URL: "https://example.com/x"},
 		"relative url": {StationUUID: jazzUUID, Name: "Old", URL: "/x.mp3"},
 	} {
-		if _, accepted := cacheStation(u, now); accepted {
+		if _, accepted := browser.CacheStation(u, now); accepted {
 			t.Errorf("%s: station was accepted", name)
 		}
 	}
@@ -62,17 +64,17 @@ func TestCacheStation(t *testing.T) {
 // TestCacheStationLimits checks that a cached station fits the item limits, so that it can be added as a station.
 func TestCacheStationLimits(t *testing.T) {
 	long := strings.Repeat("ä", 300)
-	got, accepted := cacheStation(upstreamStation{
+	got, accepted := browser.CacheStation(browser.Station{
 		StationUUID: jazzUUID, Name: long, URL: "https://example.com/x", Favicon: "ftp://example.com/logo.png", Tags: strings.Repeat("ä", 1100),
 	}, 1)
 	if !accepted {
 		t.Fatal("station was not accepted")
 	}
-	if n := len([]rune(got.Name)); n != maxBrowserNameLength {
-		t.Errorf("name has %d runes, want %d", n, maxBrowserNameLength)
+	if n := len([]rune(got.Name)); n != browser.MaxNameLength {
+		t.Errorf("name has %d runes, want %d", n, browser.MaxNameLength)
 	}
-	if n := len([]rune(got.Description)); n != maxBrowserDescLength {
-		t.Errorf("description has %d runes, want %d", n, maxBrowserDescLength)
+	if n := len([]rune(got.Description)); n != browser.MaxDescLength {
+		t.Errorf("description has %d runes, want %d", n, browser.MaxDescLength)
 	}
 	if got.Logo != "" {
 		t.Errorf("logo = %q, want none for a non-http address", got.Logo)
@@ -123,9 +125,9 @@ func radioBrowserServer(t *testing.T, clicks chan<- string) *httptest.Server {
 func TestRadioBrowserAPI(t *testing.T) {
 	clicks := make(chan string, 10)
 	rb := radioBrowserServer(t, clicks)
-	saved := radioBrowserURL
-	radioBrowserURL = rb.URL
-	t.Cleanup(func() { radioBrowserURL = saved })
+	saved := browser.DefaultURL
+	browser.DefaultURL = rb.URL
+	t.Cleanup(func() { browser.DefaultURL = saved })
 
 	f := newFixture(t)
 	// Local addresses are reachable here, as the fake Radio-Browser runs on 127.0.0.1.
@@ -205,9 +207,9 @@ func TestRadioBrowserAPI(t *testing.T) {
 func TestRadioBrowserUnreachable(t *testing.T) {
 	dead := httptest.NewServer(http.NotFoundHandler())
 	dead.Close()
-	saved := radioBrowserURL
-	radioBrowserURL = dead.URL
-	t.Cleanup(func() { radioBrowserURL = saved })
+	saved := browser.DefaultURL
+	browser.DefaultURL = dead.URL
+	t.Cleanup(func() { browser.DefaultURL = saved })
 
 	f := newFixture(t)
 	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true},
