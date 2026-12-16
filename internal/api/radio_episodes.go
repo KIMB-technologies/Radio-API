@@ -16,7 +16,12 @@ const nextcloudType = "nc"
 // podcastItem returns the item with itemID of rd if it is a podcast.
 // On failure it writes the response and returns false.
 func (s *Server) podcastItem(w http.ResponseWriter, r *http.Request, rd store.Radio, itemID int) (store.Item, bool) {
-	it, err := s.store.GetItem(r.Context(), rd.ID, itemID)
+	content, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return store.Item{}, false
+	}
+	it, err := s.store.GetItem(r.Context(), content, itemID)
 	if err != nil {
 		writeStoreError(w, err)
 		return store.Item{}, false
@@ -47,12 +52,9 @@ func episodeAt(feed podcast.Feed, episodeID int) (podcast.Episode, bool) {
 	return feed.Episodes[episodeID-1], true
 }
 
-// stateRadioID returns the radio ID under which the finished episodes of rd are stored: its own ID if it
-// keeps its own state, otherwise the ID of the radio whose content it uses.
+// stateRadioID returns the ID of the radio whose stations, podcasts and listening state rd uses: its merge
+// target, or rd itself. Items, finished episodes, last streams and unread state are keyed by this ID.
 func (s *Server) stateRadioID(ctx context.Context, rd store.Radio) (int, error) {
-	if rd.OwnState {
-		return rd.ID, nil
-	}
 	return s.store.ContentRadioID(ctx, rd.ID)
 }
 
@@ -190,7 +192,12 @@ func (s *Server) PlayItem(w http.ResponseWriter, r *http.Request, id Id, itemId 
 	if !ok {
 		return
 	}
-	it, err := s.store.GetItem(r.Context(), rd.ID, itemId)
+	content, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	it, err := s.store.GetItem(r.Context(), content, itemId)
 	if err != nil {
 		writeStoreError(w, err)
 		return

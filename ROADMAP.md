@@ -19,11 +19,11 @@ Steps run in order. Mark a step `[x]` when done.
 	- No cron job: the UnRead and RadioBrowser data from `legacy/utils/cron.php` is stored in SQLite instead of JSON dumps
 4. [x] SQLite database
 	- Versioned migrations via `PRAGMA user_version`; migration 1 is unreleased and was rewritten in place
-	- Tables: `users`, `tokens`, `radios` (`user_id`, `r_id`, `mac`, `code`, `own_state`), `radio_merges`, `categories` (with `favorite`), `items`, `finished_episodes`, `last_streams`, `radio_browser_known`
+	- Tables: `users`, `tokens`, `radios` (`user_id`, `r_id`, `mac`, `code`), `radio_merges`, `categories` (with `favorite`), `items`, `finished_episodes`, `last_streams`, `radio_browser_known`
 	- `items` holds stations and podcasts (`kind`), with ids from 1000 (`AUTOINCREMENT`); ids 1-999 are own streams, kept server-wide in memory, not in SQL
 	- `last_streams` refers to a local item (`item_id`) or a Radio-Browser station (`browser_uuid`); each has its own foreign key with `ON DELETE CASCADE`
 	- Booleans are `BOOLEAN` with `CHECK (col IN (0, 1))`; all columns are snake_case
-	- Merges are radio to radio (`radio_merges`); stations and podcasts always come from the merge target; `finished_episodes` and `last_streams` use the target id unless `own_state` is set
+	- Merges are radio to radio (`radio_merges`); stations, podcasts, `finished_episodes` and `last_streams` all come from the merge target; a radio that is merged has no state of its own
 	- A user manages many radios (`radios.user_id`); a radio has one user, `NULL` if unclaimed; deleting the user deletes the radio
 	- Deleting a radio deletes its items, categories, finished episodes and last streams, since they may hold private links
 	- `radio_browser_known` is not a pure cache: rows are kept, refetched when `fetched_at` is older than `CACHE_EXPIRE`; a row is removed only when the table grows too big, and its `last_streams` rows go with it
@@ -49,22 +49,24 @@ Steps run in order. Mark a step `[x]` when done.
 	- Radio endpoints for stations, podcasts, show preview, and the edit and update calls of the old `/gui` POST routes
 		- Focus on what the old /gui does and implement all this with new clear JSON OpenAPI API route to the new database setup
 		- Parts like merging radios were already partly implemented in step 6
-	- Radio preview in the web interface
+	- Radio preview in the web interface: postponed (see step 8); the page built so far is the edit page
 		- The radio preview does what the older XML radios do. It lives mostly in /legacy/php/gui/viewer.js. This js is uses as preview in view.php and index.pgp
 		- The new preview should use the new JSON API, but follow the radios's features
 	- Skip m3u.php, image.php
 	- Implement proxy.php and end_url/ final_url (add a flag in config: proxy proxy_local_range to prevent proxying local ip ranges)
-        - Decisions: stations and podcasts are at `/api/radios/{id}/items` (the old `/gui` forms); merges have their own `/merge` endpoint, since `Radio` is shared with the dump format; play endpoints accept the login cookie, because audio elements cannot send a Bearer header; finished episodes are keyed by the own state (`own_state`); a feed or stream at a local address is refused unless `PROXY_LOCAL_RANGE = true`, checked when the connection is opened, so DNS names and redirects are covered
-        - Web preview at `/app/radios/{id}/preview`: stations with audio, podcasts with episodes and a finished toggle; the CSP allows `media-src` from any http or https host, because play redirects to the stream; logos are not shown, so no third-party images are loaded
-        - Checked by unit tests, a curl smoke test (station play redirect, local proxy block, preview and CSP) and the i18n key check; the preview has not been tested in a browser yet
-        - Caveats: a merged radio's items list is empty, since items are read from the radio itself and are managed on the merge target; Nextcloud stations return 501 on play; Atom feeds are new (not in PHP); `LEGACY_NEXTCLOUD` is not implemented
-        - Radio-Browser search, add and last streams are in the preview (station IDs as in the legacy API, 32 hex digits); logos are stored but not shown
+        - Decisions: stations and podcasts are at `/api/radios/{id}/items` (the old `/gui` forms); merges have their own `/merge` endpoint, since `Radio` is shared with the dump format; play endpoints accept the login cookie, because audio elements cannot send a Bearer header; finished episodes are keyed by the radio whose content is served (the merge target, or the radio itself); a feed or stream at a local address is refused unless `PROXY_LOCAL_RANGE = true`, checked when the connection is opened, so DNS names and redirects are covered
+        - Web edit page at `/app/radios/{id}/edit` (named edit, not preview; the real preview is postponed): stations with audio, podcasts with episodes and a finished toggle; the CSP allows `media-src` from any http or https host, because play redirects to the stream; logos are not shown, so no third-party images are loaded
+        - Checked by unit tests, a curl smoke test (station play redirect, local proxy block, edit page and CSP) and the i18n key check; the edit page has not been tested in a browser yet
+        - User management UI: unclaim on the user's radio list, MAC and RID masked there (admins see full values), categories (add, favorite, remove) and merge/unmerge on the edit page; uses the existing API endpoints; the merge and unmerge actions reload the page
+        - Checked by unit tests, the i18n key check and a curl smoke test of login, static assets and the radio API routes; the new UI parts have not been tested in a browser yet
+		- Caveats: Nextcloud stations return 501 on play; Atom feeds are new (not in PHP); `LEGACY_NEXTCLOUD` is not implemented
+        - Radio-Browser search, add and last streams are on the edit page (station IDs as in the legacy API, 32 hex digits); logos are stored but not shown
         - Deferred: logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, legacy `/` routes (step 8)
 8. [ ] Radio-API compatibility (`/` routes, XML and JSON)
 	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
 	- A new radio will get a "claim" code assigned and a user can claim it
 	- Translation layer (in go) between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
-	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected in  (can be selected in the the rapidoc interface's dropdown)
+	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected selected in the the rapidoc interface's dropdown
 	- Verify by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
 	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams

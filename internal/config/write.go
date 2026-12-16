@@ -7,54 +7,81 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strconv"
+	"strings"
+	"time"
 )
 
 // DefaultAdminUser is the admin account created in a generated config file.
 const DefaultAdminUser = "gopher"
 
-// generatedINI holds every key with its default value. The single %s is the random admin password.
-const generatedINI = `# Radio-API configuration, written on first start.
-# Environment variables with the same names override these values.
+// envKeys lists the setting names that Load also reads from the environment.
+var envKeys = []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
 
-# Address the app listens on
-LISTEN_ADDR = :8080
+// INI returns the config file text for c: every key with its value, in the format Load reads.
+func (c Config) INI() string {
+	entries := []struct{ comment, key, value string }{
+		{"Address the app listens on", "LISTEN_ADDR", c.ListenAddr},
+		{"Directory for requests.log", "LOG_DIR", c.LogDir},
+		{"\"all\", or a comma-separated list of domains whose resolved IPs may use the app", "ALLOWED_DOMAIN", c.AllowedDomain},
+		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
+		{"Read the client IP from X-Real-IP (only behind a trusted reverse proxy)", "TRUST_X_REAL_IP", strconv.FormatBool(c.TrustXRealIP)},
+		{"Allow users to register themselves", "ALLOW_REGISTER", strconv.FormatBool(c.AllowRegister)},
+		{"Allow radio stream proxies to reach local and private addresses", "PROXY_LOCAL_RANGE", strconv.FormatBool(c.ProxyLocalRange)},
+		{"SQLite database file", "DB_FILE", c.DBFile},
+		{"Initial admin account; it is created on start, or its password is reset to ADMIN_PW", "ADMIN_USER", c.AdminUser},
+		{"Password of the initial admin account", "ADMIN_PW", c.AdminPW},
+		{"Lifetime of login tokens as a Go duration (e.g. 2h)", "TOKEN_EXPIRE", formatDuration(c.TokenExpire)},
+	}
+	var b strings.Builder
+	b.WriteString("# Radio-API configuration, written on first start.\n")
+	b.WriteString("# Environment variables with the same names override these values.\n")
+	for _, e := range entries {
+		fmt.Fprintf(&b, "\n# %s\n%s = %s\n", e.comment, e.key, e.value)
+	}
+	return b.String()
+}
 
-# Directory for requests.log
-LOG_DIR = logs
+// formatDuration writes d in the largest whole unit (20m, 2h), so parseDuration reads it back.
+func formatDuration(d time.Duration) string {
+	switch {
+	case d > 0 && d%time.Hour == 0:
+		return fmt.Sprintf("%dh", d/time.Hour)
+	case d > 0 && d%time.Minute == 0:
+		return fmt.Sprintf("%dm", d/time.Minute)
+	default:
+		return d.String()
+	}
+}
 
-# "all", or a comma-separated list of domains whose resolved IPs may use the app
-ALLOWED_DOMAIN = all
+// envOverrides returns the setting names that are set to a non-empty value in the environment.
+func envOverrides() []string {
+	var set []string
+	for _, key := range envKeys {
+		if v, ok := os.LookupEnv(key); ok && v != "" {
+			set = append(set, key)
+		}
+	}
+	return set
+}
 
-# Cache lifetime in seconds or as a Go duration (e.g. 20m)
-CACHE_EXPIRE = 1200
-
-# Read the client IP from X-Real-IP (only behind a trusted reverse proxy)
-TRUST_X_REAL_IP = false
-
-# Allow users to register themselves
-ALLOW_REGISTER = true
-
-# Allow radio stream proxies to reach local and private addresses
-PROXY_LOCAL_RANGE = false
-
-# SQLite database file
-DB_FILE = radio-api.db
-
-# Initial admin account. It is created on start, or its password is reset to ADMIN_PW.
-ADMIN_USER = gopher
-ADMIN_PW = %s
-
-# Lifetime of login tokens as a Go duration (e.g. 2h)
-TOKEN_EXPIRE = 2h
-`
-
-// WriteDefault writes a config file at path with all keys at their default values and a random admin password.
-// It returns false and changes nothing if the file already exists. The file is only readable by its owner, as it holds the password.
+// WriteDefault writes the default config to path: every key with its value from Defaults, ALLOWED_DOMAIN
+// "all", and a random password for the admin account DefaultAdminUser. It returns true if it wrote the file.
+// Nothing is written if a setting is set in the environment (the environment is then the config) or if path
+// exists. The file holds the password, so it is only readable by its owner.
 func WriteDefault(path string) (bool, error) {
+	if len(envOverrides()) > 0 {
+		return false, nil
+	}
 	password, err := randomPassword()
 	if err != nil {
 		return false, fmt.Errorf("generate admin password: %w", err)
 	}
+	cfg := Defaults()
+	cfg.AllowedDomain = "all"
+	cfg.AdminUser = DefaultAdminUser
+	cfg.AdminPW = password
+
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
 		return false, nil
@@ -62,7 +89,7 @@ func WriteDefault(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := fmt.Fprintf(file, generatedINI, password); err != nil {
+	if _, err := file.WriteString(cfg.INI()); err != nil {
 		file.Close()
 		return false, err
 	}

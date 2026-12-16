@@ -28,12 +28,11 @@ CREATE TABLE radios (
 	mac       TEXT UNIQUE,
 	-- RID as sent by JSON radios in the login headers
 	r_id      TEXT UNIQUE,
-	code      TEXT NOT NULL UNIQUE,
-	-- false: finished episodes and last streams use the merge target's id; true: the radio's own id
-	own_state BOOLEAN NOT NULL DEFAULT FALSE CHECK (own_state IN (0, 1))
+	code      TEXT NOT NULL UNIQUE
 );
 
--- a radio that uses the stations and podcasts of target_radio_id; deleting the target unmerges it
+-- a radio that uses the stations, podcasts, finished episodes and last streams of target_radio_id;
+-- deleting the target unmerges it
 CREATE TABLE radio_merges (
 	radio_id        INTEGER PRIMARY KEY REFERENCES radios (id) ON DELETE CASCADE,
 	target_radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
@@ -64,7 +63,7 @@ CREATE TABLE items (
 );
 INSERT INTO sqlite_sequence (name, seq) VALUES ('items', 999);
 
--- podcast episode URLs the radio has already finished, keyed by the radio id own_state selects
+-- podcast episode URLs already finished, keyed by the radio whose content is served (its merge target, or itself)
 CREATE TABLE finished_episodes (
 	radio_id INTEGER NOT NULL REFERENCES radios (id) ON DELETE CASCADE,
 	url      TEXT    NOT NULL,

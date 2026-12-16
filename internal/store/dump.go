@@ -47,12 +47,11 @@ type User struct {
 
 // Radio is one radio with its identifiers (MAC, R-ID, GUI code).
 type Radio struct {
-	ID       int     `json:"id"`
-	UserID   *int    `json:"user_id"`
-	MAC      *string `json:"mac"`
-	RID      *string `json:"r_id"`
-	Code     string  `json:"code"`
-	OwnState bool    `json:"own_state"`
+	ID     int     `json:"id"`
+	UserID *int    `json:"user_id"`
+	MAC    *string `json:"mac"`
+	RID    *string `json:"r_id"`
+	Code   string  `json:"code"`
 }
 
 // RadioMerge makes a radio use the stations and podcasts of another radio.
@@ -135,10 +134,10 @@ func (s *Store) Export(ctx context.Context, w io.Writer) error {
 		}); err != nil {
 		return fmt.Errorf("export users: %w", err)
 	}
-	if d.Radios, err = queryAll(ctx, tx, `SELECT id, user_id, mac, r_id, code, own_state FROM radios ORDER BY id`,
+	if d.Radios, err = queryAll(ctx, tx, `SELECT id, user_id, mac, r_id, code FROM radios ORDER BY id`,
 		func(r *sql.Rows) (Radio, error) {
 			var rd Radio
-			err := r.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.OwnState)
+			err := r.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code)
 			return rd, err
 		}); err != nil {
 		return fmt.Errorf("export radios: %w", err)
@@ -232,8 +231,8 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	}
 	for _, rd := range d.Radios {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO radios (id, user_id, mac, r_id, code, own_state) VALUES (?, ?, ?, ?, ?, ?)`,
-			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, rd.OwnState); err != nil {
+			`INSERT INTO radios (id, user_id, mac, r_id, code) VALUES (?, ?, ?, ?, ?)`,
+			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code); err != nil {
 			return invalidf("import: radio %d: %w", rd.ID, err)
 		}
 	}

@@ -26,13 +26,21 @@ type Config struct {
 	TokenExpire     time.Duration
 }
 
-const (
-	defaultListenAddr  = ":8080"
-	defaultLogDir      = "logs"
-	defaultCacheExpire = "1200" // seconds, as in the legacy env.json
-	defaultDBFile      = "radio-api.db"
-	defaultTokenExpire = "2h"
-)
+// Defaults returns the settings used when a key is set neither in the INI file nor in the environment.
+// ALLOWED_DOMAIN and ADMIN_USER have no default here: Load requires the first, and the admin is optional.
+// WriteDefault takes these values for a new config file.
+func Defaults() Config {
+	return Config{
+		ListenAddr:      ":8080",
+		LogDir:          "logs",
+		CacheExpire:     1200 * time.Second, // as in the legacy env.json
+		TrustXRealIP:    false,
+		AllowRegister:   true,
+		ProxyLocalRange: false,
+		DBFile:          "radio-api.db",
+		TokenExpire:     2 * time.Hour,
+	}
+}
 
 // Load reads the INI file at path (a missing file is allowed), then applies environment overrides.
 func Load(path string) (Config, error) {
@@ -40,46 +48,68 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	get := func(key, fallback string) string {
+	// get returns the environment value, else the INI value, else "".
+	get := func(key string) string {
 		if v, ok := os.LookupEnv(key); ok && v != "" {
 			return v
 		}
-		if v := file.Section("").Key(key).String(); v != "" {
+		return file.Section("").Key(key).String()
+	}
+	str := func(key, fallback string) string {
+		if v := get(key); v != "" {
 			return v
 		}
 		return fallback
 	}
+	boolean := func(key string, fallback bool) (bool, error) {
+		v := get(key)
+		if v == "" {
+			return fallback, nil
+		}
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return false, fmt.Errorf("%s: %w", key, err)
+		}
+		return b, nil
+	}
+	duration := func(key string, fallback time.Duration) (time.Duration, error) {
+		v := get(key)
+		if v == "" {
+			return fallback, nil
+		}
+		d, err := parseDuration(v)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %w", key, err)
+		}
+		return d, nil
+	}
 
+	def := Defaults()
 	cfg := Config{
-		ListenAddr:    get("LISTEN_ADDR", defaultListenAddr),
-		LogDir:        get("LOG_DIR", defaultLogDir),
-		AllowedDomain: get("ALLOWED_DOMAIN", ""),
-		DBFile:        get("DB_FILE", defaultDBFile),
-		AdminUser:     get("ADMIN_USER", ""),
-		AdminPW:       get("ADMIN_PW", ""),
+		ListenAddr:    str("LISTEN_ADDR", def.ListenAddr),
+		LogDir:        str("LOG_DIR", def.LogDir),
+		AllowedDomain: str("ALLOWED_DOMAIN", ""),
+		DBFile:        str("DB_FILE", def.DBFile),
+		AdminUser:     str("ADMIN_USER", ""),
+		AdminPW:       str("ADMIN_PW", ""),
 	}
 	if cfg.AllowedDomain == "" {
 		return Config{}, errors.New("ALLOWED_DOMAIN is required")
 	}
-	cfg.CacheExpire, err = parseDuration(get("CACHE_EXPIRE", defaultCacheExpire))
-	if err != nil {
-		return Config{}, fmt.Errorf("CACHE_EXPIRE: %w", err)
+	if cfg.CacheExpire, err = duration("CACHE_EXPIRE", def.CacheExpire); err != nil {
+		return Config{}, err
 	}
-	cfg.TrustXRealIP, err = strconv.ParseBool(get("TRUST_X_REAL_IP", "false"))
-	if err != nil {
-		return Config{}, fmt.Errorf("TRUST_X_REAL_IP: %w", err)
+	if cfg.TrustXRealIP, err = boolean("TRUST_X_REAL_IP", def.TrustXRealIP); err != nil {
+		return Config{}, err
 	}
-	cfg.AllowRegister, err = strconv.ParseBool(get("ALLOW_REGISTER", "true"))
-	if err != nil {
-		return Config{}, fmt.Errorf("ALLOW_REGISTER: %w", err)
+	if cfg.AllowRegister, err = boolean("ALLOW_REGISTER", def.AllowRegister); err != nil {
+		return Config{}, err
 	}
-	cfg.ProxyLocalRange, err = strconv.ParseBool(get("PROXY_LOCAL_RANGE", "false"))
-	if err != nil {
-		return Config{}, fmt.Errorf("PROXY_LOCAL_RANGE: %w", err)
+	if cfg.ProxyLocalRange, err = boolean("PROXY_LOCAL_RANGE", def.ProxyLocalRange); err != nil {
+		return Config{}, err
 	}
-	cfg.TokenExpire, err = parseDuration(get("TOKEN_EXPIRE", defaultTokenExpire))
-	if err != nil {
-		return Config{}, fmt.Errorf("TOKEN_EXPIRE: %w", err)
+	if cfg.TokenExpire, err = duration("TOKEN_EXPIRE", def.TokenExpire); err != nil {
+		return Config{}, err
 	}
 	if cfg.TokenExpire == 0 {
 		return Config{}, errors.New("TOKEN_EXPIRE: must be greater than zero")

@@ -394,10 +394,10 @@ func TestAdminRadios(t *testing.T) {
 	f.expect(f.do("PUT", "/api/admin/radios/"+itoa(other.Id), adminToken, RadioInput{Mac: strPtr(mac2), RId: strPtr("bad")}), http.StatusBadRequest)
 	f.expect(f.do("PUT", "/api/admin/radios/9999", adminToken, RadioInput{Mac: strPtr(mac2), RId: strPtr(rid2)}), http.StatusNotFound)
 
-	rec = f.do("PUT", "/api/admin/radios/"+itoa(radio.Id), adminToken, RadioInput{Mac: strPtr(mac3), RId: strPtr(rid1), OwnState: boolPtr(true)})
+	rec = f.do("PUT", "/api/admin/radios/"+itoa(radio.Id), adminToken, RadioInput{Mac: strPtr(mac3), RId: strPtr(rid1)})
 	f.expect(rec, http.StatusOK)
-	if got := decode[Radio](t, rec); got.Code != radio.Code || !got.OwnState {
-		t.Errorf("updated radio = %+v, want code %s and own_state", got, radio.Code)
+	if got := decode[Radio](t, rec); got.Code != radio.Code {
+		t.Errorf("updated radio = %+v, want code %s", got, radio.Code)
 	}
 	if list := decode[[]Radio](t, f.do("GET", "/api/admin/radios", adminToken, nil)); len(list) != 2 {
 		t.Errorf("admin radios = %+v, want 2", list)

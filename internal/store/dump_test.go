@@ -39,8 +39,8 @@ func sampleDump() Dump {
 		{ID: 2, Username: "anna", PasswordHash: "pbkdf2-sha256$600000$salt2$hash2", IsAdmin: false},
 	}
 	d.Radios = []Radio{
-		{ID: 1, UserID: ptr(2), MAC: ptr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), RID: ptr("NAJJG59PI2T0K1L7L5Y8"), Code: "ZdsY0", OwnState: true},
-		{ID: 2, MAC: nil, RID: ptr("ABCDEFGHIJ"), Code: "Zabc1", OwnState: false},
+		{ID: 1, UserID: ptr(2), MAC: ptr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), RID: ptr("NAJJG59PI2T0K1L7L5Y8"), Code: "ZdsY0"},
+		{ID: 2, MAC: nil, RID: ptr("ABCDEFGHIJ"), Code: "Zabc1"},
 		{ID: 10000, Code: "Zbig1"}, // no upper limit for radio ids
 	}
 	d.RadioMerges = []RadioMerge{{RadioID: 2, TargetRadioID: 1}}

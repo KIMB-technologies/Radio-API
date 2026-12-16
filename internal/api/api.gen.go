@@ -193,9 +193,6 @@ type Radio struct {
 	// Mac 28 to 40 lowercase hex digits
 	Mac *string `json:"mac"`
 
-	// OwnState false - the state is kept under the merge target's id; true - under the radio's own id
-	OwnState bool `json:"own_state"`
-
 	// RId 10 to 20 uppercase letters or digits
 	RId *string `json:"r_id"`
 
@@ -205,10 +202,9 @@ type Radio struct {
 
 // RadioInput defines model for RadioInput.
 type RadioInput struct {
-	Mac      *string `json:"mac"`
-	OwnState *bool   `json:"own_state,omitempty"`
-	RId      *string `json:"r_id"`
-	UserId   *int    `json:"user_id"`
+	Mac    *string `json:"mac"`
+	RId    *string `json:"r_id"`
+	UserId *int    `json:"user_id"`
 }
 
 // Session defines model for Session.
@@ -348,7 +344,7 @@ type ServerInterface interface {
 	// AdminCreateRadio Register a radio; the GUI code is generated (admin)
 	// (POST /api/admin/radios)
 	AdminCreateRadio(w http.ResponseWriter, r *http.Request)
-	// AdminUpdateRadio Replace the user, MAC, R-ID and own state of a radio (admin); the GUI code does not change
+	// AdminUpdateRadio Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
 	// (PUT /api/admin/radios/{id})
 	AdminUpdateRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// AdminListUsers List all users (admin)
@@ -438,6 +434,9 @@ type ServerInterface interface {
 	// SetMerge Use the stations and podcasts of the radio with the given GUI code
 	// (PUT /api/radios/{id}/merge)
 	SetMerge(w http.ResponseWriter, r *http.Request, id Id)
+	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
+	// (POST /api/radios/{id}/unclaim)
+	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// Register Create a user account; the account is not an admin
 	// (POST /api/register)
 	Register(w http.ResponseWriter, r *http.Request)
@@ -1335,6 +1334,32 @@ func (siw *ServerInterfaceWrapper) SetMerge(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// UnclaimRadio operation middleware
+func (siw *ServerInterfaceWrapper) UnclaimRadio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnclaimRadio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Register operation middleware
 func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
 
@@ -1476,6 +1501,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios", wrapper.ListOwnRadios)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/claim", wrapper.ClaimRadio)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}", wrapper.DeleteRadio)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/unclaim", wrapper.UnclaimRadio)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users", wrapper.AdminCreateUser)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/admin/users/{id}", wrapper.AdminDeleteUser)

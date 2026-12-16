@@ -136,13 +136,13 @@ button,
 	color: #060;
 }
 
-.preview-list,
+.edit-list,
 .episodes {
 	list-style: none;
 	padding: 0;
 }
 
-.preview-list > li {
+.edit-list > li {
 	border-bottom: 1px solid #8886;
 	padding: 0.6rem 0;
 }

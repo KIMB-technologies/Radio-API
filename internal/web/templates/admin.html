@@ -23,7 +23,7 @@
 	<section>
 		<h2>{{.Tr "admin.radios"}}</h2>
 		<table id="admin-radios">
-			<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.user_id"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.own_state"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
+			<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.user_id"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
 			<tbody></tbody>
 		</table>
 		<h3 id="radio-form-title">{{.Tr "admin.radio.create"}}</h3>
@@ -33,7 +33,6 @@
 			<label>{{.Tr "label.rid"}}<input name="r_id" autocomplete="off" required></label>
 			<label>{{.Tr "label.user_id"}}<input name="user_id" type="number" min="1"></label>
 			<p class="hint">{{.Tr "admin.radio.user_hint"}}</p>
-			<label class="check"><input name="own_state" type="checkbox">{{.Tr "label.own_state"}}</label>
 			<div class="buttons">
 				<button type="submit">{{.Tr "button.save"}}</button>
 				<button type="button" id="radio-reset">{{.Tr "button.cancel"}}</button>

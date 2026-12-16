@@ -88,14 +88,30 @@
 
 	// User page
 
+	// unclaimRadio releases a radio of the user. Its stations and podcasts stay with the radio.
+	async function unclaimRadio(radio) {
+		if (!confirm(t('user.unclaim_confirm'))) return;
+		try {
+			await api('POST', `/radios/${radio.id}/unclaim`);
+			show(t('user.unclaimed'), false);
+			await loadRadios();
+		} catch (err) {
+			fail(err);
+		}
+	}
+
+	// mask shows the first characters of a MAC or RID and hides the rest, so the list can be shown on screen.
+	const mask = (value) => (value ? value.slice(0, 4) + '***' : '');
+
 	async function loadRadios() {
 		const radios = await api('GET', '/radios');
 		$('#radios tbody').replaceChildren(...radios.map((r) => el('tr', {},
 			el('td', { text: r.code }),
-			el('td', { text: r.mac ?? '' }),
-			el('td', { text: r.r_id ?? '' }),
+			el('td', { text: mask(r.mac) }),
+			el('td', { text: mask(r.r_id) }),
 			el('td', {},
-				el('a', { class: 'button', href: `/app/radios/${r.id}/preview`, text: t('button.preview') })))));
+				el('a', { class: 'button', href: `/app/radios/${r.id}/edit`, text: t('button.edit') }), ' ',
+				el('button', { type: 'button', text: t('button.unclaim'), onclick: () => unclaimRadio(r) })))));
 		$('#radios').hidden = radios.length === 0;
 		$('#radios-empty').hidden = radios.length > 0;
 	}
@@ -116,7 +132,7 @@
 		return loadRadios();
 	}
 
-	// Preview page
+	// Edit page
 
 	// episodeRow shows one podcast episode with its audio and its finished flag.
 	function episodeRow(radioId, item, ep) {
@@ -134,7 +150,7 @@
 		return el('li', { class: 'episode' },
 			el('strong', { text: ep.title }),
 			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }),
-			el('label', { class: 'check' }, done, el('span', { text: t('preview.finished') })));
+			el('label', { class: 'check' }, done, el('span', { text: t('edit.finished') })));
 	}
 
 	// showEpisodes loads the episodes of a podcast into its panel.
@@ -148,14 +164,14 @@
 	// itemRow shows one station or podcast with buttons to edit and delete it.
 	function itemRow(radioId, item, onEdit, onDelete) {
 		const path = `/radios/${radioId}/items/${item.id}`;
-		const kind = el('span', { class: 'hint', text: t(item.kind === 'podcast' ? 'preview.podcast' : 'preview.station') });
+		const kind = el('span', { class: 'hint', text: t(item.kind === 'podcast' ? 'edit.podcast' : 'edit.station') });
 		const manage = [
 			el('button', { type: 'button', text: t('button.edit'), onclick: () => onEdit(item) }),
 			el('button', { type: 'button', text: t('button.delete'), onclick: () => onDelete(item) }),
 		];
 		if (item.kind === 'podcast') {
 			const panel = el('div');
-			const button = el('button', { type: 'button', text: t('preview.episodes'), onclick: async () => {
+			const button = el('button', { type: 'button', text: t('edit.episodes'), onclick: async () => {
 				try {
 					await showEpisodes(radioId, item, panel);
 				} catch (err) {
@@ -166,7 +182,7 @@
 		}
 		if (item.type === 'nc') {
 			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
-				el('p', { class: 'hint', text: t('preview.nc_note') }));
+				el('p', { class: 'hint', text: t('edit.nc_note') }));
 		}
 		return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
 			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }));
@@ -179,7 +195,7 @@
 	function setItemKind(form, kind) {
 		const select = form.elements.type;
 		const current = select.value;
-		select.replaceChildren(...itemTypes[kind].map((type) => el('option', { value: type, text: t('preview.type_' + type) })));
+		select.replaceChildren(...itemTypes[kind].map((type) => el('option', { value: type, text: t('edit.type_' + type) })));
 		if (itemTypes[kind].includes(current)) select.value = current;
 		form.elements.final_url.disabled = kind !== 'podcast';
 	}
@@ -189,7 +205,7 @@
 		form.elements.id.value = '';
 		form.elements.kind.disabled = false;
 		setItemKind(form, form.elements.kind.value);
-		$('#item-form-title').textContent = t('preview.item.create');
+		$('#item-form-title').textContent = t('edit.item.create');
 	}
 
 	// editItem fills the item form with an existing station or podcast. The kind cannot change, so its select is disabled.
@@ -207,7 +223,7 @@
 		form.elements.category_id.value = item.category_id ?? '';
 		form.elements.proxy.checked = item.proxy;
 		form.elements.final_url.checked = item.final_url;
-		$('#item-form-title').textContent = t('preview.item.edit');
+		$('#item-form-title').textContent = t('edit.item.edit');
 		form.scrollIntoView({ block: 'center' });
 		form.elements.name.focus();
 	}
@@ -233,7 +249,7 @@
 			if (id) await api('PUT', `/radios/${radioId}/items/${id}`, body);
 			else await api('POST', `/radios/${radioId}/items`, body);
 			resetItemForm(form);
-			show(t('preview.item.saved'), false);
+			show(t('edit.item.saved'), false);
 			await reload();
 		} catch (err) {
 			fail(err);
@@ -241,10 +257,10 @@
 	}
 
 	async function deleteItem(radioId, item, reload) {
-		if (!confirm(t('preview.item.confirm'))) return;
+		if (!confirm(t('edit.item.confirm'))) return;
 		try {
 			await api('DELETE', `/radios/${radioId}/items/${item.id}`);
-			show(t('preview.item.deleted'), false);
+			show(t('edit.item.deleted'), false);
 			await reload();
 		} catch (err) {
 			fail(err);
@@ -294,13 +310,15 @@
 		$('#last-empty').hidden = list.length > 0;
 	}
 
-	async function initPreview() {
+	async function initEdit() {
 		const radioId = document.body.dataset.radioId;
 		const status = await api('GET', `/radios/${radioId}/merge`);
+		initMerge(radioId, status);
 		if (status.target_id) {
 			// A merged radio shows the stations and podcasts of its target: this page stays empty and links there.
-			$('#merged-link').href = `/app/radios/${status.target_id}/preview`;
+			$('#merged-link').href = `/app/radios/${status.target_id}/edit`;
 			$('#merged').hidden = false;
+			$('#categories').hidden = true;
 			$('#manage').hidden = true;
 			$('#browser').hidden = true;
 			return;
@@ -313,16 +331,97 @@
 			$('#items').replaceChildren(...items.map((item) => itemRow(radioId, item, onEdit, onDelete)));
 			$('#items-empty').hidden = items.length > 0;
 		};
-		const categories = await api('GET', `/radios/${radioId}/categories`);
-		form.elements.category_id.replaceChildren(
-			el('option', { value: '', text: t('preview.item.no_category') }),
-			...categories.map((c) => el('option', { value: c.id, text: c.name })));
 		form.elements.kind.addEventListener('change', () => setItemKind(form, form.elements.kind.value));
 		form.addEventListener('submit', (e) => saveItem(e, radioId, loadItems));
 		$('#item-reset').addEventListener('click', () => resetItemForm(form));
+		const reloadAll = () => Promise.all([loadCategories(radioId, form, reloadAll), loadItems()]);
+		$('#category-form').addEventListener('submit', (e) => saveCategory(e, radioId, reloadAll));
 		$('#browser-form').addEventListener('submit', (e) => searchBrowser(e, radioId, loadItems));
 		resetItemForm(form);
-		await Promise.all([loadItems(), loadLastStreams(radioId, loadItems)]);
+		await Promise.all([reloadAll(), loadLastStreams(radioId, loadItems)]);
+	}
+
+	// initMerge shows the merge state of a radio and sets or removes its merge target. A change reloads the page, since a merged radio shows other content.
+	function initMerge(radioId, status) {
+		if (status.target_id) {
+			$('#merge-code').textContent = status.target_code ?? '';
+			$('#merge-current').hidden = false;
+			$('#unmerge').hidden = false;
+		}
+		$('#merge-form').addEventListener('submit', async (e) => {
+			e.preventDefault();
+			const code = new FormData(e.target).get('target_code').trim();
+			try {
+				await api('PUT', `/radios/${radioId}/merge`, { target_code: code });
+				location.reload();
+			} catch (err) {
+				fail(err);
+			}
+		});
+		$('#unmerge').addEventListener('click', async () => {
+			if (!confirm(t('edit.merge.unmerge_confirm'))) return;
+			try {
+				await api('DELETE', `/radios/${radioId}/merge`);
+				location.reload();
+			} catch (err) {
+				fail(err);
+			}
+		});
+	}
+
+	// loadCategories shows the categories of a radio and refreshes the category choice of the item form.
+	async function loadCategories(radioId, form, reload) {
+		const categories = await api('GET', `/radios/${radioId}/categories`);
+		const selected = form.elements.category_id.value;
+		form.elements.category_id.replaceChildren(
+			el('option', { value: '', text: t('edit.item.no_category') }),
+			...categories.map((c) => el('option', { value: c.id, text: c.name })));
+		form.elements.category_id.value = selected;
+		$('#category-list').replaceChildren(...categories.map((c) => categoryRow(radioId, c, reload)));
+		$('#categories-empty').hidden = categories.length > 0;
+	}
+
+	// categoryRow shows a category with a favorite switch and a remove button. Removing keeps the items of the category.
+	function categoryRow(radioId, category, reload) {
+		const favorite = el('input', { type: 'checkbox', onchange: async (e) => {
+			try {
+				await api('PUT', `/radios/${radioId}/categories/${category.id}`, { name: category.name, favorite: e.target.checked });
+				show(t('edit.category.saved'), false);
+				await reload();
+			} catch (err) {
+				fail(err);
+			}
+		} });
+		favorite.checked = category.favorite;
+		return el('li', {},
+			el('strong', { text: category.name }), ' ',
+			el('label', { class: 'check' }, favorite, t('edit.category.favorite')), ' ',
+			el('button', { type: 'button', text: t('button.remove'), onclick: async () => {
+				if (!confirm(t('edit.category.confirm'))) return;
+				try {
+					await api('DELETE', `/radios/${radioId}/categories/${category.id}`);
+					show(t('edit.category.deleted'), false);
+					await reload();
+				} catch (err) {
+					fail(err);
+				}
+			} }));
+	}
+
+	// saveCategory adds a category to a radio.
+	async function saveCategory(e, radioId, reload) {
+		e.preventDefault();
+		const form = e.target;
+		const name = form.elements.name.value.trim();
+		if (!name) return;
+		try {
+			await api('POST', `/radios/${radioId}/categories`, { name, favorite: form.elements.favorite.checked });
+			form.reset();
+			show(t('edit.category.saved'), false);
+			await reload();
+		} catch (err) {
+			fail(err);
+		}
 	}
 
 	// Admin page
@@ -399,7 +498,6 @@
 		form.elements.mac.value = r.mac ?? '';
 		form.elements.r_id.value = r.r_id ?? '';
 		form.elements.user_id.value = r.user_id ?? '';
-		form.elements.own_state.checked = r.own_state;
 		$('#radio-form-title').textContent = t('admin.radio.edit');
 	}
 
@@ -422,7 +520,6 @@
 			el('td', { text: r.mac ?? '' }),
 			el('td', { text: r.r_id ?? '' }),
 			el('td', { text: r.code }),
-			el('td', { text: r.own_state ? t('common.yes') : t('common.no') }),
 			el('td', {},
 				el('button', { type: 'button', text: t('button.edit'), onclick: () => editRadio(r) }),
 				el('button', { type: 'button', text: t('button.delete'), onclick: () => deleteRadio(r) })))));
@@ -436,7 +533,6 @@
 			mac: form.elements.mac.value,
 			r_id: form.elements.r_id.value,
 			user_id: userId ? Number(userId) : null,
-			own_state: form.elements.own_state.checked,
 		};
 		const id = form.elements.id.value;
 		try {
@@ -488,8 +584,8 @@
 		}
 		if (page === 'user') {
 			await initUser();
-		} else if (page === 'preview') {
-			await initPreview();
+		} else if (page === 'edit') {
+			await initEdit();
 		} else if (page === 'admin') {
 			if (me.is_admin) await initAdmin();
 			else $('#forbidden').hidden = false;

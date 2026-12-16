@@ -1,0 +1,69 @@
+{{define "content"}}
+<p><a href="/app/">{{.Tr "edit.back"}}</a></p>
+<section>
+	<h2>{{.Tr "edit.heading"}}</h2>
+	<div id="merged" class="banner" hidden>
+		<p>{{.Tr "edit.merged"}}</p>
+		<p><a id="merged-link" href="/app/">{{.Tr "edit.merged_link"}}</a></p>
+	</div>
+	<p id="items-empty" class="hint" hidden>{{.Tr "edit.empty"}}</p>
+	<ul id="items" class="edit-list"></ul>
+</section>
+<section id="merge">
+	<h3>{{.Tr "edit.merge.heading"}}</h3>
+	<p class="hint">{{.Tr "edit.merge.hint"}}</p>
+	<p id="merge-current" hidden>{{.Tr "edit.merge.current"}} <strong id="merge-code"></strong></p>
+	<form id="merge-form" class="inline">
+		<label>{{.Tr "edit.merge.code"}}<input name="target_code" maxlength="64" autocomplete="off" required></label>
+		<button type="submit">{{.Tr "button.merge"}}</button>
+	</form>
+	<p><button type="button" id="unmerge" hidden>{{.Tr "button.unmerge"}}</button></p>
+</section>
+<section id="categories">
+	<h3>{{.Tr "edit.category.heading"}}</h3>
+	<p id="categories-empty" class="hint" hidden>{{.Tr "edit.category.empty"}}</p>
+	<ul id="category-list" class="edit-list"></ul>
+	<form id="category-form" class="inline">
+		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
+		<label class="check"><input name="favorite" type="checkbox">{{.Tr "edit.category.favorite"}}</label>
+		<button type="submit">{{.Tr "button.add"}}</button>
+	</form>
+</section>
+<section id="manage">
+	<h3 id="item-form-title">{{.Tr "edit.item.create"}}</h3>
+	<form id="item-form" class="stack">
+		<input type="hidden" name="id">
+		<label>{{.Tr "edit.item.kind"}}
+			<select name="kind">
+				<option value="station">{{.Tr "edit.station"}}</option>
+				<option value="podcast">{{.Tr "edit.podcast"}}</option>
+			</select>
+		</label>
+		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
+		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" required></label>
+		<label>{{.Tr "edit.item.type"}}<select name="type"></select></label>
+		<label>{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
+		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
+		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>
+		<label class="check"><input name="final_url" type="checkbox">{{.Tr "label.final_url"}}</label>
+		<div class="buttons">
+			<button type="submit">{{.Tr "button.save"}}</button>
+			<button type="button" id="item-reset">{{.Tr "button.cancel"}}</button>
+		</div>
+	</form>
+</section>
+<section id="browser">
+	<h3>{{.Tr "browser.heading"}}</h3>
+	<p class="hint">{{.Tr "browser.hint"}}</p>
+	<form id="browser-form" class="inline">
+		<label>{{.Tr "browser.search"}}<input name="name" maxlength="200" required></label>
+		<button type="submit">{{.Tr "button.search"}}</button>
+	</form>
+	<p id="browser-none" class="hint" hidden>{{.Tr "browser.none"}}</p>
+	<ul id="browser-results" class="edit-list"></ul>
+	<h3>{{.Tr "browser.last"}}</h3>
+	<p id="last-empty" class="hint" hidden>{{.Tr "browser.last_empty"}}</p>
+	<ul id="last-streams" class="edit-list"></ul>
+</section>
+{{end}}

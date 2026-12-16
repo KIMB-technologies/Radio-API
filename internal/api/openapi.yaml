@@ -149,6 +149,22 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/radios/{id}/unclaim:
+    post:
+      operationId: unclaimRadio
+      summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Radio unclaimed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/admin/users:
     get:
       operationId: adminListUsers
@@ -294,7 +310,7 @@ paths:
   /api/admin/radios/{id}:
     put:
       operationId: adminUpdateRadio
-      summary: Replace the user, MAC, R-ID and own state of a radio (admin); the GUI code does not change
+      summary: Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
       security:
         - bearerAuth: []
       parameters:
@@ -1001,7 +1017,7 @@ components:
 
     Radio:
       type: object
-      required: [id, code, own_state]
+      required: [id, code]
       properties:
         id:
           type: integer
@@ -1020,9 +1036,6 @@ components:
         code:
           type: string
           description: GUI code, Z followed by four letters or digits
-        own_state:
-          type: boolean
-          description: false - the state is kept under the merge target's id; true - under the radio's own id
 
     RadioInput:
       type: object
@@ -1036,9 +1049,6 @@ components:
         r_id:
           type: string
           nullable: true
-        own_state:
-          type: boolean
-          default: false
 
     Claim:
       type: object

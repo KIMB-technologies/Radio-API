@@ -22,7 +22,7 @@ go build -o radio-api ./cmd/radio-api
 
 ## Run
 
-Without a config file, the app writes `radio-api.ini` (or the `-config` path) on the first start, with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Set `ALLOWED_DOMAIN` in it (it is written as `all`), or copy and adjust a `config.ini` yourself (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
+Without a config file, the app writes `radio-api.ini` (or the `-config` path) on the first start, with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in it (it is written as `all`), or copy and adjust a `config.ini` yourself (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
 
 ```sh
 ./radio-api -config config.ini

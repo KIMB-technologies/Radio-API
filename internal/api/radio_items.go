@@ -144,6 +144,21 @@ func (s *Server) DeleteCategory(w http.ResponseWriter, r *http.Request, id Id, c
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ownItems answers 409 and returns false if rd uses the stations and podcasts of another radio, which
+// cannot be changed through rd.
+func (s *Server) ownItems(w http.ResponseWriter, r *http.Request, rd store.Radio) bool {
+	target, err := s.store.GetMergeTarget(r.Context(), rd.ID)
+	if err != nil {
+		writeStoreError(w, err)
+		return false
+	}
+	if target != nil {
+		writeError(w, http.StatusConflict, "radio uses the stations and podcasts of another radio")
+		return false
+	}
+	return true
+}
+
 // ListItems returns the stations and podcasts of a radio, optionally only of one kind.
 func (s *Server) ListItems(w http.ResponseWriter, r *http.Request, id Id, params ListItemsParams) {
 	rd, ok := s.ownRadio(w, r, id)
@@ -164,7 +179,7 @@ func (s *Server) ListItems(w http.ResponseWriter, r *http.Request, id Id, params
 		return
 	}
 	s.touch(r.Context(), key, "")
-	list, err := s.store.ListItems(r.Context(), rd.ID, kind)
+	list, err := s.store.ListItems(r.Context(), key, kind)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -186,6 +201,9 @@ func (s *Server) CreateItem(w http.ResponseWriter, r *http.Request, id Id) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if !s.ownItems(w, r, rd) {
+		return
+	}
 	it, err := s.store.CreateItem(r.Context(), rd.ID, itemInputFrom(body))
 	if err != nil {
 		writeStoreError(w, err)
@@ -200,7 +218,12 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, id Id, itemId I
 	if !ok {
 		return
 	}
-	it, err := s.store.GetItem(r.Context(), rd.ID, itemId)
+	content, err := s.stateRadioID(r.Context(), rd)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	it, err := s.store.GetItem(r.Context(), content, itemId)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -218,6 +241,9 @@ func (s *Server) UpdateItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if !s.ownItems(w, r, rd) {
+		return
+	}
 	it, err := s.store.UpdateItem(r.Context(), rd.ID, itemId, itemInputFrom(body))
 	if err != nil {
 		writeStoreError(w, err)
@@ -230,6 +256,9 @@ func (s *Server) UpdateItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 func (s *Server) DeleteItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
+		return
+	}
+	if !s.ownItems(w, r, rd) {
 		return
 	}
 	if err := s.store.DeleteItem(r.Context(), rd.ID, itemId); err != nil {

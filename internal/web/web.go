@@ -37,7 +37,7 @@ type pageData struct {
 	Title         string
 	T             i18n.Messages
 	AllowRegister bool
-	// RadioID is the radio of the preview page; empty on other pages.
+	// RadioID is the radio of the edit page; empty on other pages.
 	RadioID string
 }
 
@@ -62,7 +62,7 @@ func New(opts Options) (http.Handler, error) {
 		return nil, err
 	}
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"user", "admin", "login", "preview"} {
+	for _, name := range []string{"user", "admin", "login", "edit"} {
 		tpl, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -79,7 +79,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /app/{$}", h.page("user"))
 	mux.HandleFunc("GET /app/admin", h.page("admin"))
 	mux.HandleFunc("GET /app/login", h.page("login"))
-	mux.HandleFunc("GET /app/radios/{id}/preview", canonicalID(h.page("preview")))
+	mux.HandleFunc("GET /app/radios/{id}/edit", canonicalID(h.page("edit")))
 	mux.Handle("GET /app/static/", http.StripPrefix("/app/static/", http.FileServerFS(static)))
 	return mux, nil
 }

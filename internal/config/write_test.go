@@ -68,6 +68,39 @@ func TestWriteDefaultPasswordsDiffer(t *testing.T) {
 	}
 }
 
+func TestWriteDefaultSkippedForEnvironment(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("LISTEN_ADDR", ":9090")
+	path := filepath.Join(t.TempDir(), "radio-api.ini")
+
+	created, err := WriteDefault(path)
+	if err != nil || created {
+		t.Fatalf("WriteDefault = %v, %v; want false, nil when a setting is in the environment", created, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("config file was written although a setting is in the environment: %v", err)
+	}
+}
+
+func TestINIRoundTrip(t *testing.T) {
+	clearEnv(t)
+	want := Defaults()
+	want.AllowedDomain = "example.org,all"
+	want.AdminUser = "admin"
+	want.AdminPW = "secret-pw"
+	want.CacheExpire = 20 * time.Minute
+	want.TokenExpire = 90 * time.Minute
+	want.TrustXRealIP = true
+
+	got, err := Load(writeINI(t, want.INI()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("Load(INI()) = %+v, want %+v", got, want)
+	}
+}
+
 func writeDefaultFile(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "radio-api.ini")

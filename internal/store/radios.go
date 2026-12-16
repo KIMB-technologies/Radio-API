@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const radioColumns = `id, user_id, mac, r_id, code, own_state`
+const radioColumns = `id, user_id, mac, r_id, code`
 
 // codeAttempts bounds the retries when a random GUI code is already taken.
 const codeAttempts = 5
@@ -16,7 +16,7 @@ const codeAttempts = 5
 // scanRadio reads one row selected with radioColumns.
 func scanRadio(sc interface{ Scan(...any) error }) (Radio, error) {
 	var rd Radio
-	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.OwnState)
+	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code)
 	return rd, err
 }
 
@@ -47,7 +47,7 @@ func (s *Store) GetRadio(ctx context.Context, id int) (Radio, error) {
 	return radioOne(s.db.QueryRowContext(ctx, `SELECT `+radioColumns+` FROM radios WHERE id = ?`, id))
 }
 
-// CreateRadio adds a radio with a newly generated GUI code. Only UserID, MAC, RID and OwnState of rd are used.
+// CreateRadio adds a radio with a newly generated GUI code. Only UserID, MAC and RID of rd are used.
 // It returns ErrConflict if the MAC or R-ID is already registered, and ErrInvalid for bad values or an unknown user.
 func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	if err := validateRadio(rd); err != nil {
@@ -56,8 +56,8 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	for attempt := 0; attempt < codeAttempts; attempt++ {
 		code := newCode()
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO radios (user_id, mac, r_id, code, own_state) VALUES (?, ?, ?, ?, ?)`,
-			rd.UserID, rd.MAC, rd.RID, code, rd.OwnState)
+			`INSERT INTO radios (user_id, mac, r_id, code) VALUES (?, ?, ?, ?)`,
+			rd.UserID, rd.MAC, rd.RID, code)
 		if isUnique(err) && strings.Contains(err.Error(), "radios.code") {
 			continue
 		}
@@ -75,15 +75,22 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	return Radio{}, errors.New("create radio: no free GUI code found")
 }
 
-// UpdateRadio replaces user, MAC, R-ID and own state of the radio with id. The GUI code does not change.
+// UpdateRadio replaces user, MAC and R-ID of the radio with id. The GUI code does not change.
+// A radio without user is unclaimed, so its merge is removed in the same transaction.
 // It returns ErrNotFound, ErrConflict or ErrInvalid like CreateRadio.
 func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error) {
 	if err := validateRadio(rd); err != nil {
 		return Radio{}, err
 	}
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE radios SET user_id = ?, mac = ?, r_id = ?, own_state = ? WHERE id = ?`,
-		rd.UserID, rd.MAC, rd.RID, rd.OwnState, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Radio{}, err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx,
+		`UPDATE radios SET user_id = ?, mac = ?, r_id = ? WHERE id = ?`,
+		rd.UserID, rd.MAC, rd.RID, id)
 	if err != nil {
 		return Radio{}, radioError(err)
 	}
@@ -92,7 +99,39 @@ func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error
 	} else if n == 0 {
 		return Radio{}, ErrNotFound
 	}
+	if rd.UserID == nil {
+		if err := clearMerge(ctx, tx, id); err != nil {
+			return Radio{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Radio{}, err
+	}
 	return s.GetRadio(ctx, id)
+}
+
+// UnclaimRadio removes the user of the radio with id and the merge of the radio. Its stations, podcasts,
+// categories and listening state stay. It returns ErrNotFound for an unknown radio.
+func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `UPDATE radios SET user_id = NULL WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	if err := clearMerge(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteRadio removes the radio with id, or returns ErrNotFound.

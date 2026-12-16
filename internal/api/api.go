@@ -146,12 +146,11 @@ func userJSON(u store.User) User {
 // radioJSON converts a stored radio to the API type.
 func radioJSON(rd store.Radio) Radio {
 	return Radio{
-		Id:       rd.ID,
-		UserId:   rd.UserID,
-		Mac:      rd.MAC,
-		RId:      rd.RID,
-		Code:     rd.Code,
-		OwnState: rd.OwnState,
+		Id:     rd.ID,
+		UserId: rd.UserID,
+		Mac:    rd.MAC,
+		RId:    rd.RID,
+		Code:   rd.Code,
 	}
 }
 
@@ -164,11 +163,7 @@ func radiosJSON(list []store.Radio) []Radio {
 	return out
 }
 
-// radioFromInput converts the body of a radio write to a stored radio. An omitted own_state is false.
+// radioFromInput converts the body of a radio write to a stored radio.
 func radioFromInput(in RadioInput) store.Radio {
-	rd := store.Radio{UserID: in.UserId, MAC: in.Mac, RID: in.RId}
-	if in.OwnState != nil {
-		rd.OwnState = *in.OwnState
-	}
-	return rd
+	return store.Radio{UserID: in.UserId, MAC: in.Mac, RID: in.RId}
 }

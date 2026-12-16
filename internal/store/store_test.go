@@ -95,7 +95,6 @@ func TestSchemaChecks(t *testing.T) {
 		`INSERT INTO items (id, radio_id, kind, name, url, type) VALUES (999, 1, 'station', 'x', 'http://x', 'radio')`,
 		`INSERT INTO items (radio_id, kind, name, url, type) VALUES (1, 'video', 'x', 'http://x', 'radio')`,
 		`INSERT INTO items (radio_id, kind, name, url, type, proxy) VALUES (1, 'station', 'x', 'http://x', 'radio', 2)`,
-		`INSERT INTO radios (id, code, own_state) VALUES (3, 'Zxxxx', 2)`,
 		`INSERT INTO users (username, password_hash, is_admin) VALUES ('a', 'h', 2)`,
 		`INSERT INTO categories (radio_id, name, favorite) VALUES (1, 'x', 2)`,
 		`INSERT INTO radio_merges (radio_id, target_radio_id) VALUES (1, 1)`,

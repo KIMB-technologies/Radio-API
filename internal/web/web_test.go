@@ -117,22 +117,22 @@ func TestRegisterFormOnlyWhenAllowed(t *testing.T) {
 	}
 }
 
-func TestPreviewPage(t *testing.T) {
+func TestEditPage(t *testing.T) {
 	h := newHandler(t, false)
 
-	rec := get(t, h, "/app/radios/12/preview", nil)
+	rec := get(t, h, "/app/radios/12/edit", nil)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("preview status %d", rec.Code)
+		t.Fatalf("edit status %d", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `data-page="preview"`) || !strings.Contains(body, `data-radio-id="12"`) {
-		t.Error("preview page does not carry the page and radio id")
+	if !strings.Contains(body, `data-page="edit"`) || !strings.Contains(body, `data-radio-id="12"`) {
+		t.Error("edit page does not carry the page and radio id")
 	}
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "media-src 'self' https: http:") {
-		t.Errorf("preview CSP does not allow streams: %q", csp)
+		t.Errorf("edit CSP does not allow streams: %q", csp)
 	}
 
-	for _, path := range []string{"/app/radios/abc/preview", "/app/radios/0/preview", "/app/radios/012/preview", "/app/radios/-1/preview"} {
+	for _, path := range []string{"/app/radios/abc/edit", "/app/radios/0/edit", "/app/radios/012/edit", "/app/radios/-1/edit"} {
 		if rec := get(t, h, path, nil); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status %d, want 404", path, rec.Code)
 		}
