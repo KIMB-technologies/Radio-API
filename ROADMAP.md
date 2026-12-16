@@ -72,7 +72,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams
 	- As second substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API.
 9. [ ] Implement the image proxy: image.php
-	- To decide: go image processing library
+	- To decide: go image processing library (convert and resize of JPG, PNG, SVG)
 	- Is is possible to build it in a way that the image processing is not always part of the compiled binary, i.e., have a small and large version?
 10. [ ] Implement the audiofiles as stream: m3u.php (enable nextcloud radio stations)
 	- Consider to change the way of streaming, i.e., see https://github.com/KIMB-technologies/Radio-API/issues/78
@@ -82,17 +82,17 @@ Steps run in order. Mark a step `[x]` when done.
 	- Cache the values in memory and use the ids 1-999
 12. [ ] Testing approaches
 	- Real tests and more radio-like test cases; to be defined in detail
+	- Do we want a small extra tool that behaves like a radio and talks to the API but is a terminal app for example?
 13. [ ] Code quality
 	- Optimize code layout, structure and quality
-14. [ ] Release preparation (after 8)
+	- If we have the tool from 12. we can script it and build more real tests
+14. [ ] Release preparation (after 13)
 	- Update `Readme.md` and `VERSION` for the new version
 	- Docker image and CI workflow in `.github`
+	- Do github tags with v.0.x.x-alpha etc.??
 15. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
 	- Use a go-based DNS implementation, large version compile
 16. [ ] More features
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
 	- Update r_id parsing and update docs at https://github.com/kimbtech/WiFi-RadioAPI
-
-## Open questions
-- None
