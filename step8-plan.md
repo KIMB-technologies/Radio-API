@@ -22,6 +22,41 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
 - JSON writer: an ordered `object` type and a PHP-compatible pretty encoder (`quote`, `encode`). `clearID` builds the directory and page IDs, `idValue` writes numeric IDs as numbers and hex IDs as strings. Checked against `legacy/php/classes/OutputJSON.php`: station Info, Full and Play; episode Info (feed), Full and Play; podcast; directory; index chain.
 - Radio server (next step): login special case, MAC for XML and RID for JSON, 303 to `/app/` when unauthenticated (except `yesStay` and `stream`), plain text for unauthenticated `stream`.
 
+## Substep: internal service layer
+
+Goal: one internal Go layer between the external routes and the internal packages. Adding a fourth API (e.g. "Radio xyz") must only need a new adapter on top of this layer. Rules in AGENTS.md ("Internal service layer").
+
+Layers, from outside in:
+
+1. Adapters (one per external route): `internal/api` (OpenAPI JSON, `/api/`), `internal/radioapi/xmlapi`, `internal/radioapi/jsonapi`, later more. They authenticate, parse, call the service and write their format.
+2. Legacy radio protocol (`internal/radioapi` core): the page and directory logic of the PHP Radio-API (dispatch, legacy texts, `Page`/`Entry`), shared by the XML and JSON radio formats. It uses only the service. A new radio API with a different navigation may skip it and use the service directly.
+3. Service (`internal/service`): all radio tasks as Go methods on domain types, no `net/http` request or format types.
+4. Internal packages: `store`, `podcast`, `browser`, `playback`, `proxy`, `outbound`, `cache`.
+
+Plan:
+
+- Create `internal/service` with `service.New(Options{Store, Client, Podcasts, Browser, Tracker, Now})`; `cmd/radio-api` creates the dependencies once and passes the same service to all adapters (today `api.New` and `radioapi.New` each build their own loader, Radio-Browser client and tracker).
+- Move into the service what both sides have today:
+  - content radio of a radio (`api.stateRadioID`, `store.ContentRadioID`) and merges
+  - stations, podcasts, categories (list, get, create, update, delete), with the ownership check for users (today `api.ownRadio`)
+  - podcast feeds and episodes (`api.episodeAt`, `radioapi.episodeNumber`, the `nextcloudType` constants of both)
+  - playback state (touch, start, forget, finished)
+  - Radio-Browser search, station lookup, last streams, click counting, and the in-memory cache of Radio-Browser answers (human comment below)
+  - play decisions: return a description of what to play (URL, redirect, final URL, proxy), the adapter does the HTTP part with `playback.Play`
+- Introduce the new ID scheme there (human comment below), so all adapters use the same IDs.
+- `internal/api` handlers then only authenticate, map API types to service types and map service errors to status codes.
+- `radioapi.Core` gets the service instead of `Store`, `Tracker`, `Podcasts`, `Browser`.
+- Tests: service tests for the logic; adapter tests keep checking the wire formats.
+
+Progress:
+
+- [ ] `internal/service` package with options and shared dependencies
+- [ ] move shared logic (content radio, items, categories, podcasts, playback, Radio-Browser, play decisions)
+- [ ] new ID scheme in the service
+- [ ] `internal/api` uses the service
+- [ ] `radioapi` core uses the service
+- [ ] one set of dependencies created in `cmd/radio-api`
+
 ## Deviations (to document at the end)
 
 - No logo cache (step 9).
@@ -50,6 +85,7 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
 - [x] `xmlapi` (spec, generated code, `api.go`, `writer.go`, tests)
 - [x] `jsonapi` (spec, generated code, `api.go`, `writer.go`, tests)
 - [x] gofmt, vet and `go test ./...` are green
+- [ ] internal service layer (see the substep above)
 - [ ] radio server (authentication, routing to XML or JSON)
 - [ ] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serve the two specs), RapiDoc
 - [ ] legacy comparison on `localhost:8080` (XML and JSON)

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
-	"strings"
 )
 
 const radioColumns = `id, user_id, mac, r_id, code`
@@ -58,8 +57,15 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 		res, err := s.db.ExecContext(ctx,
 			`INSERT INTO radios (user_id, mac, r_id, code) VALUES (?, ?, ?, ?)`,
 			rd.UserID, rd.MAC, rd.RID, code)
-		if isUnique(err) && strings.Contains(err.Error(), "radios.code") {
-			continue
+		if isUnique(err) {
+			// the error code does not tell the column: retry only if the generated code is the one taken
+			taken, cerr := s.codeTaken(ctx, code)
+			if cerr != nil {
+				return Radio{}, cerr
+			}
+			if taken {
+				continue
+			}
 		}
 		if err != nil {
 			return Radio{}, radioError(err)
@@ -196,6 +202,13 @@ func radioError(err error) error {
 	default:
 		return err
 	}
+}
+
+// codeTaken reports whether a radio has the GUI code.
+func (s *Store) codeTaken(ctx context.Context, code string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM radios WHERE code = ?`, code).Scan(&n)
+	return n > 0, err
 }
 
 // newCode returns a random GUI code: "Z" followed by four characters (letters and digits).

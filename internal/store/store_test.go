@@ -1,6 +1,8 @@
 package store
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -105,5 +107,25 @@ func TestSchemaChecks(t *testing.T) {
 		if _, err := s.db.Exec(q); err == nil {
 			t.Errorf("statement was accepted: %s", q)
 		}
+	}
+}
+
+func TestConstraintErrorsAreMapped(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	if _, err := s.CreateUser(ctx, "dup", "hash", false); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO users (username, password_hash) VALUES ('dup', 'x')`)
+	if !isUnique(err) || isForeignKey(err) {
+		t.Errorf("unique violation %v: isUnique %v, isForeignKey %v", err, isUnique(err), isForeignKey(err))
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO tokens (token_hash, user_id, created_at, expires_at) VALUES ('h', 99999, 0, 0)`)
+	if !isForeignKey(err) || isUnique(err) {
+		t.Errorf("foreign key violation %v: isForeignKey %v, isUnique %v", err, isForeignKey(err), isUnique(err))
+	}
+	if isUnique(errors.New("UNIQUE constraint failed")) {
+		t.Error("isUnique matched a plain error by its text")
 	}
 }

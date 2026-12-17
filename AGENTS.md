@@ -9,7 +9,9 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - INI parser: `gopkg.in/ini.v1` (used for config and translations)
 - OpenAPI: spec-first. A hand-written `openapi.yaml` covers only the JSON API (`/api/`), not the Radio-API routes. Go types and the server interface are generated with `oapi-codegen`, the spec is embedded and served by the app
 - Go toolchain: 1.27.5 (see `go.mod`), newest release at the time of the bump
-- Password hashing: `crypto/pbkdf2` (standard library, Go 1.24+)
+- Password hashing: `crypto/pbkdf2` (standard library, Go 1.24+); tests lower the work factor with `auth.SetTestIterations`
+- Database access is serialized (one SQLite connection). If the app ever has to scale, the plan is to move to another SQL database such as MariaDB, not to tune SQLite
+- SQLite errors are told apart by their result codes (`modernc.org/sqlite` `Error.Code()`), never by the text of the message
 
 ## Folder Layout
 - `.github`: Deployment and CI
@@ -44,7 +46,8 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `TRUST_X_IP_PROTO` (default `false`): if `true`, the client IP is read from the `X-Real-IP` header and the scheme (http or https) from `X-Forwarded-Proto`, both set by a reverse proxy. If `false`, both headers are removed from every request: only the TCP peer address and the TLS state of the connection count, so a client cannot spoof them
 - `LISTEN_ADDR` (default `:8080`): address the app listens on
 - `LOG_DIR` (default `logs`): directory for `requests.log`
-- `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache- Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump
+- `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache
+- Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump
 - Provide the following services via HTTP:
 	- The services are divided into three "routes"
 	1. JSON API: A JSON (e.g., openAPI) based API for all tasks of the system (route /api/)
@@ -57,8 +60,14 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	3. actual Radio-API (all other routes as needed)
 		- Has to implement the Radio-API for XML and JSON. It keeps its own radio-dependent authentication (MAC, RID, code as in PHP), JSON API tokens are not used there 
 		- An exact copy in terms of responses and routes of the old php Radio-API. The PHP code in `legacy/php/` is the source of truth, `legacy/docs` covers only part of it
-		- Internally it should be abstract and route to the newer 1. JSON-API `Radio:` part above
-		- It should be possible to add more translation layers between Radio-specific parts and the more general Radio part of "1. JSON API" 
+		- Internally it does not call the JSON API over HTTP, but uses the internal service layer below, the same one the JSON API uses
+		- It should be possible to add more radio APIs (e.g. a fourth "Radio xyz API") by writing only a new adapter on top of the service layer
+- Internal service layer (`internal/service`): one Go API for all radio tasks, used by every external route
+	- Routes are adapters: the JSON API (`internal/api`), the Radio XML API (`internal/radioapi/xmlapi`), the Radio JSON API (`internal/radioapi/jsonapi`), and any later one. An adapter only authenticates (token, or MAC/RID/code), parses the request, calls the service and writes its own format
+	- The service holds the logic and the shared state: store access, IDs (own streams 1-999, items 1000+, Radio-Browser 32 hex digits, episodes `<podcast id>X<episode nr>`), radio ownership and merges, podcasts and episodes, playback state, Radio-Browser with its cache, play decisions (redirect, final URL, proxy)
+	- It knows nothing about HTTP requests or wire formats; it gets the already authenticated user or radio and returns Go types and errors
+	- Shared dependencies (store, outbound HTTP client, podcast loader, Radio-Browser client, playback tracker) are created once in `cmd/radio-api` and passed to the service, so all routes use the same caches and state
+	- Logic needed by more than one adapter belongs in the service, never copied into an adapter
 	
 ## Development plan
 - See ROADMAP.md

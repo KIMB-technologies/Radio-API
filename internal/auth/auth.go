@@ -15,11 +15,19 @@ import (
 
 const (
 	hashScheme = "pbkdf2-sha256"
-	iterations = 600000
 	saltLen    = 16
 	keyLen     = 32
 	tokenLen   = 32
 )
+
+// iterations is the PBKDF2 work factor of new hashes. Existing hashes keep the count stored in them.
+var iterations = 600000
+
+// SetTestIterations lowers the work factor of new hashes, so tests that log in often run fast.
+// Only for tests; it must not be called while hashes are made concurrently.
+func SetTestIterations(n int) {
+	iterations = n
+}
 
 // HashPassword returns a salted hash of password in the form pbkdf2-sha256$<iterations>$<salt>$<key>.
 func HashPassword(password string) (string, error) {

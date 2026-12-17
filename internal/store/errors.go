@@ -3,7 +3,9 @@ package store
 import (
 	"errors"
 	"fmt"
-	"strings"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // Sentinel errors of the store. The API maps them to HTTP status codes with errors.Is.
@@ -33,12 +35,22 @@ func invalidf(format string, args ...any) error {
 	return invalidInput{fmt.Errorf(format, args...)}
 }
 
-// isUnique reports whether err is a UNIQUE constraint violation of SQLite.
+// sqliteCode returns the extended result code of a SQLite error, or 0 for other errors.
+func sqliteCode(err error) int {
+	var e *sqlite.Error
+	if errors.As(err, &e) {
+		return e.Code()
+	}
+	return 0
+}
+
+// isUnique reports whether err is a UNIQUE or PRIMARY KEY constraint violation of SQLite.
 func isUnique(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
+	code := sqliteCode(err)
+	return code == sqlite3.SQLITE_CONSTRAINT_UNIQUE || code == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
 }
 
 // isForeignKey reports whether err is a foreign key violation of SQLite.
 func isForeignKey(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
+	return sqliteCode(err) == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
 }
