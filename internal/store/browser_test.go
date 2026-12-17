@@ -87,3 +87,45 @@ func TestLastStreamsKeepNewest(t *testing.T) {
 		t.Errorf("kept the wrong streams: first %s, last %s", list[0].UUID, list[len(list)-1].UUID)
 	}
 }
+
+func TestBrowserKnownIsLimited(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	rd := newRadio(t, s)
+
+	old := browserKnownMax
+	browserKnownMax = 3
+	t.Cleanup(func() { browserKnownMax = old })
+
+	station := func(n int, fetched int64) BrowserStation {
+		return BrowserStation{UUID: browserID(n), Name: fmt.Sprint(n), URL: "https://example.com/", FetchedAt: fetched}
+	}
+	// station 1 is the oldest, but in the last streams, so it is kept
+	if err := s.UpsertBrowserStations(ctx, []BrowserStation{station(1, 1), station(2, 2), station(3, 3)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLastStream(ctx, rd.ID, browserID(1), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertBrowserStations(ctx, []BrowserStation{station(4, 4), station(5, 5)}); err != nil {
+		t.Fatal(err)
+	}
+
+	var uuids []string
+	rows, err := s.db.QueryContext(ctx, `SELECT uuid FROM radio_browser_known ORDER BY uuid`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			t.Fatal(err)
+		}
+		uuids = append(uuids, u)
+	}
+	want := []string{browserID(1), browserID(4), browserID(5)}
+	if fmt.Sprint(uuids) != fmt.Sprint(want) {
+		t.Fatalf("kept stations = %v, want %v", uuids, want)
+	}
+}

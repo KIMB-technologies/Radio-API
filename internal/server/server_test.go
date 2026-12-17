@@ -57,3 +57,24 @@ func TestNetworkFilterUsesClientIP(t *testing.T) {
 		})
 	}
 }
+
+func TestProxyHeadersOnlyWhenTrusted(t *testing.T) {
+	filter, err := access.New("all", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, trust := range []bool{false, true} {
+		var seen http.Header
+		api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seen = r.Header.Clone() })
+		h := New(filter, log.New(io.Discard, "", 0), trust, api, placeholder("web interface"))
+		req := httptest.NewRequest(http.MethodGet, "/api/", nil)
+		req.Header.Set("X-Real-IP", "10.0.0.5")
+		req.Header.Set("X-Forwarded-Proto", "https")
+		h.ServeHTTP(httptest.NewRecorder(), req)
+		for _, name := range []string{"X-Real-IP", "X-Forwarded-Proto"} {
+			if got := seen.Get(name) != ""; got != trust {
+				t.Errorf("trust %v: handler sees %s = %v, want %v", trust, name, got, trust)
+			}
+		}
+	}
+}

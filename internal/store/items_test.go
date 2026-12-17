@@ -203,14 +203,14 @@ func TestMergeTarget(t *testing.T) {
 	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target != nil {
 		t.Fatalf("initial merge = %v, %v", target, err)
 	}
-	if err := s.SetMergeTarget(ctx, a.ID, a.Code); !isInvalid(err) {
+	if err := s.SetMergeTarget(ctx, a.ID, a.Code, nil); !isInvalid(err) {
 		t.Fatalf("self merge err = %v", err)
 	}
-	if err := s.SetMergeTarget(ctx, a.ID, "ZNOPE"); !isInvalid(err) {
+	if err := s.SetMergeTarget(ctx, a.ID, "ZNOPE", nil); !isInvalid(err) {
 		t.Fatalf("unknown code err = %v", err)
 	}
 
-	if err := s.SetMergeTarget(ctx, a.ID, b.Code); err != nil {
+	if err := s.SetMergeTarget(ctx, a.ID, b.Code, nil); err != nil {
 		t.Fatalf("SetMergeTarget: %v", err)
 	}
 	if target, err := s.GetMergeTarget(ctx, a.ID); err != nil || target == nil || target.Code != b.Code || target.ID != b.ID {
@@ -224,11 +224,11 @@ func TestMergeTarget(t *testing.T) {
 	}
 
 	// one hop only: b is a merge target, so it cannot merge itself into c
-	if err := s.SetMergeTarget(ctx, b.ID, c.Code); !errors.Is(err, ErrConflict) {
+	if err := s.SetMergeTarget(ctx, b.ID, c.Code, nil); !errors.Is(err, ErrConflict) {
 		t.Fatalf("merge of a target radio err = %v", err)
 	}
 	// a radio that already merges cannot be the target of another radio
-	if err := s.SetMergeTarget(ctx, c.ID, a.Code); !isInvalid(err) {
+	if err := s.SetMergeTarget(ctx, c.ID, a.Code, nil); !isInvalid(err) {
 		t.Fatalf("target that merges err = %v", err)
 	}
 
@@ -270,5 +270,37 @@ func TestFinishedEpisodes(t *testing.T) {
 	}
 	if err := s.SetFinished(ctx, rd.ID, "javascript:x", true); !isInvalid(err) {
 		t.Fatalf("invalid url err = %v", err)
+	}
+}
+
+func TestMergeTargetMustBelongToOwner(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	alice, err := s.CreateUser(ctx, "alice", "hash", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob, err := s.CreateUser(ctx, "bob", "hash", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, own, unclaimed, foreign := newRadio(t, s), newRadio(t, s), newRadio(t, s), newRadio(t, s)
+	for _, c := range []struct {
+		user int
+		code string
+	}{{alice.ID, a.Code}, {alice.ID, own.Code}, {bob.ID, foreign.Code}} {
+		if _, err := s.ClaimRadio(ctx, c.user, c.code); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := s.SetMergeTarget(ctx, a.ID, unclaimed.Code, &alice.ID); !isInvalid(err) {
+		t.Errorf("unclaimed target: err = %v, want invalid", err)
+	}
+	if err := s.SetMergeTarget(ctx, a.ID, foreign.Code, &alice.ID); !isInvalid(err) {
+		t.Errorf("foreign target: err = %v, want invalid", err)
+	}
+	if err := s.SetMergeTarget(ctx, a.ID, own.Code, &alice.ID); err != nil {
+		t.Errorf("own target: %v", err)
 	}
 }

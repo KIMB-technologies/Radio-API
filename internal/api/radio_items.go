@@ -12,20 +12,26 @@ import (
 // Radios of other users answer with 404 so that their existence is not revealed.
 // On failure it writes the response and returns false.
 func (s *Server) ownRadio(w http.ResponseWriter, r *http.Request, id int) (store.Radio, bool) {
+	rd, _, ok := s.ownRadioUser(w, r, id)
+	return rd, ok
+}
+
+// ownRadioUser is ownRadio that also returns the user of the token.
+func (s *Server) ownRadioUser(w http.ResponseWriter, r *http.Request, id int) (store.Radio, store.User, bool) {
 	user, _, ok := s.authenticate(w, r)
 	if !ok {
-		return store.Radio{}, false
+		return store.Radio{}, store.User{}, false
 	}
 	rd, err := s.store.GetRadio(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && !user.IsAdmin && (rd.UserID == nil || *rd.UserID != user.ID)) {
 		writeError(w, http.StatusNotFound, "not found")
-		return store.Radio{}, false
+		return store.Radio{}, store.User{}, false
 	}
 	if err != nil {
 		writeStoreError(w, err)
-		return store.Radio{}, false
+		return store.Radio{}, store.User{}, false
 	}
-	return rd, true
+	return rd, user, true
 }
 
 // derefBool returns the value of an optional flag, false if it is omitted.
@@ -295,8 +301,9 @@ func (s *Server) GetMerge(w http.ResponseWriter, r *http.Request, id Id) {
 }
 
 // SetMerge makes a radio use the stations and podcasts of the radio with the given GUI code.
+// The target must belong to the same user, as its items may hold private links; admins may use any radio.
 func (s *Server) SetMerge(w http.ResponseWriter, r *http.Request, id Id) {
-	rd, ok := s.ownRadio(w, r, id)
+	rd, user, ok := s.ownRadioUser(w, r, id)
 	if !ok {
 		return
 	}
@@ -304,7 +311,11 @@ func (s *Server) SetMerge(w http.ResponseWriter, r *http.Request, id Id) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.store.SetMergeTarget(r.Context(), rd.ID, body.TargetCode); err != nil {
+	var owner *int
+	if !user.IsAdmin {
+		owner = &user.ID
+	}
+	if err := s.store.SetMergeTarget(r.Context(), rd.ID, body.TargetCode, owner); err != nil {
 		writeStoreError(w, err)
 		return
 	}

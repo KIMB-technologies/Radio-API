@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
@@ -16,43 +20,59 @@ import (
 	"kimb-technologies.eu/radio-api/internal/web"
 )
 
+// shutdownTimeout is how long running requests may take after SIGINT or SIGTERM. Proxied streams
+// never end by themselves, so they are cut off after it.
+const shutdownTimeout = 10 * time.Second
+
 func main() {
 	cfgPath := flag.String("config", "radio-api.ini", "path to the INI config file")
 	flag.Parse()
 
-	created, err := config.WriteDefault(*cfgPath)
-	if err != nil {
+	// log.Fatal only here: it skips deferred calls, so run closes the database and the log file before.
+	if err := run(*cfgPath); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// run starts the app and blocks until SIGINT or SIGTERM or a server error. The database is always
+// closed before it returns.
+func run(cfgPath string) error {
+	created, err := config.WriteDefault(cfgPath)
+	if err != nil {
+		return err
 	}
 	if created {
-		log.Printf("no config file found, wrote %s with default values and admin user %q", *cfgPath, config.DefaultAdminUser)
+		log.Printf("no config file found, wrote %s with default values and admin user %q", cfgPath, config.DefaultAdminUser)
 	}
-	cfg, err := config.Load(*cfgPath)
+	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	st, err := store.Open(cfg.DBFile)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	defer st.Close()
+	defer func() {
+		if err := st.Close(); err != nil {
+			log.Printf("close database: %v", err)
+		}
+	}()
 	if err := api.EnsureInitialAdmin(context.Background(), st, cfg.AdminUser, cfg.AdminPW); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	filter, err := access.New(cfg.AllowedDomain, cfg.CacheExpire)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := os.MkdirAll(cfg.LogDir, 0o755); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	logFile, err := os.OpenFile(filepath.Join(cfg.LogDir, "requests.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer logFile.Close()
 
-	log.Printf("radio-api listening on %s", cfg.ListenAddr)
 	jsonAPI := api.New(st, api.Options{
 		TokenExpire:     cfg.TokenExpire,
 		AllowRegister:   cfg.AllowRegister,
@@ -61,8 +81,40 @@ func main() {
 	})
 	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXRealIP, jsonAPI, webUI)
-	log.Fatal(http.ListenAndServe(cfg.ListenAddr, handler))
+	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXIPProto, jsonAPI, webUI)
+	srv := &http.Server{
+		Addr:    cfg.ListenAddr,
+		Handler: handler,
+		// No WriteTimeout: proxied radio streams run for hours.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serveErr := make(chan error, 1)
+	go func() {
+		log.Printf("radio-api listening on %s", cfg.ListenAddr)
+		serveErr <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serveErr:
+		return err // e.g. the address is in use; ListenAndServe never returns nil
+	case <-ctx.Done():
+	}
+	log.Print("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		// requests still running after the timeout (streams) are cut off
+		srv.Close()
+	}
+	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

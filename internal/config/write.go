@@ -16,7 +16,7 @@ import (
 const DefaultAdminUser = "gopher"
 
 // envKeys lists the setting names that Load also reads from the environment.
-var envKeys = []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
+var envKeys = []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
 
 // INI returns the config file text for c: every key with its value, in the format Load reads.
 func (c Config) INI() string {
@@ -25,7 +25,7 @@ func (c Config) INI() string {
 		{"Directory for requests.log", "LOG_DIR", c.LogDir},
 		{"\"all\", or a comma-separated list of domains whose resolved IPs may use the app", "ALLOWED_DOMAIN", c.AllowedDomain},
 		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
-		{"Read the client IP from X-Real-IP (only behind a trusted reverse proxy)", "TRUST_X_REAL_IP", strconv.FormatBool(c.TrustXRealIP)},
+		{"Read the client IP from X-Real-IP and the scheme (http or https) from X-Forwarded-Proto (only behind a trusted reverse proxy)", "TRUST_X_IP_PROTO", strconv.FormatBool(c.TrustXIPProto)},
 		{"Allow users to register themselves", "ALLOW_REGISTER", strconv.FormatBool(c.AllowRegister)},
 		{"Allow radio stream proxies to reach local and private addresses", "PROXY_LOCAL_RANGE", strconv.FormatBool(c.ProxyLocalRange)},
 		{"SQLite database file", "DB_FILE", c.DBFile},

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/i18n"
@@ -159,10 +160,10 @@ const (
 	tidPodcast    = 3    // legacy type ID of podcasts
 	nextcloudType = "nc" // item type of Nextcloud sources, not shown to radios
 	maxPerType    = 1000 // legacy positions per type: 0 to 999
+	maxCategory   = 200  // longest category name, as in the store
 )
 
 var (
-	categoryPattern = regexp.MustCompile(`^[0-9A-Za-z \-,]{0,200}$`)
 	digitsPattern   = regexp.MustCompile(`^\d+$`)
 	episodeSearch   = regexp.MustCompile(`^(3\d\d\d)X(\d+)$`)
 	stationSearch   = regexp.MustCompile(`^(1|2)\d\d\d$`)
@@ -282,7 +283,7 @@ func (c *Core) start(ctx context.Context, s session, p *Page) error {
 	p.add(dirEntry("GUI-Code: "+s.radio.Code, t.URL("?go=initial"), true, "", false))
 	for _, name := range cg.categories(0) {
 		if cg.favorite[name] {
-			p.add(dirEntry(name, t.URL("list?cat="+name), false, "", true))
+			p.add(dirEntry(name, t.URL("list?cat="+rawURLEncode(name)), false, "", true))
 		}
 	}
 	return nil
@@ -306,7 +307,8 @@ func (c *Core) list(ctx context.Context, s session, p *Page, q url.Values) error
 	}
 
 	var cat *string
-	if q.Has("cat") && categoryPattern.MatchString(catValue) {
+	// category names may hold any characters (store), so any valid name is accepted, not only the legacy [0-9A-Za-z -,]
+	if q.Has("cat") && utf8.ValidString(catValue) && utf8.RuneCountInString(catValue) <= maxCategory {
 		name := catValue
 		cat = &name
 	}

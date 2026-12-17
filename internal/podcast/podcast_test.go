@@ -154,3 +154,55 @@ func TestLoadRejectsUnknownKind(t *testing.T) {
 		t.Fatal("unknown kind accepted")
 	}
 }
+
+func TestConcurrentLoadsShareOneRequest(t *testing.T) {
+	var hits atomic.Int32
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		<-release
+		w.Write([]byte(rssSample))
+	}))
+	defer srv.Close()
+
+	l := NewLoader(outbound.NewClient(true), time.Minute)
+	const callers = 10
+	errs := make(chan error, callers)
+	for range callers {
+		go func() {
+			_, err := l.Load(context.Background(), srv.URL, KindFeed)
+			errs <- err
+		}()
+	}
+	// wait until the first request reached the server, give the others time to queue, then answer it
+	for hits.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	for range callers {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := hits.Load(); n != 1 {
+		t.Errorf("feed requested %d times, want 1", n)
+	}
+}
+
+func TestLoadWaiterGivesUpWithItsContext(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+		w.Write([]byte(rssSample))
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	l := NewLoader(outbound.NewClient(true), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := l.Load(ctx, srv.URL, KindFeed); err != context.DeadlineExceeded {
+		t.Errorf("err = %v, want context.DeadlineExceeded", err)
+	}
+}

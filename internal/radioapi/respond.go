@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -61,9 +62,10 @@ func (c *Core) Respond(w http.ResponseWriter, r *http.Request, f Format) {
 }
 
 // textFor returns the texts of a request. The base URL is the host of the
-// request, as the legacy RADIO_DOMAIN is the URL the radio uses.
+// request, as the legacy RADIO_DOMAIN is the URL the radio uses. X-Forwarded-Proto
+// reaches this point only if TRUST_X_IP_PROTO is set (server.New removes it otherwise).
 func (c *Core) textFor(r *http.Request, lang string) Text {
-	secure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 	scheme := "http://"
 	if secure {
 		scheme = "https://"

@@ -115,6 +115,7 @@ func TestMergeAPI(t *testing.T) {
 	bobToken := f.login("bob", "bob-secret-1")
 	mine := f.createRadio(adminToken, mac1, rid1, nil)
 	other := f.createRadio(adminToken, mac2, rid2, nil)
+	foreign := f.createRadio(adminToken, mac3, "FOREIGN123", nil)
 	f.expect(f.do("POST", "/api/radios/claim", aliceToken, Claim{Code: mine.Code}), http.StatusOK)
 	merge := "/api/radios/" + itoa(mine.Id) + "/merge"
 
@@ -123,6 +124,16 @@ func TestMergeAPI(t *testing.T) {
 	}
 	f.expect(f.do("PUT", merge, aliceToken, MergeInput{TargetCode: "Zabcd"}), http.StatusBadRequest)
 	f.expect(f.do("GET", merge, bobToken, nil), http.StatusNotFound)
+
+	// The target must be a radio of the same user: unclaimed radios and radios of others answer like an unknown code.
+	f.expect(f.do("PUT", merge, aliceToken, MergeInput{TargetCode: other.Code}), http.StatusBadRequest)
+	f.expect(f.do("POST", "/api/radios/claim", bobToken, Claim{Code: foreign.Code}), http.StatusOK)
+	f.expect(f.do("PUT", merge, aliceToken, MergeInput{TargetCode: foreign.Code}), http.StatusBadRequest)
+	// Admins may merge onto any radio.
+	f.expect(f.do("PUT", merge, adminToken, MergeInput{TargetCode: foreign.Code}), http.StatusOK)
+	f.expect(f.do("DELETE", merge, adminToken, nil), http.StatusNoContent)
+
+	f.expect(f.do("POST", "/api/radios/claim", aliceToken, Claim{Code: other.Code}), http.StatusOK)
 
 	f.expect(f.do("PUT", merge, aliceToken, MergeInput{TargetCode: other.Code}), http.StatusOK)
 	status := expectJSON[MergeStatus](f, f.do("GET", merge, aliceToken, nil), http.StatusOK)

@@ -8,6 +8,11 @@ import (
 // browserLastMax is how many Radio-Browser stations a radio keeps in its last streams.
 const browserLastMax = 40
 
+// browserKnownMax is how many Radio-Browser stations are kept in radio_browser_known. Above it, the stations
+// fetched longest ago are removed, those not in any last streams first. A last stream of a removed station goes with it.
+// A variable, so tests can lower it.
+var browserKnownMax = 10000
+
 // UpsertBrowserStations caches Radio-Browser stations. The UUID of a station is its 32 digit hex ID
 // without dashes. Known stations get their cached data replaced.
 func (s *Store) UpsertBrowserStations(ctx context.Context, stations []BrowserStation) error {
@@ -28,6 +33,14 @@ func (s *Store) UpsertBrowserStations(ctx context.Context, stations []BrowserSta
 			b.UUID, b.Name, b.URL, b.Logo, b.Description, b.FetchedAt); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM radio_browser_known WHERE uuid IN (
+			SELECT k.uuid FROM radio_browser_known k
+			ORDER BY EXISTS (SELECT 1 FROM last_streams l WHERE l.browser_uuid = k.uuid), k.fetched_at, k.uuid
+			LIMIT max(0, (SELECT COUNT(*) FROM radio_browser_known) - ?))`,
+		browserKnownMax); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

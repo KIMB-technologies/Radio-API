@@ -17,7 +17,7 @@ type Config struct {
 	LogDir          string
 	AllowedDomain   string
 	CacheExpire     time.Duration
-	TrustXRealIP    bool
+	TrustXIPProto   bool
 	AllowRegister   bool
 	ProxyLocalRange bool
 	DBFile          string
@@ -34,7 +34,7 @@ func Defaults() Config {
 		ListenAddr:      ":8080",
 		LogDir:          "logs",
 		CacheExpire:     1200 * time.Second, // as in the legacy env.json
-		TrustXRealIP:    false,
+		TrustXIPProto:   false,
 		AllowRegister:   true,
 		ProxyLocalRange: false,
 		DBFile:          "radio-api.db",
@@ -99,7 +99,10 @@ func Load(path string) (Config, error) {
 	if cfg.CacheExpire, err = duration("CACHE_EXPIRE", def.CacheExpire); err != nil {
 		return Config{}, err
 	}
-	if cfg.TrustXRealIP, err = boolean("TRUST_X_REAL_IP", def.TrustXRealIP); err != nil {
+	if get("TRUST_X_REAL_IP") != "" {
+		return Config{}, errors.New("TRUST_X_REAL_IP was renamed to TRUST_X_IP_PROTO, which also covers X-Forwarded-Proto")
+	}
+	if cfg.TrustXIPProto, err = boolean("TRUST_X_IP_PROTO", def.TrustXIPProto); err != nil {
 		return Config{}, err
 	}
 	if cfg.AllowRegister, err = boolean("ALLOW_REGISTER", def.AllowRegister); err != nil {

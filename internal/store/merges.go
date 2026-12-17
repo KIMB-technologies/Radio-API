@@ -31,8 +31,10 @@ func (s *Store) GetMergeTarget(ctx context.Context, radioID int) (*MergeTarget, 
 }
 
 // SetMergeTarget makes radioID use the stations and podcasts of the radio with the GUI code targetCode.
-// The target must use its own items, and no other radio may use radioID.
-func (s *Store) SetMergeTarget(ctx context.Context, radioID int, targetCode string) error {
+// The target must use its own items, and no other radio may use radioID. If ownerID is not nil, the
+// target must belong to that user; a radio of someone else is reported like an unknown code, so that
+// its existence is not revealed. Admins pass nil.
+func (s *Store) SetMergeTarget(ctx context.Context, radioID int, targetCode string, ownerID *int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -42,8 +44,14 @@ func (s *Store) SetMergeTarget(ctx context.Context, radioID int, targetCode stri
 	if err := requireRadio(ctx, tx, radioID); err != nil {
 		return err
 	}
-	var targetID int
-	err = tx.QueryRowContext(ctx, `SELECT id FROM radios WHERE code = ?`, targetCode).Scan(&targetID)
+	var (
+		targetID    int
+		targetOwner *int
+	)
+	err = tx.QueryRowContext(ctx, `SELECT id, user_id FROM radios WHERE code = ?`, targetCode).Scan(&targetID, &targetOwner)
+	if err == nil && ownerID != nil && (targetOwner == nil || *targetOwner != *ownerID) {
+		err = sql.ErrNoRows
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return invalidf("no radio has the code %s", targetCode)
 	}

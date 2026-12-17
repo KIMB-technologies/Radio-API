@@ -724,6 +724,7 @@ paths:
     put:
       operationId: setMerge
       summary: Use the stations and podcasts of the radio with the given GUI code
+      description: The target radio must belong to the same user (admins may use any radio). A radio of another user answers 400 like an unknown code.
       security:
         - bearerAuth: []
       parameters:

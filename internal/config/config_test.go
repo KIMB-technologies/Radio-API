@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -53,18 +53,25 @@ func TestEnvOverridesINI(t *testing.T) {
 	}
 }
 
-func TestTrustXRealIP(t *testing.T) {
+func TestTrustXIPProto(t *testing.T) {
 	clearEnv(t)
 	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
 
 	cfg, err := Load(path)
-	if err != nil || cfg.TrustXRealIP {
-		t.Fatalf("default TrustXRealIP = %v, err = %v; want false", cfg.TrustXRealIP, err)
+	if err != nil || cfg.TrustXIPProto {
+		t.Fatalf("default TrustXIPProto = %v, err = %v; want false", cfg.TrustXIPProto, err)
 	}
-	t.Setenv("TRUST_X_REAL_IP", "true")
+	t.Setenv("TRUST_X_IP_PROTO", "true")
 	cfg, err = Load(path)
-	if err != nil || !cfg.TrustXRealIP {
-		t.Errorf("TrustXRealIP = %v, err = %v; want true", cfg.TrustXRealIP, err)
+	if err != nil || !cfg.TrustXIPProto {
+		t.Errorf("TrustXIPProto = %v, err = %v; want true", cfg.TrustXIPProto, err)
+	}
+}
+
+func TestOldTrustXRealIPIsRefused(t *testing.T) {
+	clearEnv(t)
+	if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\nTRUST_X_REAL_IP = true\n")); err == nil {
+		t.Error("Load accepted the renamed key TRUST_X_REAL_IP")
 	}
 }
 

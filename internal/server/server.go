@@ -10,15 +10,33 @@ import (
 	"kimb-technologies.eu/radio-api/internal/access"
 )
 
+// proxyHeaders are set by a reverse proxy: the client IP and the scheme the client used.
+var proxyHeaders = []string{"X-Real-IP", "X-Forwarded-Proto"}
+
 // New returns the HTTP handler with the route groups, wrapped in request logging and the network filter.
-// jsonAPI serves /api/, webUI serves /app/. trustXRealIP makes the client IP come from X-Real-IP; enable it only behind a reverse proxy that sets it.
-func New(filter *access.Filter, logger *log.Logger, trustXRealIP bool, jsonAPI, webUI http.Handler) http.Handler {
+// jsonAPI serves /api/, webUI serves /app/. trustProxy (TRUST_X_IP_PROTO) makes the client IP come from
+// X-Real-IP and the scheme from X-Forwarded-Proto; enable it only behind a reverse proxy that sets both.
+// Without it, both headers are removed from every request, so no handler can read a spoofed value.
+func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, webUI http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", jsonAPI)
 	mux.Handle("/app/", webUI)
 	mux.Handle("/", placeholder("Radio-API"))
 
-	return requestLog(logger, trustXRealIP, networkFilter(filter, trustXRealIP, mux))
+	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
+}
+
+// stripProxyHeaders removes the proxy headers from the request unless trustProxy is set.
+func stripProxyHeaders(trustProxy bool, next http.Handler) http.Handler {
+	if trustProxy {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, name := range proxyHeaders {
+			r.Header.Del(name)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // placeholder answers 501 until its route group is implemented.
@@ -28,9 +46,9 @@ func placeholder(name string) http.Handler {
 	})
 }
 
-func networkFilter(filter *access.Filter, trustXRealIP bool, next http.Handler) http.Handler {
+func networkFilter(filter *access.Filter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !filter.Allowed(net.ParseIP(clientAddr(r, trustXRealIP))) {
+		if !filter.Allowed(net.ParseIP(clientAddr(r))) {
 			http.Error(w, "Not Allowed!", http.StatusForbidden)
 			return
 		}
@@ -38,9 +56,9 @@ func networkFilter(filter *access.Filter, trustXRealIP bool, next http.Handler) 
 	})
 }
 
-// clientAddr returns the client IP, from X-Real-IP only if trustXRealIP is set.
-func clientAddr(r *http.Request, trustXRealIP bool) string {
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); trustXRealIP && ip != "" {
+// clientAddr returns the client IP: X-Real-IP if set (stripProxyHeaders removed it unless trusted), else the TCP peer.
+func clientAddr(r *http.Request) string {
+	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
 		return ip
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -60,13 +78,18 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-func requestLog(logger *log.Logger, trustXRealIP bool, next http.Handler) http.Handler {
+// Unwrap gives http.ResponseController access to the original writer (Flush, deadlines).
+func (w *statusWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func requestLog(logger *log.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
 		next.ServeHTTP(sw, r)
 		logger.Printf("%s %s %s %s %d %s",
-			start.Format(time.RFC3339), clientAddr(r, trustXRealIP), r.Method, r.URL.RequestURI(),
+			start.Format(time.RFC3339), clientAddr(r), r.Method, r.URL.RequestURI(),
 			sw.status, time.Since(start).Round(time.Microsecond))
 	})
 }

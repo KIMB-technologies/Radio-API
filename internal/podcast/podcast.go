@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/cache"
@@ -48,43 +49,83 @@ type Feed struct {
 	Episodes []Episode
 }
 
-// Loader loads podcast sources and caches the results.
+// Loader loads podcast sources and caches the results. Concurrent loads of the same source share one
+// request: the later callers wait for the first one and get its result.
 type Loader struct {
 	client *http.Client
 	cache  *cache.Cache[Feed]
+
+	mu      sync.Mutex
+	loading map[string]*loadCall // sources being loaded, by cache key
+}
+
+// loadCall is one running load; done is closed when feed and err are set.
+type loadCall struct {
+	done chan struct{}
+	feed Feed
+	err  error
 }
 
 // NewLoader creates a loader that uses client for requests and keeps results for ttl.
 func NewLoader(client *http.Client, ttl time.Duration) *Loader {
-	return &Loader{client: client, cache: cache.New[Feed](ttl)}
+	return &Loader{client: client, cache: cache.New[Feed](ttl), loading: map[string]*loadCall{}}
 }
 
 // Load returns the feed for rawURL of the given kind (KindFeed or KindNextcloud). Failed loads are not cached.
+// If the same source is already being loaded, Load waits for that load instead of starting another one.
 func (l *Loader) Load(ctx context.Context, rawURL, kind string) (Feed, error) {
+	if kind != KindFeed && kind != KindNextcloud {
+		return Feed{}, fmt.Errorf("unknown podcast kind %q", kind)
+	}
 	key := kind + " " + rawURL
 	if feed, ok := l.cache.Get(key); ok {
 		return feed, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
-	defer cancel()
 
-	var (
-		feed Feed
-		err  error
-	)
-	switch kind {
-	case KindNextcloud:
-		feed, err = l.loadNextcloud(ctx, rawURL)
-	case KindFeed:
-		feed, err = l.loadFeed(ctx, rawURL)
-	default:
-		return Feed{}, fmt.Errorf("unknown podcast kind %q", kind)
+	l.mu.Lock()
+	call, running := l.loading[key]
+	if !running {
+		// checked again under the lock: a load may have finished since the first look
+		if feed, ok := l.cache.Get(key); ok {
+			l.mu.Unlock()
+			return feed, nil
+		}
+		call = &loadCall{done: make(chan struct{})}
+		l.loading[key] = call
 	}
-	if err != nil {
-		return Feed{}, err
+	l.mu.Unlock()
+
+	if !running {
+		// In its own goroutine and not bound to ctx: other callers wait for this load, so it must go on
+		// when the first caller gives up. loadTimeout still ends it.
+		go func() {
+			loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout)
+			defer cancel()
+			call.feed, call.err = l.load(loadCtx, rawURL, kind)
+			l.mu.Lock()
+			if call.err == nil {
+				l.cache.Set(key, call.feed)
+			}
+			delete(l.loading, key)
+			l.mu.Unlock()
+			close(call.done)
+		}()
 	}
-	l.cache.Set(key, feed)
-	return feed, nil
+
+	select {
+	case <-call.done:
+		return call.feed, call.err
+	case <-ctx.Done():
+		return Feed{}, ctx.Err()
+	}
+}
+
+// load fetches and parses one podcast source.
+func (l *Loader) load(ctx context.Context, rawURL, kind string) (Feed, error) {
+	if kind == KindNextcloud {
+		return l.loadNextcloud(ctx, rawURL)
+	}
+	return l.loadFeed(ctx, rawURL)
 }
 
 // get downloads a document and returns its body, limited to maxBody bytes.

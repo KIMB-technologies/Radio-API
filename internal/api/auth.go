@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -93,6 +94,16 @@ func clearTokenCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
+// dummyHash is checked for unknown usernames, so that a failed login takes as long as for a known one.
+// It is made on first use, as hashing takes a moment.
+var dummyHash = sync.OnceValue(func() string {
+	h, err := auth.HashPassword("radio-api dummy password")
+	if err != nil {
+		return ""
+	}
+	return h
+})
+
 // Login checks the credentials and returns a new token, also set as login cookie.
 func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	var body Credentials
@@ -101,6 +112,8 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := s.store.GetUserByName(r.Context(), body.Username)
 	if errors.Is(err, store.ErrNotFound) {
+		// hash anyway, so the response time does not reveal which usernames exist
+		auth.VerifyPassword(body.Password, dummyHash())
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
