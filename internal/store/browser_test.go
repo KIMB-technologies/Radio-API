@@ -44,8 +44,8 @@ func TestBrowserStationsAndLastStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 || list[0].UUID != browserID(1) || list[0].Name != "One new" ||
-		list[0].Description != "desc" || list[0].FetchedAt != 20 || list[1].UUID != browserID(2) {
+	if len(list) != 2 || list[0].Browser == nil || list[0].Browser.UUID != browserID(1) || list[0].Browser.Name != "One new" ||
+		list[0].Browser.Description != "desc" || list[0].Browser.FetchedAt != 20 || list[1].Browser.UUID != browserID(2) {
 		t.Fatalf("last streams = %+v", list)
 	}
 
@@ -83,8 +83,8 @@ func TestLastStreamsKeepNewest(t *testing.T) {
 	if len(list) != browserLastMax {
 		t.Fatalf("kept %d last streams, want %d", len(list), browserLastMax)
 	}
-	if list[0].UUID != browserID(total) || list[len(list)-1].UUID != browserID(total-browserLastMax+1) {
-		t.Errorf("kept the wrong streams: first %s, last %s", list[0].UUID, list[len(list)-1].UUID)
+	if list[0].Browser.UUID != browserID(total) || list[len(list)-1].Browser.UUID != browserID(total-browserLastMax+1) {
+		t.Errorf("kept the wrong streams: first %s, last %s", list[0].Browser.UUID, list[len(list)-1].Browser.UUID)
 	}
 }
 
@@ -127,5 +127,110 @@ func TestBrowserKnownIsLimited(t *testing.T) {
 	want := []string{browserID(1), browserID(4), browserID(5)}
 	if fmt.Sprint(uuids) != fmt.Sprint(want) {
 		t.Fatalf("kept stations = %v, want %v", uuids, want)
+	}
+}
+
+// The last streams of a radio are one quota over Radio-Browser stations and its own items: adding any
+// last stream trims the least recently played ones of both kinds.
+func TestLastStreamsQuotaSharedAcrossTypes(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	rd := newRadio(t, s)
+
+	const browserCount = 30
+	const itemCount = 20
+	stations := make([]BrowserStation, 0, browserCount)
+	for i := 1; i <= browserCount; i++ {
+		stations = append(stations, BrowserStation{UUID: browserID(i), Name: "S", URL: "https://example.com", FetchedAt: 1})
+	}
+	if err := s.UpsertBrowserStations(ctx, stations); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= browserCount; i++ {
+		if err := s.AddLastStream(ctx, rd.ID, browserID(i), int64(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// own stations, played after the Radio-Browser ones: they are the newest entries
+	for i := 1; i <= itemCount; i++ {
+		item, err := s.CreateItem(ctx, rd.ID, ItemInput{Kind: "station", Name: "Own", URL: "https://example.com/own", Type: "radio"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.AddLastItemStream(ctx, rd.ID, item.ID, int64(100+i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	list, err := s.ListLastStreams(ctx, rd.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the quota is 40: the 20 own items plus the 20 newest Radio-Browser stations (11 to 30)
+	var browsers []BrowserStation
+	for _, rs := range list {
+		if rs.Browser != nil {
+			browsers = append(browsers, *rs.Browser)
+		}
+	}
+	if len(browsers) != browserLastMax-itemCount {
+		t.Fatalf("Radio-Browser last streams = %d, want %d", len(browsers), browserLastMax-itemCount)
+	}
+	if browsers[0].UUID != browserID(browserCount) || browsers[len(browsers)-1].UUID != browserID(browserCount-browserLastMax+itemCount+1) {
+		t.Errorf("kept the wrong Radio-Browser streams: first %s, last %s", browsers[0].UUID, browsers[len(browsers)-1].UUID)
+	}
+
+	var total int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM last_streams WHERE radio_id = ?`, rd.ID).Scan(&total); err != nil {
+		t.Fatal(err)
+	}
+	if total != browserLastMax {
+		t.Fatalf("last streams of the radio = %d, want the quota %d", total, browserLastMax)
+	}
+}
+
+// The last streams list stations and podcasts of the radio next to Radio-Browser stations, newest first.
+func TestLastStreamsListItemsAndBrowserStations(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	rd := newRadio(t, s)
+	if err := s.UpsertBrowserStations(ctx, []BrowserStation{
+		{UUID: browserID(1), Name: "Browser", URL: "https://example.com/b", FetchedAt: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	station, err := s.CreateItem(ctx, rd.ID, ItemInput{Kind: KindStation, Type: "radio", Name: "Own", URL: "https://example.com/o"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod, err := s.CreateItem(ctx, rd.ID, ItemInput{Kind: KindPodcast, Type: "rss", Name: "Show", URL: "https://example.com/feed.xml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLastStream(ctx, rd.ID, browserID(1), 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLastItemStream(ctx, rd.ID, station.ID, 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLastItemStream(ctx, rd.ID, pod.ID, 30); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.ListLastStreams(ctx, rd.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 {
+		t.Fatalf("last streams = %d, want 3", len(list))
+	}
+	if list[0].Item == nil || list[0].Item.ID != pod.ID || list[0].Item.Kind != KindPodcast || list[0].Item.Name != "Show" {
+		t.Errorf("newest = %+v, want the podcast", list[0])
+	}
+	if list[1].Item == nil || list[1].Item.ID != station.ID || list[1].Item.URL != "https://example.com/o" || list[1].Item.Type != "radio" {
+		t.Errorf("second = %+v, want the station", list[1])
+	}
+	if list[2].Browser == nil || list[2].Browser.UUID != browserID(1) || list[2].Item != nil {
+		t.Errorf("oldest = %+v, want the Radio-Browser station", list[2])
 	}
 }

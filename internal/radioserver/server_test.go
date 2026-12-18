@@ -183,6 +183,17 @@ func TestOtherPathsAnswerTheStartPage(t *testing.T) {
 	}
 }
 
+// /recent is a route of its own, not the start page: an empty radio says it has no recent streams.
+func TestRecentIsARoute(t *testing.T) {
+	f := newFixture(t)
+	for _, path := range []string{"/recent?mac=" + testMAC, "/recent?rid=" + testRID} {
+		rec := f.do(path, nil)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "You do not have recent streams.") {
+			t.Errorf("%s: status %d, body %q; want the empty recent page", path, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 func TestStreamProxiesStationAndEpisode(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -219,5 +230,30 @@ func TestStreamProxiesStationAndEpisode(t *testing.T) {
 	}
 	if rec := f.do("/stream.php?id="+strconv.Itoa(show.ID)+"&eid=7&mac="+testMAC, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown episode: %d, want 404", rec.Code)
+	}
+}
+
+// A JSON radio sends no Authorization header to audio streams: its stream links carry rid instead.
+func TestJSONRadioStreamsWithRIDParameter(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	rid := "NAJJG59PI2T0K1L7L5Y8"
+	rd, err := f.st.RegisterRadio(ctx, nil, &rid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	station, err := f.st.CreateItem(ctx, rd.ID, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Radio", URL: f.host.URL + "/station.mp3", Proxy: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := f.do("/stream.php?id="+strconv.Itoa(station.ID)+"&rid="+rid, nil)
+	if rec.Code != http.StatusOK || rec.Body.String() != audio {
+		t.Fatalf("stream with rid: status %d, body %d bytes; want the proxied audio", rec.Code, rec.Body.Len())
+	}
+	if rec := f.do("/stream.php?id="+strconv.Itoa(station.ID), nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("stream without identity: status %d, want 401", rec.Code)
 	}
 }

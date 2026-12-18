@@ -91,10 +91,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // identify returns the MAC of an old radio (mac parameter, checked to be a MAC) or else the R-ID of a new
-// radio (the Authorization header holds base64 of "R-ID:..."). Both are nil if the request has neither.
+// radio: the rid parameter, which the stream links of JSON radios carry, or the Authorization header (base64
+// of "R-ID:..."). Both are nil if the request has none of them.
 func identify(r *http.Request) (mac, rid *string) {
-	if m := r.URL.Query().Get("mac"); m != "" && macPattern.MatchString(m) {
+	q := r.URL.Query()
+	if m := q.Get("mac"); m != "" && macPattern.MatchString(m) {
 		return &m, nil
+	}
+	if id := q.Get("rid"); id != "" && ridPattern.MatchString(id) {
+		return nil, &id
 	}
 	if h := r.Header.Get("Authorization"); h != "" {
 		raw, err := base64.StdEncoding.DecodeString(h)

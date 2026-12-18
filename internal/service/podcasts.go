@@ -87,6 +87,7 @@ func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (P
 	if !ok {
 		return Playing{}, ErrNotFound
 	}
+	s.recordPlayed(ctx, key, id)
 	if err := s.tracker.Start(ctx, key, id, ep.URL); err != nil {
 		// playing must not fail because the state could not be stored
 		log.Printf("service: start episode %q of state %d: %v", ep.URL, key, err)

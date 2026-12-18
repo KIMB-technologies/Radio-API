@@ -191,6 +191,23 @@ type RadioBrowse200JSONResponseBody_Id_Item struct {
 	union json.RawMessage
 }
 
+// RadioRecentParams defines parameters for RadioRecent.
+type RadioRecentParams struct {
+	// Dlang Language of the texts. Only the JSON Accept-Language header decides the language; this parameter is not used.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
+
+// RadioRecent200JSONResponseBodyId0 defines model for RadioRecent200JSONResponseBody.Id.0.
+type RadioRecent200JSONResponseBodyId0 = string
+
+// RadioRecent200JSONResponseBodyId1 defines model for RadioRecent200JSONResponseBody.Id.1.
+type RadioRecent200JSONResponseBodyId1 = int
+
+// RadioRecent200JSONResponseBody_Id_Item defines model for RadioRecent200JSONResponseBody.id.Item.
+type RadioRecent200JSONResponseBody_Id_Item struct {
+	union json.RawMessage
+}
+
 // Getter for additional properties for Page. Returns the specified
 // element and whether it was found
 func (a Page) Get(fieldName string) (value any, found bool) {
@@ -664,6 +681,96 @@ func (t *RadioBrowse200JSONResponseBody_Id_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsRadioRecent200JSONResponseBodyId0 returns the union data inside the RadioRecent200JSONResponseBody_Id_Item as a RadioRecent200JSONResponseBodyId0
+func (t RadioRecent200JSONResponseBody_Id_Item) AsRadioRecent200JSONResponseBodyId0() (RadioRecent200JSONResponseBodyId0, error) {
+	var body RadioRecent200JSONResponseBodyId0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioRecent200JSONResponseBodyId0 overwrites any union data inside the RadioRecent200JSONResponseBody_Id_Item as the provided RadioRecent200JSONResponseBodyId0
+func (t *RadioRecent200JSONResponseBody_Id_Item) FromRadioRecent200JSONResponseBodyId0(v RadioRecent200JSONResponseBodyId0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioRecent200JSONResponseBodyId0 performs a merge with any union data inside the RadioRecent200JSONResponseBody_Id_Item, using the provided RadioRecent200JSONResponseBodyId0
+func (t *RadioRecent200JSONResponseBody_Id_Item) MergeRadioRecent200JSONResponseBodyId0(v RadioRecent200JSONResponseBodyId0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRadioRecent200JSONResponseBodyId1 returns the union data inside the RadioRecent200JSONResponseBody_Id_Item as a RadioRecent200JSONResponseBodyId1
+func (t RadioRecent200JSONResponseBody_Id_Item) AsRadioRecent200JSONResponseBodyId1() (RadioRecent200JSONResponseBodyId1, error) {
+	var body RadioRecent200JSONResponseBodyId1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioRecent200JSONResponseBodyId1 overwrites any union data inside the RadioRecent200JSONResponseBody_Id_Item as the provided RadioRecent200JSONResponseBodyId1
+func (t *RadioRecent200JSONResponseBody_Id_Item) FromRadioRecent200JSONResponseBodyId1(v RadioRecent200JSONResponseBodyId1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioRecent200JSONResponseBodyId1 performs a merge with any union data inside the RadioRecent200JSONResponseBody_Id_Item, using the provided RadioRecent200JSONResponseBodyId1
+func (t *RadioRecent200JSONResponseBody_Id_Item) MergeRadioRecent200JSONResponseBodyId1(v RadioRecent200JSONResponseBodyId1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON integer, with nothing around it, is taken as one; anything else is a string.
+func (t *RadioRecent200JSONResponseBody_Id_Item) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			if _, err := number.Int64(); err == nil {
+				t.union = json.RawMessage(number.String())
+				return nil
+			}
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *RadioRecent200JSONResponseBody_Id_Item) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t RadioRecent200JSONResponseBody_Id_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RadioRecent200JSONResponseBody_Id_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// RadioStart Start page of the radio, or the airable index without a path
@@ -675,6 +782,9 @@ type ServerInterface interface {
 	// RadioBrowse Radio-Browser directory
 	// (GET /radio-browser)
 	RadioBrowse(w http.ResponseWriter, r *http.Request, params RadioBrowseParams)
+	// RadioRecent Recently played stations, podcasts and Radio-Browser stations
+	// (GET /recent)
+	RadioRecent(w http.ResponseWriter, r *http.Request, params RadioRecentParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1058,6 +1168,39 @@ func (siw *ServerInterfaceWrapper) RadioBrowse(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RadioRecent operation middleware
+func (siw *ServerInterfaceWrapper) RadioRecent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioRecentParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioRecent(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1181,6 +1324,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/{$}", wrapper.RadioStart)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/list", wrapper.RadioList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/radio-browser", wrapper.RadioBrowse)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recent", wrapper.RadioRecent)
 
 	return m
 }

@@ -27,7 +27,7 @@ func (s *Server) ListLastStreams(w http.ResponseWriter, r *http.Request, id Id) 
 	if !ok {
 		return
 	}
-	list, err := s.svc.LastStreams(r.Context(), rd)
+	list, err := s.svc.BrowserLastStreams(r.Context(), rd)
 	if err != nil {
 		writeStoreError(w, err)
 		return

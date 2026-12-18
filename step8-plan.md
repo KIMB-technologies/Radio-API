@@ -6,7 +6,10 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
 
 - `internal/natural`: `Less` moved from `podcast.naturalLess` (case-insensitive natural order). `podcast` uses `natural.Less`.
 - `store.RegisterRadio`: exactly one of MAC or RID is passed; a new radio gets that identifier and the other one stays NULL (roadmap step 8, human decision: no generated value that a real radio could collide with). SQLite's UNIQUE allows many NULLs. A radio therefore has a MAC (XML radio) or a RID (JSON radio), as on the device. Legacy radios that have both keep both.
-- Stream links carry `&mac=` only if the radio has a MAC. A JSON radio has none; legacy `stream.php` accepts the RID from the `Authorization` header, which the radio sends.
+- Stream links carry `&mac=` for radios with a MAC, and `&rid=` for JSON radios. JSON radios do not send their `Authorization` header to audio streams, so the RID must be in the link. `stream.php` accepts `rid` as a parameter besides the header.
+- Categories: the root of a type lists only the items without a category; an item in a category is listed only in that category (legacy `getListOfItems`).
+- Recent (`/recent`, DisplayTree): the top-level Recent directory lists `last_streams` of the radio, newest first. It holds the stations and podcasts of the radio that were played and the Radio-Browser stations; own streams (step 11) are not recorded. A station is recorded when it is played, an episode when it is opened (the moment the listening state starts). A podcast entry opens its episodes, the others play. The radio's Radio-Browser menu has no "My Last" entry any more.
+- Last streams: one quota per radio, `browserLastMax` (40), shared by all kinds of entry. Every add trims the least recently played entries of the radio. The JSON API `GET /api/radios/{id}/last-streams` still lists only the Radio-Browser stations (the edit page shows those).
 - `internal/radioapi` (core, independent of the format):
   - `radioapi.New(Options{Store, Tracker, Podcasts, Browser, Bundle, Client, Now})`.
   - `Serve(ctx, rd, Request{Text, Path, Query, JSON}) (Page, error)` builds the page.

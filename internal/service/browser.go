@@ -83,13 +83,29 @@ func (s *Service) SearchStations(ctx context.Context, name string) ([]store.Brow
 	return cached, nil
 }
 
-// LastStreams returns the Radio-Browser stations the content radio of rd played recently, newest first.
-func (s *Service) LastStreams(ctx context.Context, rd store.Radio) ([]store.BrowserStation, error) {
+// LastStreams returns the last streams of the content radio of rd, newest first: its stations and podcasts
+// that were played, and the Radio-Browser stations.
+func (s *Service) LastStreams(ctx context.Context, rd store.Radio) ([]store.RecentStream, error) {
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return nil, err
 	}
 	return s.store.ListLastStreams(ctx, key)
+}
+
+// BrowserLastStreams returns the Radio-Browser stations of LastStreams, newest first.
+func (s *Service) BrowserLastStreams(ctx context.Context, rd store.Radio) ([]store.BrowserStation, error) {
+	list, err := s.LastStreams(ctx, rd)
+	if err != nil {
+		return nil, err
+	}
+	var out []store.BrowserStation
+	for _, rs := range list {
+		if rs.Browser != nil {
+			out = append(out, *rs.Browser)
+		}
+	}
+	return out, nil
 }
 
 // PlayBrowserStation plays the Radio-Browser station with the UUID uuid for rd: the station is cached,

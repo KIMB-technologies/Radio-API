@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"kimb-technologies.eu/radio-api/internal/proxy"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -25,6 +26,7 @@ func (s *Service) PlayItem(ctx context.Context, rd store.Radio, id int) (store.I
 	if it.Type == NextcloudType {
 		return store.Item{}, Stream{}, fail(ErrUnsupported, "playing Nextcloud stations is not supported yet", nil)
 	}
+	s.recordPlayed(ctx, key, it.ID)
 	return it, Stream{URL: it.URL, Proxy: it.Proxy}, nil
 }
 
@@ -37,26 +39,12 @@ func (s *Service) FinalURL(ctx context.Context, rawURL string) (string, error) {
 	return final, nil
 }
 
-// StreamRef names a played stream: a station or podcast item of the radio, or a Radio-Browser station
-// by its UUID. Exactly one of the two is set.
-type StreamRef struct {
-	ItemID int
-	UUID   string
-}
-
-// RecordStream remembers a stream as last played by rd, newest first.
-func (s *Service) RecordStream(ctx context.Context, rd store.Radio, ref StreamRef, playedAt int64) error {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return err
+// recordPlayed remembers an own station or podcast of the content radio as played: it moves to the front of
+// the last streams. A failure is logged, since playing must not fail because the list could not be stored.
+func (s *Service) recordPlayed(ctx context.Context, key, itemID int) {
+	if err := s.store.AddLastItemStream(ctx, key, itemID, s.now().Unix()); err != nil {
+		log.Printf("service: last stream of item %d of state %d: %v", itemID, key, err)
 	}
-	switch {
-	case ref.UUID != "" && ref.ItemID == 0:
-		return s.store.AddLastStream(ctx, key, ref.UUID, playedAt)
-	case ref.ItemID != 0 && ref.UUID == "":
-		return s.store.AddLastItemStream(ctx, key, ref.ItemID, playedAt)
-	}
-	return fmt.Errorf("record stream: exactly one of item and UUID is required")
 }
 
 // ProxyStation returns the stream of the station id of rd for the server to proxy. It is the stream route

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -119,7 +120,7 @@ func TestBrowseStartMenu(t *testing.T) {
 
 	p := serveBrowse(t, c, rd, url.Values{"by": {"none"}, "term": {"none"}})
 	// Directories without a sort key are ordered by name, as the legacy natural sort does.
-	want := []string{"Countries", "Languages", "My Last", "Tags", "Top Click", "Top Vote"}
+	want := []string{"Countries", "Languages", "Tags", "Top Click", "Top Vote"}
 	if got := entryNames(p); !reflect.DeepEqual(got, want) {
 		t.Fatalf("start menu = %v, want %v", got, want)
 	}
@@ -161,22 +162,42 @@ func TestBrowseTagStationsAndPagination(t *testing.T) {
 	}
 }
 
-func TestPlayBrowserStationAndLastList(t *testing.T) {
-	c, rd := newTestCore(t, fakeRadioBrowser())
+func TestRecentListsPlayedStreamsNewestFirst(t *testing.T) {
+	c, st, rd := newTestEnv(t, fakeRadioBrowser())
 	ctx := context.Background()
 	s := session{radio: rd}
 
+	own, err := st.CreateItem(ctx, rd.ID, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Own FM", URL: "http://stream.test/own.mp3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// playing an own station through the radio's play request records it
+	play := url.Values{"sSearchtype": {"3"}, "Search": {strconv.Itoa(own.ID)}, "play": {""}}
+	if _, err := c.Serve(ctx, rd, Request{Query: play}); err != nil {
+		t.Fatal(err)
+	}
+	// and so does a Radio-Browser station, played after it
 	p := newPage(Text{})
 	if err := c.playBrowserStation(ctx, s, &p, browser.StationID(testStationUUID), true); err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Entries) != 1 || p.Entries[0].Status != StatusPlay || p.Entries[0].Name != "Jazz FM" {
-		t.Fatalf("play entries = %+v, want one playing station Jazz FM", p.Entries)
-	}
 
-	last := serveBrowse(t, c, rd, url.Values{"by": {"last"}, "term": {"none"}})
-	if got := entryNames(last); !reflect.DeepEqual(got, []string{"Jazz FM"}) {
-		t.Errorf("last stations = %v, want [Jazz FM]", got)
+	recent, err := c.Serve(ctx, rd, Request{Path: "/recent", Query: url.Values{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := entryNames(recent); !reflect.DeepEqual(got, []string{"Jazz FM", "Own FM"}) {
+		t.Fatalf("recent = %v, want the Radio-Browser station (played last) and then the own station", got)
+	}
+	if recent.Entries[0].ID != browser.StationID(testStationUUID) || recent.Entries[1].ID != strconv.Itoa(own.ID) {
+		t.Errorf("recent IDs = %q, %q; want the Radio-Browser ID and the item ID", recent.Entries[0].ID, recent.Entries[1].ID)
+	}
+	for _, e := range recent.Entries {
+		if e.Kind != KindStation || e.Status != StatusInfo {
+			t.Errorf("recent entry %q: kind %v status %v, want an info station", e.Name, e.Kind, e.Status)
+		}
 	}
 }
 
@@ -243,4 +264,22 @@ func TestSearchUsesItemIDsAndEpisodeIDs(t *testing.T) {
 			t.Errorf("search %q = %+v, want the not-found directory", value, p.Entries)
 		}
 	}
+}
+
+// The start page offers Recent, which links to the recent streams, and Radio-Browser has no last stations menu.
+func TestStartPageOffersRecent(t *testing.T) {
+	c, rd := newTestCore(t, fakeRadioBrowser())
+	p, err := c.Serve(context.Background(), rd, Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range p.Entries {
+		if e.Name == "Recent" {
+			if !strings.HasSuffix(e.URL, "recent") {
+				t.Errorf("Recent links to %q, want the recent page", e.URL)
+			}
+			return
+		}
+	}
+	t.Fatalf("start page = %v, want Recent", entryNames(p))
 }

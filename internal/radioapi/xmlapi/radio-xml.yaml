@@ -67,7 +67,7 @@ paths:
       summary: Radio-Browser directory
       description: |
         Browses the Radio-Browser directory by language, tag, country, top
-        clicks or top votes, or lists the last stations of the radio. Results
+        clicks or top votes. Results
         are paged with offset.
       parameters:
         - $ref: '#/components/parameters/Dlang'
@@ -75,6 +75,20 @@ paths:
         - $ref: '#/components/parameters/Term'
         - $ref: '#/components/parameters/Offset'
         - $ref: '#/components/parameters/Play'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /recent:
+    get:
+      operationId: radioRecent
+      summary: Recently played stations, podcasts and Radio-Browser stations
+      description: |
+        The last streams of the radio, newest first: its stations and podcasts
+        that were played, and the Radio-Browser stations. A podcast opens its
+        episodes, the others play.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
       responses:
         '200':
           $ref: '#/components/responses/ListOfItems'

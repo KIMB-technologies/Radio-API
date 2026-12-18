@@ -5,7 +5,8 @@ import (
 	"database/sql"
 )
 
-// browserLastMax is how many Radio-Browser stations a radio keeps in its last streams.
+// browserLastMax is how many last streams a radio keeps in all: Radio-Browser stations and its own
+// stations and podcasts share this one quota. Adding a last stream removes the least recently played ones above it.
 const browserLastMax = 40
 
 // browserKnownMax is how many Radio-Browser stations are kept in radio_browser_known. Above it, the stations
@@ -46,7 +47,7 @@ func (s *Store) UpsertBrowserStations(ctx context.Context, stations []BrowserSta
 }
 
 // AddLastStream records that radioID played the cached Radio-Browser station uuid at playedAt.
-// A station played again moves to the front. Only the newest browserLastMax Radio-Browser entries are kept.
+// A station played again moves to the front. The last streams of the radio are trimmed to browserLastMax.
 func (s *Store) AddLastStream(ctx context.Context, radioID int, uuid string, playedAt int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -63,14 +64,20 @@ func (s *Store) AddLastStream(ctx context.Context, radioID int, uuid string, pla
 		radioID, uuid, playedAt); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM last_streams WHERE radio_id = ? AND browser_uuid IS NOT NULL AND browser_uuid NOT IN (
-			SELECT browser_uuid FROM last_streams WHERE radio_id = ? AND browser_uuid IS NOT NULL
-			ORDER BY played_at DESC, browser_uuid DESC LIMIT ?)`,
-		radioID, radioID, browserLastMax); err != nil {
+	if err := trimLastStreams(ctx, tx, radioID); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// trimLastStreams removes the last streams of radioID above browserLastMax, least recently played first.
+// It runs on every add, so the quota covers Radio-Browser stations and own items together.
+func trimLastStreams(ctx context.Context, tx *sql.Tx, radioID int) error {
+	_, err := tx.ExecContext(ctx,
+		`DELETE FROM last_streams WHERE radio_id = ? AND rowid NOT IN (
+			SELECT rowid FROM last_streams WHERE radio_id = ? ORDER BY played_at DESC, rowid DESC LIMIT ?)`,
+		radioID, radioID, browserLastMax)
+	return err
 }
 
 // AddLastItemStream records that radioID played its own station or podcast item itemID at playedAt.
@@ -99,21 +106,64 @@ func (s *Store) AddLastItemStream(ctx context.Context, radioID, itemID int, play
 		radioID, itemID, playedAt); err != nil {
 		return err
 	}
+	if err := trimLastStreams(ctx, tx, radioID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
-// ListLastStreams returns the Radio-Browser stations radioID played, newest first.
-func (s *Store) ListLastStreams(ctx context.Context, radioID int) ([]BrowserStation, error) {
+// RecentStream is one of the last streams of a radio: a station or podcast of the radio (Item), or a
+// Radio-Browser station (Browser). Exactly one of the two is set.
+type RecentStream struct {
+	PlayedAt int64
+	Item     *Item
+	Browser  *BrowserStation
+}
+
+// ListLastStreams returns the last streams of radioID, newest first: its stations and podcasts and the
+// Radio-Browser stations it played.
+func (s *Store) ListLastStreams(ctx context.Context, radioID int) ([]RecentStream, error) {
 	if err := requireRadio(ctx, s.db, radioID); err != nil {
 		return nil, err
 	}
 	return queryAll(ctx, s.db,
-		`SELECT k.uuid, k.name, k.url, k.logo, k.description, k.fetched_at
-		 FROM last_streams l JOIN radio_browser_known k ON k.uuid = l.browser_uuid
-		 WHERE l.radio_id = ? ORDER BY l.played_at DESC, k.uuid DESC`,
-		func(r *sql.Rows) (BrowserStation, error) {
-			var b BrowserStation
-			err := r.Scan(&b.UUID, &b.Name, &b.URL, &b.Logo, &b.Description, &b.FetchedAt)
-			return b, err
+		`SELECT l.played_at,
+			i.id, COALESCE(i.radio_id, 0), COALESCE(i.kind, ''), COALESCE(i.name, ''), COALESCE(i.description, ''),
+			COALESCE(i.logo, ''), COALESCE(i.url, ''), COALESCE(i.type, ''), COALESCE(i.final_url, 0),
+			COALESCE(i.proxy, 0), i.category_id,
+			k.uuid, COALESCE(k.name, ''), COALESCE(k.url, ''), COALESCE(k.logo, ''), COALESCE(k.description, ''),
+			COALESCE(k.fetched_at, 0)
+		 FROM last_streams l
+		 LEFT JOIN items i ON i.id = l.item_id
+		 LEFT JOIN radio_browser_known k ON k.uuid = l.browser_uuid
+		 WHERE l.radio_id = ? ORDER BY l.played_at DESC, l.rowid DESC`,
+		func(r *sql.Rows) (RecentStream, error) {
+			var (
+				rs     RecentStream
+				itemID sql.NullInt64
+				catID  sql.NullInt64
+				uuid   sql.NullString
+				it     Item
+				b      BrowserStation
+			)
+			err := r.Scan(&rs.PlayedAt,
+				&itemID, &it.RadioID, &it.Kind, &it.Name, &it.Description, &it.Logo, &it.URL, &it.Type,
+				&it.FinalURL, &it.Proxy, &catID,
+				&uuid, &b.Name, &b.URL, &b.Logo, &b.Description, &b.FetchedAt)
+			if err != nil {
+				return RecentStream{}, err
+			}
+			if itemID.Valid {
+				it.ID = int(itemID.Int64)
+				if catID.Valid {
+					c := int(catID.Int64)
+					it.CategoryID = &c
+				}
+				rs.Item = &it
+				return rs, nil
+			}
+			b.UUID = uuid.String
+			rs.Browser = &b
+			return rs, nil
 		}, radioID)
 }

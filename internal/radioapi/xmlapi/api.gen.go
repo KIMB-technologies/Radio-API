@@ -131,6 +131,12 @@ type RadioBrowseParams struct {
 	Play *Play `form:"play,omitempty" json:"play,omitempty"`
 }
 
+// RadioRecentParams defines parameters for RadioRecent.
+type RadioRecentParams struct {
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// RadioStart Start page of the radio
@@ -142,6 +148,9 @@ type ServerInterface interface {
 	// RadioBrowse Radio-Browser directory
 	// (GET /radio-browser)
 	RadioBrowse(w http.ResponseWriter, r *http.Request, params RadioBrowseParams)
+	// RadioRecent Recently played stations, podcasts and Radio-Browser stations
+	// (GET /recent)
+	RadioRecent(w http.ResponseWriter, r *http.Request, params RadioRecentParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -525,6 +534,39 @@ func (siw *ServerInterfaceWrapper) RadioBrowse(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RadioRecent operation middleware
+func (siw *ServerInterfaceWrapper) RadioRecent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioRecentParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioRecent(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -648,6 +690,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/{$}", wrapper.RadioStart)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/list", wrapper.RadioList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/radio-browser", wrapper.RadioBrowse)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recent", wrapper.RadioRecent)
 
 	return m
 }

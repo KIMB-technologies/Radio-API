@@ -57,6 +57,11 @@ func (s server) RadioList(w http.ResponseWriter, r *http.Request, _ RadioListPar
 	s.core.Respond(w, r, format)
 }
 
+// RadioRecent answers GET /recent with the last streams of the radio.
+func (s server) RadioRecent(w http.ResponseWriter, r *http.Request, _ RadioRecentParams) {
+	s.core.Respond(w, r, format)
+}
+
 // RadioBrowse answers GET /radio-browser with the Radio-Browser directory.
 func (s server) RadioBrowse(w http.ResponseWriter, r *http.Request, _ RadioBrowseParams) {
 	s.core.Respond(w, r, format)

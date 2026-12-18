@@ -241,6 +241,11 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	if err != nil || first.Stream.URL != p.Feed.Episodes[0].URL || first.Number != 1 {
 		t.Fatalf("play episode 1 = %+v, %v", first, err)
 	}
+	// the podcast is the last stream of the radio
+	recent, err := f.svc.LastStreams(f.ctx, rd)
+	if err != nil || len(recent) != 1 || recent[0].Item == nil || recent[0].Item.ID != show.ID {
+		t.Fatalf("last streams after an episode = %+v, %v; want the podcast", recent, err)
+	}
 	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -304,12 +309,12 @@ func TestBrowserAnswersAreCachedAndPlayRecordsLastStream(t *testing.T) {
 		t.Fatalf("play browser station = %+v, %v", st, err)
 	}
 	last, err := f.svc.LastStreams(f.ctx, rd)
-	if err != nil || len(last) != 1 || last[0].UUID != browser.StationID(jazzUUID) {
+	if err != nil || len(last) != 1 || last[0].Browser == nil || last[0].Browser.UUID != browser.StationID(jazzUUID) {
 		t.Fatalf("last streams = %+v, %v; want the jazz station", last, err)
 	}
 }
 
-func TestRecordStreamForItemsAndRejectsForeignItems(t *testing.T) {
+func TestPlayingOwnStationRecordsLastStream(t *testing.T) {
 	f := newFixture(t)
 	rd := f.claimed(f.owner, "3333333333333333333333333333333c")
 	other := f.claimed(f.outsider, "4444444444444444444444444444444d")
@@ -320,14 +325,29 @@ func TestRecordStreamForItemsAndRejectsForeignItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.RecordStream(f.ctx, rd, StreamRef{ItemID: it.ID}, 1); err != nil {
-		t.Fatalf("record own item: %v", err)
+	if _, _, err := f.svc.PlayItem(f.ctx, rd, it.ID); err != nil {
+		t.Fatalf("play own station: %v", err)
 	}
-	if err := f.svc.RecordStream(f.ctx, other, StreamRef{ItemID: it.ID}, 2); !errors.Is(err, ErrNotFound) {
-		t.Errorf("record item of another radio: err = %v, want ErrNotFound", err)
+	last, err := f.svc.LastStreams(f.ctx, rd)
+	if err != nil || len(last) != 1 || last[0].Item == nil || last[0].Item.ID != it.ID {
+		t.Fatalf("last streams = %+v, %v; want the station", last, err)
 	}
-	if err := f.svc.RecordStream(f.ctx, rd, StreamRef{}, 3); err == nil {
-		t.Error("record without item or UUID: expected an error")
+	if _, _, err := f.svc.PlayItem(f.ctx, other, it.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("play item of another radio: err = %v, want ErrNotFound", err)
+	}
+
+	// a Nextcloud station cannot be played, so it is not recorded
+	nc, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindStation, Type: NextcloudType, Name: "NC", URL: "http://stream.test/nc.mp3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("play Nextcloud station: err = %v, want ErrUnsupported", err)
+	}
+	if last, _ := f.svc.LastStreams(f.ctx, rd); len(last) != 1 {
+		t.Errorf("last streams = %d after a Nextcloud play, want 1", len(last))
 	}
 }
 

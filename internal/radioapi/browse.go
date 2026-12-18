@@ -21,7 +21,6 @@ var browseMenus = []struct{ name, by string }{
 	{"Countries", "countries"},
 	{"Top Click", "topclick"},
 	{"Top Vote", "topvote"},
-	{"My Last", "last"},
 }
 
 // browseLink returns the URL of a Radio-Browser page (legacy browseUrl).
@@ -79,8 +78,6 @@ func (c *Core) browseMenu(ctx context.Context, s session, p *Page, by string, of
 	p.Prev = browseLink(t, "none", "none", 0)
 
 	switch by {
-	case "last":
-		return c.browseLast(ctx, s, p)
 	case "languages", "tags", "countries", "topclick", "topvote":
 	default:
 		p.addDir("Invalid request!", t.URL("?go=initial"))
@@ -117,23 +114,6 @@ func (c *Core) browseMenu(ctx context.Context, s session, p *Page, by string, of
 		}
 	}
 	paginate(p, by, "none", offset)
-	return nil
-}
-
-// browseLast lists the stations the radio played last, newest first. It has no pagination.
-func (c *Core) browseLast(ctx context.Context, s session, p *Page) error {
-	t := p.Text
-	list, err := c.svc.LastStreams(ctx, s.radio)
-	if err != nil {
-		return err
-	}
-	if len(list) == 0 {
-		p.addDir("You do not have last stations.", browseLink(t, "none", "none", 0))
-		return nil
-	}
-	for i, st := range list {
-		p.add(stationEntry(browser.StationID(st.UUID), st.Name, st.URL, StatusInfo, "", "", num(i+1), false))
-	}
 	return nil
 }
 

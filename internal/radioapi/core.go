@@ -59,6 +59,7 @@ const (
 	routeStart route = iota
 	routeIndex
 	routeList
+	routeRecent
 	routeSearch
 	routeBrowse
 	routeToggle
@@ -77,6 +78,8 @@ func dispatch(req Request) route {
 		return routeToggle
 	case req.Path == "/list":
 		return routeList
+	case req.Path == "/recent":
+		return routeRecent
 	case req.JSON && req.Path == "":
 		return routeIndex
 	}
@@ -98,6 +101,8 @@ func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, er
 		err = c.browse(ctx, s, &p, q.Get("by"), q.Get("term"), offsetOf(q.Get("offset")))
 	case routeToggle:
 		c.toggle(ctx, s, &p, q.Get("toggleUnRead"))
+	case routeRecent:
+		err = c.recent(ctx, s, &p)
 	case routeList:
 		err = c.list(ctx, s, &p, q)
 	case routeIndex:
@@ -117,13 +122,17 @@ type session struct {
 	radio store.Radio
 }
 
-// macQuery is the mac parameter of the stream links, as the legacy app sends it. A JSON radio has no MAC:
-// its links have no parameter, and the radio identifies itself with its RID in the Authorization header.
-func (s session) macQuery() string {
-	if s.radio.MAC == nil {
-		return ""
+// radioParam is the identity parameter of the stream links. Old radios get mac, as the legacy app sent it.
+// A JSON radio has no MAC and does not send its Authorization header to audio streams, so its links carry
+// rid instead.
+func (s session) radioParam() string {
+	switch {
+	case s.radio.MAC != nil:
+		return "&mac=" + *s.radio.MAC
+	case s.radio.RID != nil:
+		return "&rid=" + *s.radio.RID
 	}
-	return "&mac=" + *s.radio.MAC
+	return ""
 }
 
 const (
@@ -211,6 +220,13 @@ func (cg catalog) list(tid int, cat *string) []listed {
 	return out
 }
 
+// uncategorized returns the items of a type (0 for any) without a category. The root of a type lists these;
+// the items of a category are listed only in that category, as in the legacy listDirectory.
+func (cg catalog) uncategorized(tid int) []listed {
+	none := ""
+	return cg.list(tid, &none)
+}
+
 // categories returns the distinct category names of a type (0 for any), in order of first use.
 func (cg catalog) categories(tid int) []string {
 	var out []string
@@ -243,12 +259,45 @@ func (c *Core) start(ctx context.Context, s session, p *Page) error {
 	p.Self, p.Title = t.URL("index?go=initial"), "List"
 	p.add(dirEntry("Radio", t.URL("list?tid=1"), false, "", false))
 	p.add(dirEntry("Podcast", t.URL("list?tid=3"), false, "", false))
+	p.addDir("Recent", t.URL("recent"))
 	p.addDir("Radio-Browser", browseLink(t, "none", "none", 0))
 	p.add(dirEntry("GUI-Code: "+s.radio.Code, t.URL("?go=initial"), true, "", false))
 	for _, name := range cg.categories(0) {
 		if cg.favorite[name] {
 			p.add(dirEntry(name, t.URL("list?cat="+rawURLEncode(name)), false, "", true))
 		}
+	}
+	return nil
+}
+
+// recent lists the last streams of the radio, newest first: a station plays, a podcast opens its episodes and
+// a Radio-Browser station plays. The entries keep the recency order.
+func (c *Core) recent(ctx context.Context, s session, p *Page) error {
+	t := p.Text
+	p.Self, p.Title = t.URL("recent"), "Recent"
+	p.Prev = t.URL("?go=initial")
+	list, err := c.svc.LastStreams(ctx, s.radio)
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		p.addDir("You do not have recent streams.", t.URL("?go=initial"))
+		return nil
+	}
+	for i, rs := range list {
+		order := fmt.Sprintf("%05d", i+1)
+		var e Entry
+		switch {
+		case rs.Browser != nil:
+			e = stationEntry(browser.StationID(rs.Browser.UUID), rs.Browser.Name, rs.Browser.URL, StatusInfo, "", "", order, false)
+		case rs.Item.Kind == store.KindPodcast:
+			id := num(rs.Item.ID)
+			e = podcastEntry(id, rs.Item.Name, t.URL("list?tid=3&id="+id), order, false)
+		default:
+			e = station(t, s, listed{item: *rs.Item}, StatusInfo, false)
+		}
+		e.Key = sortKey("re", order, false)
+		p.add(e)
 	}
 	return nil
 }
@@ -312,7 +361,11 @@ func (c *Core) directory(s session, p *Page, cg catalog, tid *int, cat *string) 
 	if tid != nil {
 		filter = *tid
 	}
-	for _, l := range cg.list(filter, cat) {
+	items := cg.uncategorized(filter)
+	if cat != nil {
+		items = cg.list(filter, cat)
+	}
+	for _, l := range items {
 		if l.item.Kind == store.KindPodcast {
 			id := num(l.item.ID)
 			p.add(podcastEntry(id, l.item.Name, t.URL("list?tid=3&id="+id), "", cg.favorite[l.category]))
@@ -395,6 +448,12 @@ func (c *Core) search(ctx context.Context, s session, p *Page, searchType, searc
 			}
 			if l, ok := cg.find(id); ok && l.item.Kind == store.KindStation {
 				p.Self, p.Title = self, "Play Stream"
+				// a station that plays is recorded as a last stream; its stream comes from the entry below
+				if play {
+					if _, _, err := c.svc.PlayItem(ctx, s.radio, id); err != nil && !errors.Is(err, service.ErrUnsupported) {
+						return err
+					}
+				}
 				return c.playItem(s, p, l, cg.favorite[l.category], play)
 			}
 		}
@@ -488,7 +547,7 @@ func station(t Text, s session, l listed, status Status, fav bool) Entry {
 // stationURL is the stream URL of a station: stream.php for proxied items, else the item URL.
 func stationURL(t Text, s session, it store.Item) string {
 	if it.Proxy {
-		return t.URL(fmt.Sprintf("stream.php?id=%d%s", it.ID, s.macQuery()))
+		return t.URL(fmt.Sprintf("stream.php?id=%d%s", it.ID, s.radioParam()))
 	}
 	return it.URL
 }
@@ -503,7 +562,7 @@ func streamOf(it store.Item, episodeURL string) service.Stream {
 // keeps the raw URL.
 func (c *Core) episodeLink(ctx context.Context, t Text, s session, pid string, eid int, st service.Stream, sloppy bool) string {
 	if st.Proxy {
-		return t.URL(fmt.Sprintf("stream.php?id=%s&eid=%d%s", pid, eid, s.macQuery()))
+		return t.URL(fmt.Sprintf("stream.php?id=%s&eid=%d%s", pid, eid, s.radioParam()))
 	}
 	if st.Resolve && !sloppy {
 		final, err := c.svc.FinalURL(ctx, st.URL)
