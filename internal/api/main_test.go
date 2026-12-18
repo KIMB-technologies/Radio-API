@@ -1,14 +1,52 @@
 package api
 
 import (
+	"net/http"
 	"os"
 	"testing"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/auth"
+	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/service"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // TestMain lowers the PBKDF2 work factor: the tests log in many times, and the real count takes about 0.3 s per hash.
 func TestMain(m *testing.M) {
 	auth.SetTestIterations(1000)
 	os.Exit(m.Run())
+}
+
+// testOptions are the settings of a test server. The shared dependencies are built from them as
+// cmd/radio-api builds them in production.
+type testOptions struct {
+	TokenExpire     time.Duration
+	AllowRegister   bool
+	ProxyLocalRange bool
+	CacheExpire     time.Duration
+	RadioSpecs      map[string][]byte
+}
+
+// newTestServer returns the JSON API on st with a clock that now reports.
+func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Handler {
+	client := outbound.NewClient(o.ProxyLocalRange)
+	svc := service.New(service.Options{
+		Store:       st,
+		Client:      client,
+		Podcasts:    podcast.NewLoader(client, o.CacheExpire),
+		Browser:     browser.New(client),
+		Tracker:     playback.NewTracker(st, now),
+		CacheExpire: o.CacheExpire,
+		Now:         now,
+	})
+	return newServer(st, svc, Options{
+		TokenExpire:   o.TokenExpire,
+		AllowRegister: o.AllowRegister,
+		Client:        client,
+		RadioSpecs:    o.RadioSpecs,
+	}, now)
 }

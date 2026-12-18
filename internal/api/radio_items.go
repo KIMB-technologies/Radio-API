@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -22,11 +21,7 @@ func (s *Server) ownRadioUser(w http.ResponseWriter, r *http.Request, id int) (s
 	if !ok {
 		return store.Radio{}, store.User{}, false
 	}
-	rd, err := s.store.GetRadio(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && !user.IsAdmin && (rd.UserID == nil || *rd.UserID != user.ID)) {
-		writeError(w, http.StatusNotFound, "not found")
-		return store.Radio{}, store.User{}, false
-	}
+	rd, err := s.svc.UserRadio(r.Context(), user, id)
 	if err != nil {
 		writeStoreError(w, err)
 		return store.Radio{}, store.User{}, false
@@ -89,7 +84,7 @@ func (s *Server) ListCategories(w http.ResponseWriter, r *http.Request, id Id) {
 	if !ok {
 		return
 	}
-	list, err := s.store.ListCategories(r.Context(), rd.ID)
+	list, err := s.svc.Categories(r.Context(), rd)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -111,7 +106,7 @@ func (s *Server) CreateCategory(w http.ResponseWriter, r *http.Request, id Id) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	c, err := s.store.CreateCategory(r.Context(), rd.ID, body.Name, derefBool(body.Favorite))
+	c, err := s.svc.CreateCategory(r.Context(), rd, body.Name, derefBool(body.Favorite))
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -129,7 +124,7 @@ func (s *Server) UpdateCategory(w http.ResponseWriter, r *http.Request, id Id, c
 	if !readJSON(w, r, &body) {
 		return
 	}
-	c, err := s.store.UpdateCategory(r.Context(), rd.ID, categoryId, body.Name, derefBool(body.Favorite))
+	c, err := s.svc.UpdateCategory(r.Context(), rd, categoryId, body.Name, derefBool(body.Favorite))
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -143,26 +138,11 @@ func (s *Server) DeleteCategory(w http.ResponseWriter, r *http.Request, id Id, c
 	if !ok {
 		return
 	}
-	if err := s.store.DeleteCategory(r.Context(), rd.ID, categoryId); err != nil {
+	if err := s.svc.DeleteCategory(r.Context(), rd, categoryId); err != nil {
 		writeStoreError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// ownItems answers 409 and returns false if rd uses the stations and podcasts of another radio, which
-// cannot be changed through rd.
-func (s *Server) ownItems(w http.ResponseWriter, r *http.Request, rd store.Radio) bool {
-	target, err := s.store.GetMergeTarget(r.Context(), rd.ID)
-	if err != nil {
-		writeStoreError(w, err)
-		return false
-	}
-	if target != nil {
-		writeError(w, http.StatusConflict, "radio uses the stations and podcasts of another radio")
-		return false
-	}
-	return true
 }
 
 // ListItems returns the stations and podcasts of a radio, optionally only of one kind.
@@ -175,17 +155,7 @@ func (s *Server) ListItems(w http.ResponseWriter, r *http.Request, id Id, params
 	if params.Kind != nil {
 		kind = string(*params.Kind)
 	}
-	if kind != "" && kind != store.KindStation && kind != store.KindPodcast {
-		writeError(w, http.StatusBadRequest, "kind must be station or podcast")
-		return
-	}
-	key, err := s.stateRadioID(r.Context(), rd)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	s.touch(r.Context(), key, "")
-	list, err := s.store.ListItems(r.Context(), key, kind)
+	list, err := s.svc.Items(r.Context(), rd, kind)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -207,10 +177,7 @@ func (s *Server) CreateItem(w http.ResponseWriter, r *http.Request, id Id) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if !s.ownItems(w, r, rd) {
-		return
-	}
-	it, err := s.store.CreateItem(r.Context(), rd.ID, itemInputFrom(body))
+	it, err := s.svc.CreateItem(r.Context(), rd, itemInputFrom(body))
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -224,12 +191,7 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, id Id, itemId I
 	if !ok {
 		return
 	}
-	content, err := s.stateRadioID(r.Context(), rd)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	it, err := s.store.GetItem(r.Context(), content, itemId)
+	it, err := s.svc.Item(r.Context(), rd, itemId)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -247,10 +209,7 @@ func (s *Server) UpdateItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if !s.ownItems(w, r, rd) {
-		return
-	}
-	it, err := s.store.UpdateItem(r.Context(), rd.ID, itemId, itemInputFrom(body))
+	it, err := s.svc.UpdateItem(r.Context(), rd, itemId, itemInputFrom(body))
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -264,10 +223,7 @@ func (s *Server) DeleteItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 	if !ok {
 		return
 	}
-	if !s.ownItems(w, r, rd) {
-		return
-	}
-	if err := s.store.DeleteItem(r.Context(), rd.ID, itemId); err != nil {
+	if err := s.svc.DeleteItem(r.Context(), rd, itemId); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -276,7 +232,7 @@ func (s *Server) DeleteItem(w http.ResponseWriter, r *http.Request, id Id, itemI
 
 // mergeStatus returns the merge state of rd: the target radio's ID and GUI code, or nulls if rd uses its own items.
 func (s *Server) mergeStatus(ctx context.Context, rd store.Radio) (MergeStatus, error) {
-	target, err := s.store.GetMergeTarget(ctx, rd.ID)
+	target, err := s.svc.Merge(ctx, rd)
 	if err != nil {
 		return MergeStatus{}, err
 	}
@@ -311,11 +267,7 @@ func (s *Server) SetMerge(w http.ResponseWriter, r *http.Request, id Id) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	var owner *int
-	if !user.IsAdmin {
-		owner = &user.ID
-	}
-	if err := s.store.SetMergeTarget(r.Context(), rd.ID, body.TargetCode, owner); err != nil {
+	if err := s.svc.SetMerge(r.Context(), rd, body.TargetCode, user); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -333,7 +285,7 @@ func (s *Server) DeleteMerge(w http.ResponseWriter, r *http.Request, id Id) {
 	if !ok {
 		return
 	}
-	if err := s.store.DeleteMergeTarget(r.Context(), rd.ID); err != nil {
+	if err := s.svc.DeleteMerge(r.Context(), rd); err != nil {
 		writeStoreError(w, err)
 		return
 	}

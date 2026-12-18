@@ -39,8 +39,8 @@ type Entry struct {
 	// The prefix "A" marks favorites, "z" the last entry of a directory.
 	Key string
 
-	ID        string // station (numeric or 32 hex) or podcast (numeric) ID
-	PodcastID int    // episode: podcast ID
+	ID        string // station (numeric item ID or 32 hex Radio-Browser ID) or podcast (numeric item ID)
+	PodcastID string // episode: podcast item ID
 	EpisodeID int    // episode: 1-based episode number
 
 	Name    string // directory, station or podcast name; for episodes the podcast name
@@ -110,15 +110,15 @@ func stationEntry(id, name, url string, status Status, desc, logo, order string,
 	}
 }
 
-func podcastEntry(id int, name, url, order string, fav bool) Entry {
+func podcastEntry(id, name, url, order string, fav bool) Entry {
 	return Entry{
-		Kind: KindPodcast, ID: num(id), Name: name, URL: url,
+		Kind: KindPodcast, ID: id, Name: name, URL: url,
 		Key: sortKey("pod", sortOr(order, name), fav),
 	}
 }
 
 // episodeEntry sorts unread episodes first, then by podcast and episode number.
-func episodeEntry(podcastID, episodeID int, podcast, title, url, desc, logo string, top bool, status Status) Entry {
+func episodeEntry(podcastID string, episodeID int, podcast, title, url, desc, logo string, top bool, status Status) Entry {
 	prefix := "epZ"
 	if top {
 		prefix = "epA"
@@ -126,7 +126,7 @@ func episodeEntry(podcastID, episodeID int, podcast, title, url, desc, logo stri
 	return Entry{
 		Kind: KindEpisode, Status: status, PodcastID: podcastID, EpisodeID: episodeID,
 		Name: podcast, Title: title, URL: url, Desc: desc, Logo: logo, Top: top,
-		Key: sortKey(prefix, fmt.Sprintf("%d==%d", podcastID, episodeID), false),
+		Key: sortKey(prefix, fmt.Sprintf("%s==%d", podcastID, episodeID), false),
 	}
 }
 

@@ -1,19 +1,21 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
 )
 
-// TestEpisodeFinishedFollowsPlayback checks the started/finished rules of the legacy UnRead class:
-// a played episode becomes finished when no other request of the radio comes in within two minutes.
+// TestEpisodeFinishedFollowsPlayback checks the started/finished rules of the legacy UnRead class: a played
+// episode is finished, and reverted to unread when its podcast's episode list is shown, or when another
+// episode of the podcast is played, within two minutes. Other requests leave it finished.
 func TestEpisodeFinishedFollowsPlayback(t *testing.T) {
 	f := newFixture(t)
 	adminToken := f.login(adminUser, adminPW)
 	radio := f.createRadio(adminToken, mac1, rid1, nil)
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true, CacheExpire: time.Minute},
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true, CacheExpire: time.Minute},
 		func() time.Time { return f.now })
 	srv := audioServer(t)
 
@@ -57,15 +59,37 @@ func TestEpisodeFinishedFollowsPlayback(t *testing.T) {
 	f.now = f.now.Add(90 * time.Second)
 	check("replay keeps first window", finished(), []bool{true, true})
 
-	// Another request within the window of a played episode reverts it to unread.
+	// A station play does not revert a started episode; the store shows the state without a list request.
+	storeFinished := func(url string) bool {
+		t.Helper()
+		done, err := f.st.IsFinished(context.Background(), radio.Id, url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return done
+	}
 	f.expect(f.do("PUT", episodes+"/1/finished", adminToken, EpisodeFinished{Finished: false}), http.StatusNoContent)
 	play(1)
 	f.expect(f.do("GET", base+"/items/"+itoa(station.Id)+"/play", adminToken, nil), http.StatusFound)
-	f.now = f.now.Add(3 * time.Minute)
-	check("other request reverts", finished(), []bool{false, true})
+	if !storeFinished(srv.URL + "/a.mp3") {
+		t.Fatal("a station play reverted the started episode")
+	}
+
+	// Showing the episode list of the podcast reverts its started episode to unread.
+	check("list reverts started episode", finished(), []bool{false, true})
+
+	// Playing another episode of the same podcast within the window reverts the started one. An episode that
+	// is read already is not started, so episode 2 is set to unread first.
+	f.expect(f.do("PUT", episodes+"/2/finished", adminToken, EpisodeFinished{Finished: false}), http.StatusNoContent)
+	play(1)
+	play(2)
+	if storeFinished(srv.URL+"/a.mp3") || !storeFinished(srv.URL+"/b.mp3") {
+		t.Fatal("playing episode 2 did not revert episode 1")
+	}
+	check("list reverts episode 2", finished(), []bool{false, false})
 
 	// A manual change within the window is kept and does not revert.
 	play(1)
 	f.expect(f.do("PUT", episodes+"/1/finished", adminToken, EpisodeFinished{Finished: true}), http.StatusNoContent)
-	check("manual change kept", finished(), []bool{true, true})
+	check("manual change kept", finished(), []bool{true, false})
 }

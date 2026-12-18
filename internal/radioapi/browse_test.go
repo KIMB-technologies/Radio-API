@@ -2,6 +2,7 @@ package radioapi
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,10 +16,18 @@ import (
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 const testStationUUID = "11111111-2222-3333-4444-555555555555"
+
+// testFeedXML is a podcast feed with two episodes; the two %s are the enclosure URLs.
+const testFeedXML = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>My Show</title>
+<item><title>First</title><enclosure url="%s" type="audio/mpeg"/></item>
+<item><title>Second</title><enclosure url="%s" type="audio/mpeg"/></item>
+</channel></rss>`
 
 // fakeRadioBrowser answers the Radio-Browser paths used by the browse tests.
 func fakeRadioBrowser() http.HandlerFunc {
@@ -30,6 +39,9 @@ func fakeRadioBrowser() http.HandlerFunc {
 			_, _ = io.WriteString(w, `[{"name":"Germany","iso_3166_1":"DE"}]`)
 		case "/json/stations/bytagexact/jazz", "/json/stations/byuuid":
 			_, _ = io.WriteString(w, station)
+		case "/feed.xml":
+			base := "http://" + r.Host
+			_, _ = fmt.Fprintf(w, testFeedXML, base+"/a.mp3", base+"/b.mp3")
 		default:
 			if strings.HasPrefix(r.URL.Path, "/json/url/") {
 				_, _ = io.WriteString(w, "{}")
@@ -40,9 +52,16 @@ func fakeRadioBrowser() http.HandlerFunc {
 	}
 }
 
-// newTestCore returns a Core with a temporary store, a fake Radio-Browser server
-// and a radio with the legacy MAC and RID.
+// newTestCore is newTestEnv without the store.
 func newTestCore(t *testing.T, browserHandler http.HandlerFunc) (*Core, store.Radio) {
+	t.Helper()
+	c, _, rd := newTestEnv(t, browserHandler)
+	return c, rd
+}
+
+// newTestEnv returns a Core with a temporary store, a fake Radio-Browser server
+// and a radio with the legacy MAC and RID.
+func newTestEnv(t *testing.T, browserHandler http.HandlerFunc) (*Core, *store.Store, store.Radio) {
 	t.Helper()
 	srv := httptest.NewServer(browserHandler)
 	t.Cleanup(srv.Close)
@@ -64,15 +83,16 @@ func newTestCore(t *testing.T, browserHandler http.HandlerFunc) (*Core, store.Ra
 	}
 
 	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
-	c := New(Options{
-		Store:    st,
-		Tracker:  playback.NewTracker(st, now),
-		Podcasts: podcast.NewLoader(srv.Client(), time.Minute),
-		Browser:  browser.New(srv.Client()),
-		Client:   srv.Client(),
-		Now:      now,
+	svc := service.New(service.Options{
+		Store:       st,
+		Client:      srv.Client(),
+		Podcasts:    podcast.NewLoader(srv.Client(), time.Minute),
+		Browser:     browser.New(srv.Client()),
+		Tracker:     playback.NewTracker(st, now),
+		CacheExpire: time.Minute,
+		Now:         now,
 	})
-	return c, rd
+	return New(Options{Service: svc}), st, rd
 }
 
 // serveBrowse answers a Radio-Browser request with the given GET parameters.
@@ -144,11 +164,7 @@ func TestBrowseTagStationsAndPagination(t *testing.T) {
 func TestPlayBrowserStationAndLastList(t *testing.T) {
 	c, rd := newTestCore(t, fakeRadioBrowser())
 	ctx := context.Background()
-	key, err := c.store.ContentRadioID(ctx, rd.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := session{radio: rd, key: key}
+	s := session{radio: rd}
 
 	p := newPage(Text{})
 	if err := c.playBrowserStation(ctx, s, &p, browser.StationID(testStationUUID), true); err != nil {
@@ -167,16 +183,64 @@ func TestPlayBrowserStationAndLastList(t *testing.T) {
 func TestPlayBrowserStationInvalidID(t *testing.T) {
 	c, rd := newTestCore(t, fakeRadioBrowser())
 	ctx := context.Background()
-	key, err := c.store.ContentRadioID(ctx, rd.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	p := newPage(Text{})
-	if err := c.playBrowserStation(ctx, session{radio: rd, key: key}, &p, "nonsense", true); err != nil {
+	if err := c.playBrowserStation(ctx, session{radio: rd}, &p, "nonsense", true); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Entries) != 1 || p.Entries[0].Name != "Unable to find station by ID!" {
 		t.Fatalf("entries = %+v, want the invalid-ID directory", p.Entries)
+	}
+}
+
+// TestSearchUsesItemIDsAndEpisodeIDs checks the ID scheme: stations and podcasts are found by their item
+// ID, episodes by "<podcast ID>X<episode number>", and an unknown ID or a podcast ID as station is an error.
+func TestSearchUsesItemIDsAndEpisodeIDs(t *testing.T) {
+	c, st, rd := newTestEnv(t, fakeRadioBrowser())
+	ctx := context.Background()
+
+	station, err := st.CreateItem(ctx, rd.ID, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Test FM", URL: "http://stream.test/test.mp3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	podcast, err := st.CreateItem(ctx, rd.ID, store.ItemInput{
+		Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: browser.DefaultURL + "/feed.xml",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if station.ID < 1000 || podcast.ID <= station.ID {
+		t.Fatalf("item IDs = %d, %d; want increasing IDs from 1000", station.ID, podcast.ID)
+	}
+
+	search := func(searchType, value string) Page {
+		t.Helper()
+		p, err := c.Serve(ctx, rd, Request{Query: url.Values{"sSearchtype": {searchType}, "Search": {value}, "play": {""}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	p := search("3", num(station.ID))
+	if len(p.Entries) != 1 || p.Entries[0].Kind != KindStation || p.Entries[0].ID != num(station.ID) || p.Entries[0].Status != StatusPlay {
+		t.Fatalf("station by ID = %+v, want one playing station %d", p.Entries, station.ID)
+	}
+
+	p = search("5", num(podcast.ID)+"X1")
+	if len(p.Entries) != 1 || p.Entries[0].Kind != KindEpisode || p.Entries[0].PodcastID != num(podcast.ID) || p.Entries[0].EpisodeID != 1 {
+		t.Fatalf("episode by ID = %+v, want episode 1 of podcast %d", p.Entries, podcast.ID)
+	}
+	if got := p.Entries[0].URL; got != browser.DefaultURL+"/a.mp3" {
+		t.Errorf("episode URL = %q, want the first enclosure", got)
+	}
+
+	for _, value := range []string{"999999", num(podcast.ID)} {
+		p = search("3", value)
+		if len(p.Entries) != 1 || p.Entries[0].Name != "No item found for this ID!" {
+			t.Errorf("search %q = %+v, want the not-found directory", value, p.Entries)
+		}
 	}
 }

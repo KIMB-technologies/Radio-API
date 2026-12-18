@@ -168,7 +168,7 @@ func stationPart(t radioapi.Text, e radioapi.Entry) part {
 // episodePart returns an episode: listed as a feed item (Info), or as the
 // episode (Full) or a redirect to the audio (Play).
 func episodePart(t radioapi.Text, e radioapi.Entry) part {
-	fullID := fmt.Sprintf("%dX%d", e.PodcastID, e.EpisodeID)
+	fullID := fmt.Sprintf("%sX%d", e.PodcastID, e.EpisodeID)
 	query := "?sSearchtype=5&Search=" + fullID
 	content := object{
 		{"title", t.Clean(e.Title, true)},
@@ -179,7 +179,7 @@ func episodePart(t radioapi.Text, e radioapi.Entry) part {
 	}
 	if e.Status == radioapi.StatusInfo {
 		value := append(object{{"id", []any{"frontiersmart", "episode", query}}}, content...)
-		return part{typ: "feed", id: number(strconv.Itoa(e.PodcastID)), inEntries: true, value: value}
+		return part{typ: "feed", id: idValue(e.PodcastID), inEntries: true, value: value}
 	}
 	if e.Status == radioapi.StatusPlay {
 		return part{typ: "redirect", id: fullID, value: object{

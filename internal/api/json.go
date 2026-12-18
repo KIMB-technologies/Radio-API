@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -67,6 +68,10 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "conflict with existing data")
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, service.ErrUpstream):
+		writeError(w, http.StatusBadGateway, err.Error())
+	case errors.Is(err, service.ErrUnsupported):
+		writeError(w, http.StatusNotImplemented, err.Error())
 	default:
 		log.Printf("api: %v", err)
 		writeError(w, http.StatusInternalServerError, "internal error")

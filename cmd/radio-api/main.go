@@ -14,8 +14,18 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
+	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/config"
+	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/radioapi"
+	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
+	"kimb-technologies.eu/radio-api/internal/radioapi/xmlapi"
+	"kimb-technologies.eu/radio-api/internal/radioserver"
 	"kimb-technologies.eu/radio-api/internal/server"
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/web"
 )
@@ -73,17 +83,41 @@ func run(cfgPath string) error {
 	}
 	defer logFile.Close()
 
-	jsonAPI := api.New(st, api.Options{
-		TokenExpire:     cfg.TokenExpire,
-		AllowRegister:   cfg.AllowRegister,
-		ProxyLocalRange: cfg.ProxyLocalRange,
-		CacheExpire:     cfg.CacheExpire,
+	// The shared dependencies are created once here, so all adapters share their caches and listening state.
+	client := outbound.NewClient(cfg.ProxyLocalRange)
+	svc := service.New(service.Options{
+		Store:       st,
+		Client:      client,
+		Podcasts:    podcast.NewLoader(client, cfg.CacheExpire),
+		Browser:     browser.New(client),
+		Tracker:     playback.NewTracker(st, time.Now),
+		CacheExpire: cfg.CacheExpire,
+	})
+	jsonAPI := api.New(st, svc, api.Options{
+		TokenExpire:   cfg.TokenExpire,
+		AllowRegister: cfg.AllowRegister,
+		Client:        client,
+		RadioSpecs: map[string][]byte{
+			"radio-xml.yaml":  xmlapi.Spec,
+			"radio-json.yaml": jsonapi.Spec,
+		},
 	})
 	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
 	if err != nil {
 		return err
 	}
-	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXIPProto, jsonAPI, webUI)
+	texts, err := i18n.Load()
+	if err != nil {
+		return err
+	}
+	core := radioapi.New(radioapi.Options{Service: svc, Bundle: texts})
+	radio := radioserver.New(radioserver.Options{
+		Service: svc,
+		XML:     xmlapi.NewHandler(core),
+		JSON:    jsonapi.NewHandler(core),
+		Client:  client,
+	})
+	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXIPProto, jsonAPI, webUI, radio)
 	srv := &http.Server{
 		Addr:    cfg.ListenAddr,
 		Handler: handler,

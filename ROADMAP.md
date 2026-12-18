@@ -70,12 +70,13 @@ Steps run in order. Mark a step `[x]` when done.
 	- Verify e.g. by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
 	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams
-	- First substep: internal service layer (`internal/service`, see AGENTS.md and step8-plan.md)
+	- First substep: internal service layer (`internal/service`, see AGENTS.md and step8-plan.md) — done
+		- Radio server (`internal/radioserver`), specs at `/api/radio-xml.yaml` and `/api/radio-json.yaml`, RapiDoc dropdown: done, legacy comparison in step8-plan.md
 		- One Go API for all radio tasks; the JSON API, the Radio XML API and the Radio JSON API become adapters on top of it
 		- A new radio API (e.g. "Radio xyz") needs only a new adapter, no change in the other routes
 		- Move the shared logic out of `internal/api` and `internal/radioapi` into it, together with the new ID scheme
-	- As second substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API.
-	- Currently `store.RegisterRadio` fills the missing identifier (MAC for JSON radios, RID for XML radios) with a random value, as the legacy app does. This could cause a conflict if a radio with this value connect later, thus is should instead be a value that no real radio can have. `NULL` should work
+	- As second substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API. Not started.
+	- Currently `store.RegisterRadio` fills the missing identifier (MAC for JSON radios, RID for XML radios) with a random value, as the legacy app does. This could cause a conflict if a radio with this value connect later, thus is should instead be a value that no real radio can have. `NULL` should work — done: the missing identifier stays NULL (`internal/store/identify.go`), stream links of JSON radios carry no `mac`
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library (convert and resize of JPG, PNG, SVG)
 	- Is is possible to build it in a way that the image processing is not always part of the compiled binary, i.e., have a small and large version?

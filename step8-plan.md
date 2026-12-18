@@ -5,7 +5,8 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
 ## Decisions
 
 - `internal/natural`: `Less` moved from `podcast.naturalLess` (case-insensitive natural order). `podcast` uses `natural.Less`.
-- `store.RegisterRadio`: generates the missing counterpart (RID: 20 characters base36 upper case, MAC: 40 hex lower case) and completes legacy radios without RID. Exactly one of MAC or RID is passed.
+- `store.RegisterRadio`: exactly one of MAC or RID is passed; a new radio gets that identifier and the other one stays NULL (roadmap step 8, human decision: no generated value that a real radio could collide with). SQLite's UNIQUE allows many NULLs. A radio therefore has a MAC (XML radio) or a RID (JSON radio), as on the device. Legacy radios that have both keep both.
+- Stream links carry `&mac=` only if the radio has a MAC. A JSON radio has none; legacy `stream.php` accepts the RID from the `Authorization` header, which the radio sends.
 - `internal/radioapi` (core, independent of the format):
   - `radioapi.New(Options{Store, Tracker, Podcasts, Browser, Bundle, Client, Now})`.
   - `Serve(ctx, rd, Request{Text, Path, Query, JSON}) (Page, error)` builds the page.
@@ -13,14 +14,16 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
   - `Respond(w, r, Format)` maps path `/` to an empty path, returns 401 without a radio, 500 on error, and otherwise calls `Send` with the legacy headers.
   - `Format{JSON, ContentType, Lang, Write}` is the only format-specific part.
   - `Text{Msgs, Secure, Base}` cleans texts, URLs and logos.
-- IDs: stations `1000+i` (`i < 1000`, in `ListItems` order), podcasts `3000+i`, episodes `3000+iX<episode>`. Favorites are categories with the favorite flag (sorted with an `A` prefix), replacing `FAVORITE_ITEMS`.
+- IDs (new scheme, human comment below): own streams 1 to 999 (step 11, not supported yet), database stations and podcasts from 1000 (the `items.id` column, `CHECK (id >= 1000)`), Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. Legacy IDs (`1000+i`, `3000+i`) are not used. Favorites are categories with the favorite flag (sorted with an `A` prefix), replacing `FAVORITE_ITEMS`.
 - Formats: `internal/radioapi/xmlapi` and `internal/radioapi/jsonapi` each have:
   - `radio-*.yaml`: the OpenAPI spec, embedded as `Spec`.
   - `api.gen.go`: generated with `oapi-codegen` (`types,std-http-server`).
   - `api.go`: `format`, the server methods and `NewHandler(core)`.
   - `writer.go`: `Write(radioapi.Page) string`.
 - JSON writer: an ordered `object` type and a PHP-compatible pretty encoder (`quote`, `encode`). `clearID` builds the directory and page IDs, `idValue` writes numeric IDs as numbers and hex IDs as strings. Checked against `legacy/php/classes/OutputJSON.php`: station Info, Full and Play; episode Info (feed), Full and Play; podcast; directory; index chain.
-- Radio server (next step): login special case, MAC for XML and RID for JSON, 303 to `/app/` when unauthenticated (except `yesStay` and `stream`), plain text for unauthenticated `stream`.
+- Radio server (`internal/radioserver`): login stub, MAC for XML and RID for JSON, 303 to `/app/` when unauthenticated (except `yesStay`; `stream.php` answers 401 with the legacy text), `stream.php` through `ProxyStation`/`ProxyEpisode` and `playback.Play`. Errors use HTTP codes (400, 401, 404, 501, 502, 500).
+- Services and adapters share one set of dependencies, built once in `cmd/radio-api`: outbound client, podcast loader, Radio-Browser client, playback tracker, service. Both `internal/api` and the radio routes get the same service.
+- Radio-Browser answers are cached in memory for `CACHE_EXPIRE` (human comment below).
 
 ## Substep: internal service layer
 
@@ -50,12 +53,12 @@ Plan:
 
 Progress:
 
-- [ ] `internal/service` package with options and shared dependencies
-- [ ] move shared logic (content radio, items, categories, podcasts, playback, Radio-Browser, play decisions)
-- [ ] new ID scheme in the service
-- [ ] `internal/api` uses the service
-- [ ] `radioapi` core uses the service
-- [ ] one set of dependencies created in `cmd/radio-api`
+- [x] `internal/service` package with options and shared dependencies
+- [x] move shared logic (content radio, items, categories, podcasts, playback, Radio-Browser, play decisions)
+- [x] new ID scheme in the service
+- [x] `internal/api` uses the service
+- [x] `radioapi` core uses the service
+- [x] one set of dependencies created in `cmd/radio-api`
 
 ## Deviations (to document at the end)
 
@@ -65,16 +68,18 @@ Progress:
 - No separate unknown-request log (the access log covers it).
 - Last-browse state is kept in memory.
 - `m3u.php` is not served.
-- `DisplayTree.md` is missing; the real preview is at `/app/`.
-- Own streams are not supported.
-- Nextcloud `nc` stations are not output.
+- Own streams are not supported (step 11).
+- Nextcloud `nc` stations are listed, but play fails with 501 (human comment below).
 - `image.php` is skipped.
-- `media/default.png` must be served (step 9 or later).
-- No cache for Radio-Browser lists.
+- `media/default.png` is not served yet; `media/` URLs return 404 (step 9; human comment below).
+- Radio-Browser answers are cached in memory (`CACHE_EXPIRE`); the cache is not part of the JSON dump.
 - Per-radio unread state replaces the per-user `UnRead`.
 - XML writes every episode with the full field set; the play status is ignored, as in OutputXML::addEpisode.
 - Query parameters are read raw, not through the generated typed params.
-- Legacy stream errors: `<Error>No ID given!</Error>` and `<Error>Invalid ID</Error>`.
+- Station, podcast and episode IDs are the new scheme (human comment below), not the legacy `1000+i` and `3000+i`.
+- Unidentified requests to `/` redirect to `/app/`, not to `/gui/`.
+- Stream errors have HTTP status codes (400 no or invalid ID, 401 no identity, 404 unknown item, 501 not playable, 502 upstream) and plain text; the legacy `<Error>` bodies are not sent (human comment below).
+- Unknown station IDs in the list or search give the error directory, not an empty page.
 
 ## Progress
 
@@ -85,11 +90,29 @@ Progress:
 - [x] `xmlapi` (spec, generated code, `api.go`, `writer.go`, tests)
 - [x] `jsonapi` (spec, generated code, `api.go`, `writer.go`, tests)
 - [x] gofmt, vet and `go test ./...` are green
-- [ ] internal service layer (see the substep above)
-- [ ] radio server (authentication, routing to XML or JSON)
-- [ ] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serve the two specs), RapiDoc
-- [ ] legacy comparison on `localhost:8080` (XML and JSON)
-- [ ] `Readme.md` and `ROADMAP.md` (step 8 `[x]` only after verification)
+- [x] internal service layer (see the substep above)
+- [x] radio server (authentication, routing to XML or JSON)
+- [x] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serves `/api/radio-xml.yaml` and `/api/radio-json.yaml`), RapiDoc dropdown with the three specs
+- [x] legacy comparison on `localhost:8080` (XML and JSON), see Verification below
+- [x] `Readme.md` (radio routes, IDs, specs)
+- [ ] Preview interface (second substep of step 8, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
+
+## Verification (legacy comparison)
+
+Legacy PHP on `localhost:8080` and the Go app on `localhost:8081`, same content (one station, one podcast; see the setup below). Responses were compared after replacing host and GUI code. The XML cases use the legacy station ID 1000 and podcast ID 3000, the Go side 1000 and 1001; only the podcast ID differs in the output.
+
+- Setup (`setup_go.sh` in the scratchpad): the JSON radio (RID `NAJJG59PI2T0K1L7L5Y8`, the RID of legacy radio 1) owns the station (ID 1000) and the podcast (ID 1001). The XML radio (MAC `aaaa…`) is claimed by the same user and merged into the JSON radio, so both protocols see the same content. A radio now has a MAC or a RID, so one radio cannot serve both.
+- XML and JSON, 16 cases: start, index, lists (radios, podcasts, no `tid`, bad `tid`), station play, radio-browser menus, JSON start, lists and play. 12 identical. The 4 differences are the podcast ID only (legacy `3000`, Go `1001`), which is the new ID scheme.
+- Podcast and episode cases, 13 cases (list, episode, play, after-play, toggle, unknown episode, category, JSON episodes): 13 of 13 identical, after resetting both sides. The legacy listening state is a cache file (`legacy/php/data/cache/` for `unread_podcasts.1`); a run that plays episodes changes it, so both sides must be reset before a rerun.
+- Login stub `/setupapp/1/asp/BrowseXML/loginXML.asp`: same body.
+- Unknown MAC on `/`: same XML start page, as in legacy (the radio is registered on first contact).
+- No identity: legacy 303 to `/gui/view.php?redirFromIndex`, Go 303 to `/app/` (deliberate, see Deviations).
+- `stream.php` without `id`, with an unknown or non-numeric `id`: legacy 200 with `<Error>…</Error>`, Go 400 with a plain text message (deviation).
+- `stream.php` without identity: legacy 200, Go 401, same text.
+- Stream proxy, station (ID 1000, NDR live stream): legacy and Go both return `200 audio/mpeg`, MPEG ADTS 128 kbps. The stream never ends, so both curl runs stop at the timeout.
+- Stream proxy, episode (legacy `id=3000&eid=1`, Go `id=1001&eid=1`, local feed): both return `200 audio/mpeg`, and the bytes are identical to the feed file.
+- Stream proxy, upstream unreachable (Go only, a proxied station at `127.0.0.1:9`): `502 Bad Gateway` with `stream could not be loaded`; no `200` is sent first.
+- Specs: `/api/radio-xml.yaml` and `/api/radio-json.yaml` return `200 application/yaml`. The RapiDoc dropdown on `/api/` switches `spec-url`; RapiDoc reloads the spec when that attribute changes (checked in the bundled source, not in a browser).
 
 ## Notes
 

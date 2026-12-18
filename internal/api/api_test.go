@@ -50,7 +50,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := EnsureInitialAdmin(context.Background(), f.st, adminUser, adminPW); err != nil {
 		t.Fatal(err)
 	}
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true}, func() time.Time { return f.now })
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true}, func() time.Time { return f.now })
 	return f
 }
 
@@ -198,7 +198,7 @@ func TestRegisterLoginAndMe(t *testing.T) {
 
 func TestRegisterDisabled(t *testing.T) {
 	f := newFixture(t)
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour}, func() time.Time { return f.now })
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour}, func() time.Time { return f.now })
 
 	f.expect(f.do("POST", "/api/register", "", Credentials{Username: "alice", Password: "alice-secret"}), http.StatusForbidden)
 
@@ -441,6 +441,24 @@ func TestImportTooLarge(t *testing.T) {
 	body := strings.NewReader(`{"x":"` + strings.Repeat("a", maxImportBody) + `"}`)
 	f.expect(f.raw("POST", "/api/admin/import", adminToken, body), http.StatusRequestEntityTooLarge)
 	f.me(adminToken)
+}
+
+func TestRadioSpecsServed(t *testing.T) {
+	f := newFixture(t)
+	h := newTestServer(f.st, testOptions{RadioSpecs: map[string][]byte{"radio-xml.yaml": []byte("openapi: 3.0.0\n")}}, func() time.Time { return f.now })
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/radio-xml.yaml", nil))
+	f.expect(rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), "openapi:") || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/yaml") {
+		t.Error("radio XML spec is not served as YAML")
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/", nil))
+	if !strings.Contains(rec.Body.String(), `value="/api/radio-xml.yaml"`) {
+		t.Error("docs page does not offer the radio XML spec")
+	}
 }
 
 func TestRequestBodyLimits(t *testing.T) {

@@ -2,69 +2,46 @@ package radioapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/i18n"
-	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
-	"kimb-technologies.eu/radio-api/internal/proxy"
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // Options are the dependencies of a Core.
 type Options struct {
-	Store    *store.Store
-	Tracker  *playback.Tracker
-	Podcasts *podcast.Loader
-	Browser  *browser.Client
-	Bundle   *i18n.Bundle     // texts of the responses
-	Client   *http.Client     // resolves final episode URLs; nil uses http.DefaultClient
-	Now      func() time.Time // nil uses time.Now
+	Service *service.Service // all radio tasks; shared with the other adapters
+	Bundle  *i18n.Bundle     // texts of the responses
 }
 
 // Core answers the requests of a radio in the legacy protocol. It knows
-// nothing about XML or JSON; the format writers of the API packages do that.
+// nothing about XML or JSON; the format writers of the API packages do that,
+// and nothing about the database or the network; the service does that.
 type Core struct {
-	store    *store.Store
-	tracker  *playback.Tracker
-	podcasts *podcast.Loader
-	browser  *browser.Client
-	bundle   *i18n.Bundle
-	client   *http.Client
-	now      func() time.Time
+	svc    *service.Service
+	bundle *i18n.Bundle
 
 	mu         sync.Mutex
-	lastBrowse map[int]string // last Radio-Browser URL per listening state (not persisted)
+	lastBrowse map[int]string // last Radio-Browser URL per radio ID (not persisted)
 }
 
 // New returns a Core with the given dependencies.
 func New(o Options) *Core {
-	c := &Core{
-		store:      o.Store,
-		tracker:    o.Tracker,
-		podcasts:   o.Podcasts,
-		browser:    o.Browser,
+	return &Core{
+		svc:        o.Service,
 		bundle:     o.Bundle,
-		client:     o.Client,
-		now:        o.Now,
 		lastBrowse: map[int]string{},
 	}
-	if c.client == nil {
-		c.client = http.DefaultClient
-	}
-	if c.now == nil {
-		c.now = time.Now
-	}
-	return c
 }
 
 // Request is one request of a radio, as the legacy router reads it.
@@ -108,18 +85,12 @@ func dispatch(req Request) route {
 
 // Serve answers one request of the radio rd. The returned Page is sorted and cut to MaxItems.
 func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, error) {
-	key, err := c.store.ContentRadioID(ctx, rd.ID)
-	if err != nil {
-		return Page{}, err
-	}
-	s := session{radio: rd, key: key}
+	s := session{radio: rd}
 	r := dispatch(req)
-	if r != routeToggle {
-		c.tracker.Touch(ctx, key, "")
-	}
 
 	p := newPage(req.Text)
 	q := req.Query
+	var err error
 	switch r {
 	case routeSearch:
 		err = c.search(ctx, s, &p, q.Get("sSearchtype"), q.Get("Search"), q.Has("play"))
@@ -141,53 +112,55 @@ func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, er
 	return p, nil
 }
 
-// session is the radio and its listening state. The key is the content radio ID.
+// session is the radio the request is for.
 type session struct {
 	radio store.Radio
-	key   int
 }
 
-// mac returns the MAC of the radio, or empty if it has none (legacy uses the radio's MAC).
-func (s session) mac() string {
+// macQuery is the mac parameter of the stream links, as the legacy app sends it. A JSON radio has no MAC:
+// its links have no parameter, and the radio identifies itself with its RID in the Authorization header.
+func (s session) macQuery() string {
 	if s.radio.MAC == nil {
 		return ""
 	}
-	return *s.radio.MAC
+	return "&mac=" + *s.radio.MAC
 }
 
 const (
-	tidStation    = 1    // legacy type ID of stations
-	tidPodcast    = 3    // legacy type ID of podcasts
-	nextcloudType = "nc" // item type of Nextcloud sources, not shown to radios
-	maxPerType    = 1000 // legacy positions per type: 0 to 999
-	maxCategory   = 200  // longest category name, as in the store
+	tidStation  = 1   // legacy type ID of stations
+	tidPodcast  = 3   // legacy type ID of podcasts
+	maxCategory = 200 // longest category name, as in the store
 )
 
 var (
 	digitsPattern   = regexp.MustCompile(`^\d+$`)
-	episodeSearch   = regexp.MustCompile(`^(3\d\d\d)X(\d+)$`)
-	stationSearch   = regexp.MustCompile(`^(1|2)\d\d\d$`)
+	episodeSearch   = regexp.MustCompile(`^(\d+)X(\d+)$`)
 	toggleEpisodeID = regexp.MustCompile(`^(\d+)X(\d+)$`)
 )
 
-// listed is one station or podcast of the legacy table of a listening state.
+// listed is one station or podcast of a radio with its category name.
 type listed struct {
-	id       int // legacy ID: type × 1000 + position
-	tid      int // tidStation or tidPodcast
 	item     store.Item
 	category string // category name, empty for none
 }
 
-// catalog is the legacy table of a listening state.
+// tid returns the legacy type ID of the item: tidStation or tidPodcast.
+func (l listed) tid() int {
+	if l.item.Kind == store.KindPodcast {
+		return tidPodcast
+	}
+	return tidStation
+}
+
+// catalog is the stations and podcasts of a radio, as the legacy table of a listening state.
 type catalog struct {
 	items    []listed
 	favorite map[string]bool // category names marked as favorite
 }
 
-// loadCatalog reads the stations and podcasts of a listening state. Positions
-// are counted over all items of a type, up to the legacy limit.
-func (c *Core) loadCatalog(ctx context.Context, key int) (catalog, error) {
-	cats, err := c.store.ListCategories(ctx, key)
+// loadCatalog reads the categories and the stations and podcasts of a radio.
+func (c *Core) loadCatalog(ctx context.Context, s session) (catalog, error) {
+	cats, err := c.svc.Categories(ctx, s.radio)
 	if err != nil {
 		return catalog{}, err
 	}
@@ -199,33 +172,24 @@ func (c *Core) loadCatalog(ctx context.Context, key int) (catalog, error) {
 			cg.favorite[ca.Name] = true
 		}
 	}
-	kinds := []struct {
-		kind string
-		tid  int
-	}{{store.KindStation, tidStation}, {store.KindPodcast, tidPodcast}}
-	for _, k := range kinds {
-		list, err := c.store.ListItems(ctx, key, k.kind)
-		if err != nil {
-			return catalog{}, err
+	items, err := c.svc.Items(ctx, s.radio, "")
+	if err != nil {
+		return catalog{}, err
+	}
+	for _, it := range items {
+		l := listed{item: it}
+		if it.CategoryID != nil {
+			l.category = names[*it.CategoryID]
 		}
-		for i, it := range list {
-			if i >= maxPerType {
-				break
-			}
-			l := listed{id: k.tid*1000 + i, tid: k.tid, item: it}
-			if it.CategoryID != nil {
-				l.category = names[*it.CategoryID]
-			}
-			cg.items = append(cg.items, l)
-		}
+		cg.items = append(cg.items, l)
 	}
 	return cg, nil
 }
 
-// find returns the item with the legacy ID id.
+// find returns the station or podcast with the ID id.
 func (cg catalog) find(id int) (listed, bool) {
 	for _, l := range cg.items {
-		if l.id == id {
+		if l.item.ID == id {
 			return l, true
 		}
 	}
@@ -236,7 +200,7 @@ func (cg catalog) find(id int) (listed, bool) {
 func (cg catalog) list(tid int, cat *string) []listed {
 	var out []listed
 	for _, l := range cg.items {
-		if tid != 0 && l.tid != tid {
+		if tid != 0 && l.tid() != tid {
 			continue
 		}
 		if cat != nil && l.category != *cat {
@@ -271,7 +235,7 @@ func catParam(cat string) string {
 
 // start is the start page of a radio: the top-level directories.
 func (c *Core) start(ctx context.Context, s session, p *Page) error {
-	cg, err := c.loadCatalog(ctx, s.key)
+	cg, err := c.loadCatalog(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -291,7 +255,7 @@ func (c *Core) start(ctx context.Context, s session, p *Page) error {
 
 // list answers the list views: directories of types and categories, and podcast episodes.
 func (c *Core) list(ctx context.Context, s session, p *Page, q url.Values) error {
-	cg, err := c.loadCatalog(ctx, s.key)
+	cg, err := c.loadCatalog(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -314,12 +278,7 @@ func (c *Core) list(ctx context.Context, s session, p *Page, q url.Values) error
 	}
 
 	if tid != nil && *tid == tidPodcast && q.Has("id") && digitsPattern.MatchString(q.Get("id")) {
-		id, err := strconv.Atoi(q.Get("id"))
-		if err != nil {
-			p.Prev = t.URL("list?tid=3")
-			return nil
-		}
-		return c.podcastList(ctx, s, p, cg, id)
+		return c.podcastList(ctx, s, p, cg, q.Get("id"))
 	}
 	c.directory(s, p, cg, tid, cat)
 	return nil
@@ -343,9 +302,9 @@ func (c *Core) directory(s session, p *Page, cg catalog, tid *int, cat *string) 
 		}
 	}
 
-	if tid == nil {
-		p.Prev = t.URL("?go=initial")
-	} else {
+	// as the legacy listDirectory: a type goes back to the start page, a category goes back to its type
+	p.Prev = t.URL("?go=initial")
+	if cat != nil && tid != nil {
 		p.Prev = t.URL("list?tid=" + num(*tid))
 	}
 
@@ -354,32 +313,49 @@ func (c *Core) directory(s session, p *Page, cg catalog, tid *int, cat *string) 
 		filter = *tid
 	}
 	for _, l := range cg.list(filter, cat) {
-		switch l.tid {
-		case tidStation:
-			if e, ok := station(t, s, l, StatusInfo, cg.favorite[l.category]); ok {
-				p.add(e)
-			}
-		case tidPodcast:
-			p.add(podcastEntry(l.id, l.item.Name, t.URL("list?tid=3&id="+num(l.id)), "", cg.favorite[l.category]))
+		if l.item.Kind == store.KindPodcast {
+			id := num(l.item.ID)
+			p.add(podcastEntry(id, l.item.Name, t.URL("list?tid=3&id="+id), "", cg.favorite[l.category]))
+			continue
 		}
+		p.add(station(t, s, l, StatusInfo, cg.favorite[l.category]))
 	}
 }
 
+// podcastFeed returns the feed of the podcast with the ID id. A source that cannot be loaded gives an
+// empty feed, as the legacy app did; other errors are returned.
+func (c *Core) podcastFeed(ctx context.Context, s session, id int) (podcast.Feed, error) {
+	pod, err := c.svc.Podcast(ctx, s.radio, id)
+	switch {
+	case err == nil:
+		return pod.Feed, nil
+	case errors.Is(err, service.ErrUpstream):
+		log.Printf("radioapi: podcast %d: %v", id, err)
+		return podcast.Feed{}, nil
+	}
+	return podcast.Feed{}, err
+}
+
 // podcastList lists the episodes of a podcast, unread ones first.
-func (c *Core) podcastList(ctx context.Context, s session, p *Page, cg catalog, id int) error {
+func (c *Core) podcastList(ctx context.Context, s session, p *Page, cg catalog, idText string) error {
 	t := p.Text
+	id, err := strconv.Atoi(idText)
 	l, ok := cg.find(id)
-	if !ok || l.tid != tidPodcast {
+	if err != nil || !ok || l.item.Kind != store.KindPodcast {
 		p.Prev = t.URL("list?tid=3")
 		return nil
 	}
 	p.Prev = t.URL("list?tid=3" + catParam(l.category))
 
-	feed := c.feed(ctx, l.item)
-	finished, err := c.store.FinishedURLs(ctx, s.key)
+	feed, err := c.podcastFeed(ctx, s, id)
 	if err != nil {
 		return err
 	}
+	finished, err := c.svc.Finished(ctx, s.radio)
+	if err != nil {
+		return err
+	}
+	pid := num(l.item.ID)
 	for i, e := range feed.Episodes {
 		eid := i + 1
 		known := finished[e.URL]
@@ -387,10 +363,10 @@ func (c *Core) podcastList(ctx context.Context, s session, p *Page, cg catalog, 
 		if !known {
 			title = "*" + title
 		}
-		link := c.episodeLink(ctx, t, s, l.item, l.id, eid, e.URL, true)
-		p.add(episodeEntry(l.id, eid, feed.Title, title, link, e.Description, feed.Logo, !known, StatusInfo))
+		link := c.episodeLink(ctx, t, s, pid, eid, streamOf(l.item, e.URL), true)
+		p.add(episodeEntry(pid, eid, feed.Title, title, link, e.Description, feed.Logo, !known, StatusInfo))
 	}
-	p.Self = t.URL("list?tid=3&id=" + num(l.id))
+	p.Self = t.URL("list?tid=3&id=" + pid)
 	p.Title = feed.Title
 	return nil
 }
@@ -405,15 +381,23 @@ func (c *Core) search(ctx context.Context, s session, p *Page, searchType, searc
 		return c.playBrowserStation(ctx, s, p, search, play)
 	case episodeSearch.MatchString(search):
 		m := episodeSearch.FindStringSubmatch(search)
-		pid, _ := strconv.Atoi(m[1])
-		eid, _ := strconv.Atoi(m[2])
+		eid, err := strconv.Atoi(m[2])
+		if err != nil {
+			break
+		}
 		p.Self, p.Title = self, "Play Episode"
-		return c.playEpisode(ctx, s, p, pid, eid, play)
-	case stationSearch.MatchString(search):
-		id, _ := strconv.Atoi(search)
-		tid := int(search[0] - '0')
-		p.Self, p.Title = self, "Play Stream"
-		return c.playItem(ctx, s, p, id, tid, play)
+		return c.playEpisode(ctx, s, p, m[1], eid, play)
+	case digitsPattern.MatchString(search):
+		if id, err := strconv.Atoi(search); err == nil {
+			cg, err := c.loadCatalog(ctx, s)
+			if err != nil {
+				return err
+			}
+			if l, ok := cg.find(id); ok && l.item.Kind == store.KindStation {
+				p.Self, p.Title = self, "Play Stream"
+				return c.playItem(s, p, l, cg.favorite[l.category], play)
+			}
+		}
 	}
 	p.addDir("No item found for this ID!", t.URL("?go=initial"))
 	p.Self, p.Title = t.URL("?sSearchtype="+searchType+"&Search=Error"), "Error"
@@ -421,56 +405,44 @@ func (c *Core) search(ctx context.Context, s session, p *Page, searchType, searc
 }
 
 // playItem shows a station to play.
-func (c *Core) playItem(ctx context.Context, s session, p *Page, id, tid int, play bool) error {
+func (c *Core) playItem(s session, p *Page, l listed, fav, play bool) error {
 	t := p.Text
-	cg, err := c.loadCatalog(ctx, s.key)
-	if err != nil {
-		return err
-	}
-	l, ok := cg.find(id)
-	p.Prev = t.URL("list?tid=" + num(tid) + catParam(l.category))
-	if !ok || l.tid != tidStation {
-		return nil
-	}
+	p.Prev = t.URL("list?tid=" + num(tidStation) + catParam(l.category))
 	status := StatusFull
 	if play {
 		status = StatusPlay
 	}
-	e, ok := station(t, s, l, status, cg.favorite[l.category])
-	if !ok {
-		return nil
-	}
+	e := station(t, s, l, status, fav)
 	e.Desc, e.Logo = l.item.Description, l.item.Logo
 	p.add(e)
 	return nil
 }
 
 // playEpisode shows an episode to play and records it as started.
-func (c *Core) playEpisode(ctx context.Context, s session, p *Page, pid, eid int, play bool) error {
+func (c *Core) playEpisode(ctx context.Context, s session, p *Page, pid string, eid int, play bool) error {
 	t := p.Text
-	p.Prev = t.URL("list?tid=3&id=" + num(pid))
-	cg, err := c.loadCatalog(ctx, s.key)
+	p.Prev = t.URL("list?tid=3&id=" + pid)
+	id, err := strconv.Atoi(pid)
 	if err != nil {
+		return nil
+	}
+	playing, err := c.svc.PlayEpisode(ctx, s.radio, id, eid)
+	switch {
+	case errors.Is(err, service.ErrUpstream):
+		log.Printf("radioapi: play episode %s of %s: %v", pid, num(eid), err)
+		return nil
+	case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrInvalid):
+		return nil
+	case err != nil:
 		return err
-	}
-	l, ok := cg.find(pid)
-	if !ok || l.tid != tidPodcast {
-		return nil
-	}
-	feed := c.feed(ctx, l.item)
-	ep, ok := episodeNumber(feed, eid)
-	if !ok {
-		return nil
-	}
-	if err := c.tracker.Start(ctx, s.key, ep.URL); err != nil {
-		log.Printf("radioapi: start episode %q: %v", ep.URL, err)
 	}
 	status := StatusFull
 	if play {
 		status = StatusPlay
 	}
-	link := c.episodeLink(ctx, t, s, l.item, l.id, eid, ep.URL, false)
-	p.add(episodeEntry(l.id, eid, feed.Title, ep.Title, link, ep.Description, feed.Logo, false, status))
+	feed := playing.Podcast.Feed
+	link := c.episodeLink(ctx, t, s, pid, eid, playing.Stream, false)
+	p.add(episodeEntry(pid, eid, feed.Title, playing.Episode.Title, link, playing.Episode.Description, feed.Logo, false, status))
 	return nil
 }
 
@@ -478,41 +450,20 @@ func (c *Core) playEpisode(ctx context.Context, s session, p *Page, pid, eid int
 func (c *Core) toggle(ctx context.Context, s session, p *Page, id string) {
 	result := "error"
 	if m := toggleEpisodeID.FindStringSubmatch(id); m != nil {
-		pid, _ := strconv.Atoi(m[1])
-		eid, _ := strconv.Atoi(m[2])
-		ok, err := c.toggleEpisode(ctx, s, pid, eid)
-		if err != nil {
-			log.Printf("radioapi: toggle episode %q: %v", id, err)
-		} else if ok {
-			result = "ok"
+		pid, errP := strconv.Atoi(m[1])
+		eid, errE := strconv.Atoi(m[2])
+		if errP == nil && errE == nil {
+			err := c.svc.ToggleFinished(ctx, s.radio, pid, eid)
+			switch {
+			case err == nil:
+				result = "ok"
+			case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrInvalid):
+			default:
+				log.Printf("radioapi: toggle episode %q: %v", id, err)
+			}
 		}
 	}
 	p.add(dirEntry("TOGGLE-UN-READ-"+result, "", false, "", false))
-}
-
-// toggleEpisode flips the finished state of an episode and forgets the started episode.
-func (c *Core) toggleEpisode(ctx context.Context, s session, pid, eid int) (bool, error) {
-	cg, err := c.loadCatalog(ctx, s.key)
-	if err != nil {
-		return false, err
-	}
-	l, ok := cg.find(pid)
-	if !ok || l.tid != tidPodcast {
-		return false, nil
-	}
-	ep, ok := episodeNumber(c.feed(ctx, l.item), eid)
-	if !ok {
-		return false, nil
-	}
-	finished, err := c.store.IsFinished(ctx, s.key, ep.URL)
-	if err != nil {
-		return false, err
-	}
-	if err := c.store.SetFinished(ctx, s.key, ep.URL, !finished); err != nil {
-		return false, err
-	}
-	c.tracker.Forget(s.key)
-	return true, nil
 }
 
 // indexPage is the airable index of the JSON API: the two services of a radio.
@@ -529,58 +480,38 @@ func indexPage(t Text) Page {
 	return p
 }
 
-// station returns the entry of a station, or false for stations a radio does not get (Nextcloud).
-func station(t Text, s session, l listed, status Status, fav bool) (Entry, bool) {
-	if l.tid != tidStation || l.item.Type == nextcloudType {
-		return Entry{}, false
-	}
-	return stationEntry(num(l.id), l.item.Name, stationURL(t, s, l), status, "", "", "", fav), true
+// station returns the entry of a station with the given status.
+func station(t Text, s session, l listed, status Status, fav bool) Entry {
+	return stationEntry(num(l.item.ID), l.item.Name, stationURL(t, s, l.item), status, "", "", "", fav)
 }
 
 // stationURL is the stream URL of a station: stream.php for proxied items, else the item URL.
-func stationURL(t Text, s session, l listed) string {
-	if l.item.Proxy {
-		return t.URL(fmt.Sprintf("stream.php?id=%d&mac=%s", l.id, s.mac()))
+func stationURL(t Text, s session, it store.Item) string {
+	if it.Proxy {
+		return t.URL(fmt.Sprintf("stream.php?id=%d%s", it.ID, s.macQuery()))
 	}
-	return l.item.URL
+	return it.URL
+}
+
+// streamOf describes how an episode of the podcast it plays: its URL, proxied or resolved as the podcast says.
+func streamOf(it store.Item, episodeURL string) service.Stream {
+	return service.Stream{URL: episodeURL, Proxy: it.Proxy, Resolve: it.FinalURL}
 }
 
 // episodeLink is the URL a radio plays for an episode. Proxied items go through
 // stream.php; items with a final URL are resolved, unless sloppy (list views)
 // keeps the raw URL.
-func (c *Core) episodeLink(ctx context.Context, t Text, s session, it store.Item, pid, eid int, rawURL string, sloppy bool) string {
-	if it.Proxy {
-		return t.URL(fmt.Sprintf("stream.php?id=%d&eid=%d&mac=%s", pid, eid, s.mac()))
+func (c *Core) episodeLink(ctx context.Context, t Text, s session, pid string, eid int, st service.Stream, sloppy bool) string {
+	if st.Proxy {
+		return t.URL(fmt.Sprintf("stream.php?id=%s&eid=%d%s", pid, eid, s.macQuery()))
 	}
-	if it.FinalURL && !sloppy {
-		final, err := proxy.FinalURL(ctx, c.client, rawURL)
+	if st.Resolve && !sloppy {
+		final, err := c.svc.FinalURL(ctx, st.URL)
 		if err != nil {
-			log.Printf("radioapi: resolve episode %q: %v", rawURL, err)
-			return rawURL
+			log.Printf("radioapi: resolve episode %q: %v", st.URL, err)
+			return st.URL
 		}
 		return final
 	}
-	return rawURL
-}
-
-// feed loads the podcast source of an item. A failed load gives an empty feed.
-func (c *Core) feed(ctx context.Context, it store.Item) podcast.Feed {
-	kind := podcast.KindFeed
-	if it.Type == nextcloudType {
-		kind = podcast.KindNextcloud
-	}
-	f, err := c.podcasts.Load(ctx, it.URL, kind)
-	if err != nil {
-		log.Printf("radioapi: load podcast %q: %v", it.URL, err)
-		return podcast.Feed{}
-	}
-	return f
-}
-
-// episodeNumber returns the episode with the 1-based number eid.
-func episodeNumber(f podcast.Feed, eid int) (podcast.Episode, bool) {
-	if eid < 1 || eid > len(f.Episodes) {
-		return podcast.Episode{}, false
-	}
-	return f.Episodes[eid-1], true
+	return st.URL
 }

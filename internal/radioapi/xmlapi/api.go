@@ -39,7 +39,12 @@ type server struct {
 // NewHandler returns the XML protocol routes. The radio must be in the request
 // context (radioapi.WithRadio), which the radio server sets after authentication.
 func NewHandler(core *radioapi.Core) http.Handler {
-	return HandlerWithOptions(server{core: core}, StdHTTPServerOptions{})
+	mux := http.NewServeMux()
+	// every other path answers the start page, as the legacy router did
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		core.RespondOther(w, r, format)
+	})
+	return HandlerWithOptions(server{core: core}, StdHTTPServerOptions{BaseRouter: mux})
 }
 
 // RadioStart answers GET / with the start page.

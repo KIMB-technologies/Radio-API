@@ -2,11 +2,13 @@ package radioapi
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/url"
 	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 // browseLimit is the number of Radio-Browser results of one page (legacy RADIO_BROWSER_LIMIT).
@@ -57,7 +59,7 @@ func (c *Core) browse(ctx context.Context, s session, p *Page, by, term string, 
 		}
 		return nil
 	}
-	c.setLastBrowse(s.key, p.Self)
+	c.setLastBrowse(s.radio.ID, p.Self)
 
 	switch {
 	case term == "none":
@@ -92,7 +94,7 @@ func (c *Core) browseMenu(ctx context.Context, s session, p *Page, by string, of
 	query := browseQuery(offset, order)
 
 	if by == "topclick" || by == "topvote" {
-		list, err := c.browser.Stations(ctx, "stations/"+by, query)
+		list, err := c.svc.BrowserStations(ctx, "stations/"+by, query)
 		if err != nil {
 			p.addDir("Error fetching data from Radio-Browser API!", t.URL("?go=initial"))
 			return nil
@@ -101,7 +103,7 @@ func (c *Core) browseMenu(ctx context.Context, s session, p *Page, by string, of
 			p.add(stationEntry(browser.StationID(st.StationUUID), st.Name, st.URL, StatusInfo, "", "", num(i+1), false))
 		}
 	} else {
-		list, err := c.browser.Entries(ctx, by, query)
+		list, err := c.svc.BrowserEntries(ctx, by, query)
 		if err != nil {
 			p.addDir("Error fetching data from Radio-Browser API!", t.URL("?go=initial"))
 			return nil
@@ -121,7 +123,7 @@ func (c *Core) browseMenu(ctx context.Context, s session, p *Page, by string, of
 // browseLast lists the stations the radio played last, newest first. It has no pagination.
 func (c *Core) browseLast(ctx context.Context, s session, p *Page) error {
 	t := p.Text
-	list, err := c.store.ListLastStreams(ctx, s.key)
+	list, err := c.svc.LastStreams(ctx, s.radio)
 	if err != nil {
 		return err
 	}
@@ -141,7 +143,7 @@ func (c *Core) browseStates(ctx context.Context, p *Page, country string, offset
 	p.Prev = browseLink(t, "countries", "none", 0)
 	p.add(dirEntry("All States", browseLink(t, "country-all", country, 0), false, "1", false))
 
-	list, err := c.browser.Entries(ctx, "states/"+rawURLEncode(country)+"/", browseQuery(offset, "stationcount"))
+	list, err := c.svc.BrowserEntries(ctx, "states/"+rawURLEncode(country)+"/", browseQuery(offset, "stationcount"))
 	if err != nil {
 		p.addDir("Error fetching data from Radio-Browser API!", t.URL("?go=initial"))
 		return nil
@@ -167,7 +169,7 @@ func (c *Core) browseStations(ctx context.Context, p *Page, by, term string, off
 		"states":      "stations/bystateexact",
 		"country-all": "stations/bycountryexact",
 	}
-	list, err := c.browser.Stations(ctx, paths[by]+"/"+rawURLEncode(term), browseQuery(offset, "clickcount"))
+	list, err := c.svc.BrowserStations(ctx, paths[by]+"/"+rawURLEncode(term), browseQuery(offset, "clickcount"))
 	if err != nil {
 		p.addDir("Error fetching data from Radio-Browser API!", t.URL("?go=initial"))
 		return nil
@@ -194,7 +196,7 @@ func paginate(p *Page, by, term string, offset int) {
 // playBrowserStation plays a Radio-Browser station by its station ID and records it as played.
 func (c *Core) playBrowserStation(ctx context.Context, s session, p *Page, id string, play bool) error {
 	t := p.Text
-	if last, ok := c.lastBrowseURL(s.key); ok {
+	if last, ok := c.lastBrowseURL(s.radio.ID); ok {
 		p.Prev = last
 	} else {
 		p.Prev = browseLink(t, "none", "none", 0)
@@ -205,13 +207,18 @@ func (c *Core) playBrowserStation(ctx context.Context, s session, p *Page, id st
 		p.addDir("Unable to find station by ID!", t.URL("?go=initial"))
 		return nil
 	}
-	list, err := c.browser.Stations(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
-	if err != nil || len(list) == 0 {
+	st, err := c.svc.PlayBrowserStation(ctx, s.radio, uuid)
+	switch {
+	case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrUpstream):
+		if err != nil && !errors.Is(err, service.ErrNotFound) {
+			log.Printf("radioapi: play browser station %q: %v", uuid, err)
+		}
 		p.addDir("Error fetching data from Radio-Browser API!", t.URL("?go=initial"))
 		return nil
+	case err != nil:
+		return err
 	}
 
-	st := list[0]
 	status := StatusFull
 	if play {
 		status = StatusPlay
@@ -220,30 +227,21 @@ func (c *Core) playBrowserStation(ctx context.Context, s session, p *Page, id st
 	e.Desc = st.Tags + " - " + st.Country
 	e.Logo = st.Favicon
 	p.add(e)
-
-	c.browser.Click(uuid)
-	now := c.now().Unix()
-	if err := c.store.UpsertBrowserStations(ctx, browser.Cache(list[:1], now)); err != nil {
-		log.Printf("radioapi: cache browser station %q: %v", uuid, err)
-	}
-	if err := c.store.AddLastStream(ctx, s.key, browser.StationID(st.StationUUID), now); err != nil {
-		log.Printf("radioapi: add last stream %q: %v", uuid, err)
-	}
 	return nil
 }
 
-// setLastBrowse remembers the last Radio-Browser page of a listening state.
-func (c *Core) setLastBrowse(key int, link string) {
+// setLastBrowse remembers the last Radio-Browser page of a radio.
+func (c *Core) setLastBrowse(radioID int, link string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.lastBrowse[key] = link
+	c.lastBrowse[radioID] = link
 }
 
-// lastBrowseURL returns the last Radio-Browser page of a listening state.
-func (c *Core) lastBrowseURL(key int) (string, bool) {
+// lastBrowseURL returns the last Radio-Browser page of a radio.
+func (c *Core) lastBrowseURL(radioID int) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	link, ok := c.lastBrowse[key]
+	link, ok := c.lastBrowse[radioID]
 	return link, ok
 }
 

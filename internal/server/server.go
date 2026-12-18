@@ -14,14 +14,15 @@ import (
 var proxyHeaders = []string{"X-Real-IP", "X-Forwarded-Proto"}
 
 // New returns the HTTP handler with the route groups, wrapped in request logging and the network filter.
-// jsonAPI serves /api/, webUI serves /app/. trustProxy (TRUST_X_IP_PROTO) makes the client IP come from
-// X-Real-IP and the scheme from X-Forwarded-Proto; enable it only behind a reverse proxy that sets both.
-// Without it, both headers are removed from every request, so no handler can read a spoofed value.
-func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, webUI http.Handler) http.Handler {
+// jsonAPI serves /api/, webUI serves /app/, radio serves every other path (the Radio-API for radios).
+// trustProxy (TRUST_X_IP_PROTO) makes the client IP come from X-Real-IP and the scheme from
+// X-Forwarded-Proto; enable it only behind a reverse proxy that sets both. Without it, both headers are
+// removed from every request, so no handler can read a spoofed value.
+func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, webUI, radio http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", jsonAPI)
 	mux.Handle("/app/", webUI)
-	mux.Handle("/", placeholder("Radio-API"))
+	mux.Handle("/", radio)
 
 	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
 }
@@ -36,13 +37,6 @@ func stripProxyHeaders(trustProxy bool, next http.Handler) http.Handler {
 			r.Header.Del(name)
 		}
 		next.ServeHTTP(w, r)
-	})
-}
-
-// placeholder answers 501 until its route group is implemented.
-func placeholder(name string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, name+" is not implemented yet", http.StatusNotImplemented)
 	})
 }
 

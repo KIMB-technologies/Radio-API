@@ -21,10 +21,10 @@ func TestStartPageIsNotEmpty(t *testing.T) {
 }
 
 func TestListShowsStoredStation(t *testing.T) {
-	c, rd := newTestCore(t, fakeRadioBrowser())
+	c, st, rd := newTestEnv(t, fakeRadioBrowser())
 	ctx := context.Background()
 
-	if _, err := c.store.CreateItem(ctx, rd.ID, store.ItemInput{
+	if _, err := st.CreateItem(ctx, rd.ID, store.ItemInput{
 		Kind: store.KindStation,
 		Type: "radio",
 		Name: "Test FM",
@@ -46,10 +46,10 @@ func TestListShowsStoredStation(t *testing.T) {
 }
 
 func TestListFiltersCategoryWithAnyCharacters(t *testing.T) {
-	c, rd := newTestCore(t, fakeRadioBrowser())
+	c, st, rd := newTestEnv(t, fakeRadioBrowser())
 	ctx := context.Background()
 
-	cat, err := c.store.CreateCategory(ctx, rd.ID, "Nachrichten & Wörter", true)
+	cat, err := st.CreateCategory(ctx, rd.ID, "Nachrichten & Wörter", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestListFiltersCategoryWithAnyCharacters(t *testing.T) {
 		{Kind: store.KindStation, Type: "radio", Name: "In Cat", URL: "http://stream.test/a.mp3", CategoryID: &cat.ID},
 		{Kind: store.KindStation, Type: "radio", Name: "Other", URL: "http://stream.test/b.mp3"},
 	} {
-		if _, err := c.store.CreateItem(ctx, rd.ID, in); err != nil {
+		if _, err := st.CreateItem(ctx, rd.ID, in); err != nil {
 			t.Fatal(err)
 		}
 	}

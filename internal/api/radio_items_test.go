@@ -178,7 +178,7 @@ func TestPodcastsAndPlay(t *testing.T) {
 	f.expect(f.do("GET", pod+"/episodes", aliceToken, nil), http.StatusBadGateway)
 
 	// Same API with PROXY_LOCAL_RANGE=true.
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true, CacheExpire: time.Minute},
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true, CacheExpire: time.Minute},
 		func() time.Time { return f.now })
 
 	list := expectJSON[Episodes](f, f.do("GET", pod+"/episodes", aliceToken, nil), http.StatusOK)

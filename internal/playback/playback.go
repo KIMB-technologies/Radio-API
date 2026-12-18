@@ -12,54 +12,49 @@ import (
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// Window is how long a played episode stays started. As in the legacy UnRead class, the episode
-// becomes finished when no other request of the radio comes in during this time.
+// Window is how long a played episode stays started. A started episode is reverted to unread when the
+// episode list of its podcast is shown, or when another episode of that podcast is played, within the window.
 const Window = 2 * time.Minute
 
-// startedEpisode is the episode a radio state played last and that is still in its window.
+// startedEpisode is the episode of one podcast that a radio state played last and that is still in its window.
 type startedEpisode struct {
 	url   string
 	until time.Time
 }
 
-// Tracker keeps the started episode of each radio state in memory. It is not persisted, as the
+// Tracker keeps the started episodes in memory, per radio state and podcast. It is not persisted, as the
 // legacy version kept it in Redis with a TTL.
 type Tracker struct {
 	store   *store.Store
 	now     func() time.Time
 	mu      sync.Mutex
-	started map[int]startedEpisode
+	started map[int]map[int]startedEpisode // radio state -> podcast item ID -> started episode
 }
 
 // NewTracker returns an empty tracker that stores the finished state in st and reads the time from now.
 func NewTracker(st *store.Store, now func() time.Time) *Tracker {
-	return &Tracker{store: st, now: now, started: make(map[int]startedEpisode)}
+	return &Tracker{store: st, now: now, started: make(map[int]map[int]startedEpisode)}
 }
 
-// Touch is called for every request of the radio state key. A started episode other than keep is
-// reverted to unread if its window is still open. The episode keep is not changed by this call.
-func (t *Tracker) Touch(ctx context.Context, key int, keep string) {
+// Start is called when an episode of the podcast podcastID is played by the radio state key. As the legacy
+// openItem does: a started episode of the same podcast with another URL is reverted to unread first, if its
+// window is still open. An episode that is finished already is not started again, so the window of its
+// first play counts. Any other episode becomes finished and the started episode of its podcast.
+func (t *Tracker) Start(ctx context.Context, key, podcastID int, episodeURL string) error {
 	now := t.now()
 	t.mu.Lock()
-	st, ok := t.started[key]
-	if !ok || (st.url == keep && now.Before(st.until)) {
-		t.mu.Unlock()
-		return
-	}
-	delete(t.started, key)
+	prev, had := t.started[key][podcastID]
 	t.mu.Unlock()
 
-	if now.Before(st.until) {
-		if err := t.store.SetFinished(ctx, key, st.url, false); err != nil {
-			log.Printf("playback: revert episode of state %d: %v", key, err)
+	if had && prev.url != episodeURL {
+		t.drop(key, podcastID)
+		if now.Before(prev.until) {
+			if err := t.store.SetFinished(ctx, key, prev.url, false); err != nil {
+				return err
+			}
 		}
 	}
-}
 
-// Start is called when an episode is played. An episode that is not finished yet is marked
-// finished and becomes the started episode of key, which reverts it to unread on the next request
-// of the radio unless the window closes first.
-func (t *Tracker) Start(ctx context.Context, key int, episodeURL string) error {
 	finished, err := t.store.IsFinished(ctx, key, episodeURL)
 	if err != nil {
 		return err
@@ -71,15 +66,45 @@ func (t *Tracker) Start(ctx context.Context, key int, episodeURL string) error {
 		return err
 	}
 	t.mu.Lock()
-	t.started[key] = startedEpisode{url: episodeURL, until: t.now().Add(Window)}
-	t.mu.Unlock()
+	defer t.mu.Unlock()
+	if t.started[key] == nil {
+		t.started[key] = make(map[int]startedEpisode)
+	}
+	t.started[key][podcastID] = startedEpisode{url: episodeURL, until: now.Add(Window)}
 	return nil
 }
 
-// Forget drops the started episode of key without reverting it. A manual change of the
-// finished state uses this, so that the manual choice is kept.
-func (t *Tracker) Forget(key int) {
+// Listed is called when the episode list of the podcast podcastID is shown to the radio state key. As the
+// legacy searchItem does: the started episode of that podcast is reverted to unread if its window is open.
+// Failures are logged, as showing the list must not fail because of the listening state.
+func (t *Tracker) Listed(ctx context.Context, key, podcastID int) {
+	now := t.now()
 	t.mu.Lock()
-	delete(t.started, key)
+	prev, had := t.started[key][podcastID]
 	t.mu.Unlock()
+	t.drop(key, podcastID)
+	if !had || !now.Before(prev.until) {
+		return
+	}
+	if err := t.store.SetFinished(ctx, key, prev.url, false); err != nil {
+		log.Printf("playback: revert episode of state %d: %v", key, err)
+	}
+}
+
+// Forget drops the started episode of the podcast podcastID without reverting it. A manual change of the
+// finished state uses this, so that the manual choice is kept.
+func (t *Tracker) Forget(key, podcastID int) {
+	t.drop(key, podcastID)
+}
+
+// drop removes the started episode of one podcast of the state key.
+func (t *Tracker) drop(key, podcastID int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if m := t.started[key]; m != nil {
+		delete(m, podcastID)
+		if len(m) == 0 {
+			delete(t.started, key)
+		}
+	}
 }

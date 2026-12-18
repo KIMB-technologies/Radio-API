@@ -11,10 +11,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/auth"
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -37,54 +34,49 @@ type Options struct {
 	TokenExpire time.Duration
 	// AllowRegister enables POST /api/register.
 	AllowRegister bool
-	// ProxyLocalRange allows proxied streams and podcasts from local and private addresses.
-	ProxyLocalRange bool
-	// CacheExpire is how long a loaded podcast feed is kept.
-	CacheExpire time.Duration
-	// Tracker holds the listening state of episodes. It is shared with the radio protocol layer.
-	// If nil, the API uses a tracker of its own.
-	Tracker *playback.Tracker
+	// Client is the outbound client of play requests (streams and final URLs). It must be the client the
+	// service was built with, so that the network filter applies to both.
+	Client *http.Client
+	// RadioSpecs are the OpenAPI descriptions of the Radio-API routes by file name (e.g. "radio-xml.yaml"),
+	// served at /api/<name> so the docs page can show them.
+	RadioSpecs map[string][]byte
 }
 
-// Server implements ServerInterface on top of the store.
+// Server implements ServerInterface. The logic is in the service; the server authenticates, parses
+// and writes JSON.
 type Server struct {
 	store         *store.Store
+	svc           *service.Service
 	tokenExpire   time.Duration
 	allowRegister bool
 	now           func() time.Time
-	outbound      *http.Client
-	podcasts      *podcast.Loader
-	browser       *browser.Client
-	tracker       *playback.Tracker
+	client        *http.Client
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
-func New(st *store.Store, opts Options) http.Handler {
-	return newServer(st, opts, time.Now)
+// st serves accounts and tokens, svc all radio tasks.
+func New(st *store.Store, svc *service.Service, opts Options) http.Handler {
+	return newServer(st, svc, opts, time.Now)
 }
 
 // newServer is New with an injectable clock for tests.
-func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler {
-	client := outbound.NewClient(opts.ProxyLocalRange)
-	tracker := opts.Tracker
-	if tracker == nil {
-		tracker = playback.NewTracker(st, now)
-	}
+func newServer(st *store.Store, svc *service.Service, opts Options, now func() time.Time) http.Handler {
 	s := &Server{
 		store:         st,
+		svc:           svc,
 		tokenExpire:   opts.TokenExpire,
 		allowRegister: opts.AllowRegister,
 		now:           now,
-		outbound:      client,
-		podcasts:      podcast.NewLoader(client, opts.CacheExpire),
-		browser:       browser.New(client),
-		tracker:       tracker,
+		client:        opts.Client,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/{$}", serveDocs)
 	mux.HandleFunc("GET /api/docs/rapidoc-min.js", serveDocsScript)
-	mux.HandleFunc("GET /api/openapi.yaml", serveSpec)
+	mux.HandleFunc("GET /api/openapi.yaml", serveYAML(openapiSpec))
+	for name, spec := range opts.RadioSpecs {
+		mux.HandleFunc("GET /api/"+name, serveYAML(spec))
+	}
 	HandlerWithOptions(s, StdHTTPServerOptions{
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
@@ -97,10 +89,12 @@ func newServer(st *store.Store, opts Options, now func() time.Time) http.Handler
 	return mux
 }
 
-// serveSpec sends the embedded OpenAPI document.
-func serveSpec(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
-	w.Write(openapiSpec)
+// serveYAML returns a handler that sends an OpenAPI document.
+func serveYAML(spec []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+		w.Write(spec)
+	}
 }
 
 // serveDocs sends the RapiDoc page.

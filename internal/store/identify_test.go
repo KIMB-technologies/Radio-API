@@ -3,16 +3,10 @@ package store
 import (
 	"context"
 	"errors"
-	"regexp"
 	"testing"
 )
 
-var (
-	ridShape = regexp.MustCompile(`^[0-9A-Z]{20}$`)
-	macShape = regexp.MustCompile(`^[0-9a-f]{40}$`)
-)
-
-func TestRegisterByMACGeneratesRID(t *testing.T) {
+func TestRegisterByMACLeavesRIDNull(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	mac := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -24,20 +18,20 @@ func TestRegisterByMACGeneratesRID(t *testing.T) {
 	if rd.MAC == nil || *rd.MAC != mac {
 		t.Fatalf("MAC = %v, want %s", rd.MAC, mac)
 	}
-	if rd.RID == nil || !ridShape.MatchString(*rd.RID) {
-		t.Fatalf("RID = %v, want 20 upper-case base36 characters", rd.RID)
+	if rd.RID != nil {
+		t.Fatalf("RID = %v, want NULL", *rd.RID)
 	}
 
 	again, err := s.RegisterRadio(ctx, &mac, nil)
 	if err != nil {
 		t.Fatalf("second RegisterRadio: %v", err)
 	}
-	if again.ID != rd.ID || *again.RID != *rd.RID {
-		t.Fatalf("second registration returned radio %d with RID %s, want %d with %s", again.ID, *again.RID, rd.ID, *rd.RID)
+	if again.ID != rd.ID {
+		t.Fatalf("second registration returned radio %d, want %d", again.ID, rd.ID)
 	}
 }
 
-func TestRegisterByRIDGeneratesMAC(t *testing.T) {
+func TestRegisterByRIDLeavesMACNull(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	rid := "NAJJG59PI2T0K1L7L5Y8"
@@ -49,20 +43,21 @@ func TestRegisterByRIDGeneratesMAC(t *testing.T) {
 	if rd.RID == nil || *rd.RID != rid {
 		t.Fatalf("RID = %v, want %s", rd.RID, rid)
 	}
-	if rd.MAC == nil || !macShape.MatchString(*rd.MAC) {
-		t.Fatalf("MAC = %v, want 40 lower-case hex characters", rd.MAC)
+	if rd.MAC != nil {
+		t.Fatalf("MAC = %v, want NULL", *rd.MAC)
 	}
 	stored, err := s.RadioByRID(ctx, rid)
-	if err != nil || stored.MAC == nil || *stored.MAC != *rd.MAC {
+	if err != nil || stored.ID != rd.ID {
 		t.Fatalf("stored radio = %+v, err %v", stored, err)
 	}
 }
 
-func TestRegisterCompletesLegacyRadio(t *testing.T) {
+func TestRegisterDoesNotCompleteLegacyRadio(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	mac := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	if _, err := s.CreateRadio(ctx, Radio{MAC: &mac}); err != nil {
+	created, err := s.CreateRadio(ctx, Radio{MAC: &mac})
+	if err != nil {
 		t.Fatalf("CreateRadio: %v", err)
 	}
 
@@ -70,36 +65,51 @@ func TestRegisterCompletesLegacyRadio(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RegisterRadio: %v", err)
 	}
-	if rd.RID == nil || !ridShape.MatchString(*rd.RID) {
-		t.Fatalf("RID = %v, want a generated one", rd.RID)
-	}
-	stored, err := s.RadioByMAC(ctx, mac)
-	if err != nil || stored.RID == nil || *stored.RID != *rd.RID {
-		t.Fatalf("RID not persisted: %+v, err %v", stored, err)
+	if rd.ID != created.ID || rd.RID != nil {
+		t.Fatalf("registered radio = %+v, want radio %d without RID", rd, created.ID)
 	}
 }
 
-func TestRegisterCompletesMACForRIDRadio(t *testing.T) {
+// Radios registered by MAC and by R-ID leave the other identifier NULL. UNIQUE constraints must allow
+// many NULLs, otherwise the second radio of either kind would fail.
+func TestNullIdentifiersDoNotCollide(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
-	rid := "ABCDEFGHIJ0123456789"
-	if _, err := s.CreateRadio(ctx, Radio{RID: &rid}); err != nil {
-		t.Fatalf("CreateRadio: %v", err)
-	}
+	macs := []string{"cccccccccccccccccccccccccccccccc", "dddddddddddddddddddddddddddddddd"}
+	rids := []string{"ABCDEFGHIJ0123456789", "KLMNOPQRST0123456789"}
 
-	rd, err := s.RegisterRadio(ctx, nil, &rid)
-	if err != nil {
-		t.Fatalf("RegisterRadio: %v", err)
+	for _, mac := range macs {
+		if _, err := s.RegisterRadio(ctx, &mac, nil); err != nil {
+			t.Fatalf("RegisterRadio(MAC %s): %v", mac, err)
+		}
 	}
-	if rd.MAC == nil || !macShape.MatchString(*rd.MAC) {
-		t.Fatalf("MAC = %v, want a generated one", rd.MAC)
+	for _, rid := range rids {
+		if _, err := s.RegisterRadio(ctx, nil, &rid); err != nil {
+			t.Fatalf("RegisterRadio(RID %s): %v", rid, err)
+		}
 	}
+	if got := countNull(t, s, "mac"); got != 2 {
+		t.Errorf("radios without MAC = %d, want 2", got)
+	}
+	if got := countNull(t, s, "r_id"); got != 2 {
+		t.Errorf("radios without RID = %d, want 2", got)
+	}
+}
+
+// countNull returns the number of radios whose column is NULL.
+func countNull(t *testing.T, s *Store, column string) int {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM radios WHERE ` + column + ` IS NULL`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func TestRegisterRequiresExactlyOneIdentifier(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
-	mac := "cccccccccccccccccccccccccccccccc"
+	mac := "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 	rid := "ABCDEFGHIJ0123456789"
 
 	if _, err := s.RegisterRadio(ctx, nil, nil); !errors.Is(err, ErrInvalid) {

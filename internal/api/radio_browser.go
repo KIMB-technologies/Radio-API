@@ -2,9 +2,6 @@ package api
 
 import (
 	"net/http"
-	"net/url"
-	"strconv"
-	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -15,27 +12,12 @@ func (s *Server) SearchBrowserStations(w http.ResponseWriter, r *http.Request, p
 	if _, _, ok := s.authenticate(w, r); !ok {
 		return
 	}
-	name := strings.TrimSpace(params.Name)
-	if name == "" {
-		writeError(w, http.StatusBadRequest, "name is required")
-		return
-	}
-	found, err := s.browser.Stations(r.Context(), "stations/search", url.Values{
-		"name":       {name},
-		"order":      {"clickcount"},
-		"limit":      {strconv.Itoa(browser.SearchLimit)},
-		"hidebroken": {"true"},
-	})
+	found, err := s.svc.SearchStations(r.Context(), params.Name)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "Radio-Browser could not be reached")
-		return
-	}
-	cached := browser.Cache(found, s.now().Unix())
-	if err := s.store.UpsertBrowserStations(r.Context(), cached); err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, browserStationsJSON(cached))
+	writeJSON(w, http.StatusOK, browserStationsJSON(found))
 }
 
 // ListLastStreams returns the Radio-Browser stations a radio played recently, newest first.
@@ -45,14 +27,7 @@ func (s *Server) ListLastStreams(w http.ResponseWriter, r *http.Request, id Id) 
 	if !ok {
 		return
 	}
-	key, err := s.stateRadioID(r.Context(), rd)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	s.touch(r.Context(), key, "")
-
-	list, err := s.store.ListLastStreams(r.Context(), key)
+	list, err := s.svc.LastStreams(r.Context(), rd)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -72,34 +47,11 @@ func (s *Server) PlayBrowserStation(w http.ResponseWriter, r *http.Request, id I
 		writeError(w, http.StatusBadRequest, "invalid station id")
 		return
 	}
-	ctx := r.Context()
-	key, err := s.stateRadioID(ctx, rd)
+	station, err := s.svc.PlayBrowserStation(r.Context(), rd, uuid)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	s.touch(ctx, key, "")
-
-	found, err := s.browser.Stations(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "Radio-Browser could not be reached")
-		return
-	}
-	stations := browser.Cache(found, s.now().Unix())
-	if len(stations) == 0 {
-		writeError(w, http.StatusNotFound, "not found")
-		return
-	}
-	station := stations[0]
-	if err := s.store.UpsertBrowserStations(ctx, stations[:1]); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if err := s.store.AddLastStream(ctx, key, station.UUID, s.now().Unix()); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	s.browser.Click(uuid)
 	http.Redirect(w, r, station.URL, http.StatusFound)
 }
 

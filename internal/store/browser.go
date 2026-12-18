@@ -73,6 +73,35 @@ func (s *Store) AddLastStream(ctx context.Context, radioID int, uuid string, pla
 	return tx.Commit()
 }
 
+// AddLastItemStream records that radioID played its own station or podcast item itemID at playedAt.
+// The item must belong to radioID, else ErrNotFound. A played item again moves to the front.
+func (s *Store) AddLastItemStream(ctx context.Context, radioID, itemID int, playedAt int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if err := requireRadio(ctx, tx, radioID); err != nil {
+		return err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM items WHERE id = ? AND radio_id = ?`, itemID, radioID).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO last_streams (radio_id, item_id, browser_uuid, played_at) VALUES (?, ?, NULL, ?)
+		 ON CONFLICT (radio_id, item_id) DO UPDATE SET played_at = excluded.played_at`,
+		radioID, itemID, playedAt); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ListLastStreams returns the Radio-Browser stations radioID played, newest first.
 func (s *Store) ListLastStreams(ctx context.Context, radioID int) ([]BrowserStation, error) {
 	if err := requireRadio(ctx, s.db, radioID); err != nil {

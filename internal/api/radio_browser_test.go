@@ -131,7 +131,7 @@ func TestRadioBrowserAPI(t *testing.T) {
 
 	f := newFixture(t)
 	// Local addresses are reachable here, as the fake Radio-Browser runs on 127.0.0.1.
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true},
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true},
 		func() time.Time { return f.now })
 	adminToken := f.login(adminUser, adminPW)
 	f.register("alice", "alice-secret")
@@ -212,7 +212,7 @@ func TestRadioBrowserUnreachable(t *testing.T) {
 	t.Cleanup(func() { browser.DefaultURL = saved })
 
 	f := newFixture(t)
-	f.h = newServer(f.st, Options{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true},
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true},
 		func() time.Time { return f.now })
 	adminToken := f.login(adminUser, adminPW)
 	f.register("alice", "alice-secret")

@@ -1,0 +1,339 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/store"
+)
+
+// feedXML is an RSS feed with two episodes; the two %s are the enclosure URLs.
+const feedXML = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>My Show</title>
+<item><title>First</title><enclosure url="%s" type="audio/mpeg"/></item>
+<item><title>Second</title><enclosure url="%s" type="audio/mpeg"/></item>
+</channel></rss>`
+
+// jazzUUID is the Radio-Browser station the fake server answers with.
+const jazzUUID = "11111111-2222-3333-4444-555555555555"
+
+// stationJSON is a Radio-Browser answer with the station jazzUUID.
+const stationJSON = `[{"stationuuid":"` + jazzUUID + `","name":"Jazz FM","url":"http://stream.test/jazz.mp3","favicon":"","country":"DE","tags":"jazz"}]`
+
+// fixture is a service on a temporary store, with a fake podcast host and Radio-Browser.
+type fixture struct {
+	t        *testing.T
+	st       *store.Store
+	svc      *Service
+	srv      *httptest.Server
+	browsed  atomic.Int32 // Radio-Browser requests that reached the fake server
+	owner    store.User
+	outsider store.User
+	ctx      context.Context
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := &fixture{t: t, ctx: context.Background()}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		base := "http://" + r.Host
+		switch r.URL.Path {
+		case "/feed.xml":
+			fmt.Fprintf(w, feedXML, base+"/a.mp3", base+"/b.mp3")
+		case "/json/stations/byuuid", "/json/stations/search":
+			f.browsed.Add(1)
+			fmt.Fprint(w, stationJSON)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(f.srv.Close)
+
+	oldURL := browser.DefaultURL
+	browser.DefaultURL = f.srv.URL
+	t.Cleanup(func() { browser.DefaultURL = oldURL })
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "service.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	f.st = st
+
+	client := outbound.NewClient(true) // the fake servers run on localhost
+	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
+	f.svc = New(Options{
+		Store:       st,
+		Client:      client,
+		Podcasts:    podcast.NewLoader(client, time.Minute),
+		Browser:     browser.New(client),
+		Tracker:     playback.NewTracker(st, now),
+		CacheExpire: time.Minute,
+		Now:         now,
+	})
+
+	f.owner, err = st.CreateUser(f.ctx, "owner", "hash", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.outsider, err = st.CreateUser(f.ctx, "outsider", "hash", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// claimed returns a radio of user, identified by a MAC address.
+func (f *fixture) claimed(user store.User, mac string) store.Radio {
+	f.t.Helper()
+	rd, err := f.st.RegisterRadio(f.ctx, &mac, nil)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	rd, err = f.st.ClaimRadio(f.ctx, user.ID, rd.Code)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return rd
+}
+
+// feedURL returns the address of the fake podcast feed.
+func (f *fixture) feedURL() string {
+	return f.srv.URL + "/feed.xml"
+}
+
+func TestUserRadioHidesOtherUsersRadios(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+
+	if _, err := f.svc.UserRadio(f.ctx, f.owner, rd.ID); err != nil {
+		t.Fatalf("owner: %v", err)
+	}
+	if _, err := f.svc.UserRadio(f.ctx, f.outsider, rd.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("outsider: err = %v, want ErrNotFound", err)
+	}
+	admin := store.User{ID: f.outsider.ID, IsAdmin: true}
+	if _, err := f.svc.UserRadio(f.ctx, admin, rd.ID); err != nil {
+		t.Fatalf("admin: %v", err)
+	}
+}
+
+func TestMergedRadioSharesItemsAndCategoriesAndIsReadOnly(t *testing.T) {
+	f := newFixture(t)
+	target := f.claimed(f.owner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	merged := f.claimed(f.owner, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+
+	cat, err := f.svc.CreateCategory(f.ctx, target, "News", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.CreateItem(f.ctx, target, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Radio One", URL: "http://stream.test/one.mp3", CategoryID: &cat.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SetMerge(f.ctx, merged, target.Code, f.owner); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := f.svc.Items(f.ctx, merged, "")
+	if err != nil || len(items) != 1 || items[0].Name != "Radio One" {
+		t.Fatalf("merged items = %+v, %v; want the target's station", items, err)
+	}
+	cats, err := f.svc.Categories(f.ctx, merged)
+	if err != nil || len(cats) != 1 || cats[0].Name != "News" {
+		t.Fatalf("merged categories = %+v, %v; want the target's category", cats, err)
+	}
+	if _, err := f.svc.CreateItem(f.ctx, merged, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Mine", URL: "http://stream.test/m.mp3",
+	}); !errors.Is(err, ErrConflict) {
+		t.Errorf("create item on merged radio: err = %v, want ErrConflict", err)
+	}
+	if _, err := f.svc.CreateCategory(f.ctx, merged, "Other", false); !errors.Is(err, ErrConflict) {
+		t.Errorf("create category on merged radio: err = %v, want ErrConflict", err)
+	}
+}
+
+func TestSetMergeOnlyToOwnRadios(t *testing.T) {
+	f := newFixture(t)
+	foreign := f.claimed(f.outsider, "cccccccccccccccccccccccccccccccc")
+	mine := f.claimed(f.owner, "dddddddddddddddddddddddddddddddd")
+
+	// a radio of another user answers like an unknown code, so that its existence is not revealed
+	if err := f.svc.SetMerge(f.ctx, mine, foreign.Code, f.owner); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("merge into another user's radio: err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestItemKindsAndPlayDecisions(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")
+
+	station, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Radio", URL: "http://stream.test/r.mp3", Proxy: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if station.ID < 1000 {
+		t.Fatalf("item ID = %d, want at least 1000 (1-999 are own streams)", station.ID)
+	}
+	nc, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindStation, Type: NextcloudType, Name: "Cloud", URL: "https://cloud.test/s/x",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	show, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: "http://feed.test/feed.xml",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.svc.Items(f.ctx, rd, "video"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("unknown kind: err = %v, want ErrInvalid", err)
+	}
+	if list, _ := f.svc.Items(f.ctx, rd, store.KindPodcast); len(list) != 1 || list[0].ID != show.ID {
+		t.Errorf("podcasts = %+v, want only the show", list)
+	}
+
+	_, stream, err := f.svc.PlayItem(f.ctx, rd, station.ID)
+	if err != nil || stream.URL != "http://stream.test/r.mp3" || !stream.Proxy {
+		t.Errorf("play station = %+v, %v; want its URL, proxied", stream, err)
+	}
+	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("play Nextcloud station: err = %v, want ErrUnsupported", err)
+	}
+	if _, _, err := f.svc.PlayItem(f.ctx, rd, show.ID); !errors.Is(err, ErrInvalid) {
+		t.Errorf("play podcast as station: err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestPodcastEpisodesStateAndErrors(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "ffffffffffffffffffffffffffffffff")
+
+	show, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: f.feedURL(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := f.svc.Podcast(f.ctx, rd, show.ID)
+	if err != nil || len(p.Feed.Episodes) != 2 {
+		t.Fatalf("podcast = %+v, %v; want two episodes", p.Feed, err)
+	}
+
+	first, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 1)
+	if err != nil || first.Stream.URL != p.Feed.Episodes[0].URL || first.Number != 1 {
+		t.Fatalf("play episode 1 = %+v, %v", first, err)
+	}
+	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := f.svc.Finished(f.ctx, rd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finished[p.Feed.Episodes[0].URL] || !finished[p.Feed.Episodes[1].URL] {
+		t.Errorf("finished = %v, want only the second episode (the first was reverted)", finished)
+	}
+
+	if err := f.svc.SetFinished(f.ctx, rd, show.ID, 2, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.ToggleFinished(f.ctx, rd, show.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	finished, _ = f.svc.Finished(f.ctx, rd)
+	if finished[p.Feed.Episodes[1].URL] || !finished[p.Feed.Episodes[0].URL] {
+		t.Errorf("after set and toggle, finished = %v", finished)
+	}
+
+	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("episode 9: err = %v, want ErrNotFound", err)
+	}
+	if _, err := f.svc.Podcast(f.ctx, rd, 999999); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown podcast: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestPodcastSourceFailureIsUpstream(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "1111111111111111111111111111111a")
+	broken, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindPodcast, Type: "rss", Name: "Broken", URL: "http://127.0.0.1:1/missing.xml",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Podcast(f.ctx, rd, broken.ID); !errors.Is(err, ErrUpstream) {
+		t.Fatalf("unreachable feed: err = %v, want ErrUpstream", err)
+	}
+}
+
+func TestBrowserAnswersAreCachedAndPlayRecordsLastStream(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "2222222222222222222222222222222b")
+
+	query := SearchQuery("jazz")
+	for i := 0; i < 3; i++ {
+		if _, err := f.svc.BrowserStations(f.ctx, "stations/search", query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := f.browsed.Load(); n != 1 {
+		t.Errorf("Radio-Browser requests = %d, want 1 (answers are cached)", n)
+	}
+
+	st, err := f.svc.PlayBrowserStation(f.ctx, rd, jazzUUID)
+	if err != nil || st.URL != "http://stream.test/jazz.mp3" {
+		t.Fatalf("play browser station = %+v, %v", st, err)
+	}
+	last, err := f.svc.LastStreams(f.ctx, rd)
+	if err != nil || len(last) != 1 || last[0].UUID != browser.StationID(jazzUUID) {
+		t.Fatalf("last streams = %+v, %v; want the jazz station", last, err)
+	}
+}
+
+func TestRecordStreamForItemsAndRejectsForeignItems(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "3333333333333333333333333333333c")
+	other := f.claimed(f.outsider, "4444444444444444444444444444444d")
+
+	it, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Own", URL: "http://stream.test/own.mp3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RecordStream(f.ctx, rd, StreamRef{ItemID: it.ID}, 1); err != nil {
+		t.Fatalf("record own item: %v", err)
+	}
+	if err := f.svc.RecordStream(f.ctx, other, StreamRef{ItemID: it.ID}, 2); !errors.Is(err, ErrNotFound) {
+		t.Errorf("record item of another radio: err = %v, want ErrNotFound", err)
+	}
+	if err := f.svc.RecordStream(f.ctx, rd, StreamRef{}, 3); err == nil {
+		t.Error("record without item or UUID: expected an error")
+	}
+}
+
+func TestSearchStationsNeedsName(t *testing.T) {
+	f := newFixture(t)
+	if _, err := f.svc.SearchStations(f.ctx, "   "); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("empty name: err = %v, want ErrInvalid", err)
+	}
+}

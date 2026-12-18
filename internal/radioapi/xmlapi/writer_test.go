@@ -100,13 +100,13 @@ func TestWriteEpisodeIDIsPodcastXEpisode(t *testing.T) {
 	p := radioapi.Page{
 		Text: testText(),
 		Entries: []radioapi.Entry{
-			{Kind: radioapi.KindEpisode, Status: radioapi.StatusInfo, PodcastID: 3001, EpisodeID: 2, Name: "Show", Title: "Episode 2"},
+			{Kind: radioapi.KindEpisode, Status: radioapi.StatusInfo, PodcastID: "1005", EpisodeID: 2, Name: "Show", Title: "Episode 2"},
 		},
 	}
 	out := Write(p)
 	for _, want := range []string{
 		"<ItemType>ShowEpisode</ItemType>",
-		"<ShowEpisodeID>3001X2</ShowEpisodeID>",
+		"<ShowEpisodeID>1005X2</ShowEpisodeID>",
 		"<ShowEpisodeName>Episode 2</ShowEpisodeName>",
 		"<ShowFormat>Podcast</ShowFormat>",
 	} {

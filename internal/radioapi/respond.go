@@ -61,6 +61,18 @@ func (c *Core) Respond(w http.ResponseWriter, r *http.Request, f Format) {
 	Send(w, f.ContentType, f.Write(p))
 }
 
+// otherPath is the path a request of an unknown route is answered with. It is neither "" (which the JSON
+// API answers with the airable index) nor "/list" or "/radio-browser", so it gets the start page.
+const otherPath = "/index"
+
+// RespondOther answers a request of a path that is no route of the protocol with the start page, as the
+// legacy router did for every URI it does not know.
+func (c *Core) RespondOther(w http.ResponseWriter, r *http.Request, f Format) {
+	other := r.Clone(r.Context())
+	other.URL.Path = otherPath
+	c.Respond(w, other, f)
+}
+
 // textFor returns the texts of a request. The base URL is the host of the
 // request, as the legacy RADIO_DOMAIN is the URL the radio uses. X-Forwarded-Proto
 // reaches this point only if TRUST_X_IP_PROTO is set (server.New removes it otherwise).

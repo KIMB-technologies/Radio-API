@@ -51,12 +51,7 @@ func (s *Server) DeleteRadio(w http.ResponseWriter, r *http.Request, id Id) {
 	if !ok {
 		return
 	}
-	rd, err := s.store.GetRadio(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && !user.IsAdmin && (rd.UserID == nil || *rd.UserID != user.ID)) {
-		writeError(w, http.StatusNotFound, "not found")
-		return
-	}
-	if err != nil {
+	if _, err := s.svc.UserRadio(r.Context(), user, id); err != nil {
 		writeStoreError(w, err)
 		return
 	}

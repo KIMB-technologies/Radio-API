@@ -11,12 +11,12 @@ import (
 	"kimb-technologies.eu/radio-api/internal/access"
 )
 
-func TestRouteGroupsArePlaceholders(t *testing.T) {
+func TestRouteGroupsAreRouted(t *testing.T) {
 	filter, err := access.New("all", time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"), placeholder("web interface"))
+	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"), placeholder("web interface"), placeholder("Radio-API"))
 
 	for _, path := range []string{"/api/", "/app/", "/some/radio/route"} {
 		rec := httptest.NewRecorder()
@@ -45,7 +45,7 @@ func TestNetworkFilterUsesClientIP(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			h := New(filter, log.New(io.Discard, "", 0), tc.trust, placeholder("JSON API"), placeholder("web interface"))
+			h := New(filter, log.New(io.Discard, "", 0), tc.trust, placeholder("JSON API"), placeholder("web interface"), placeholder("Radio-API"))
 			req := httptest.NewRequest(http.MethodGet, "/api/", nil)
 			req.RemoteAddr = "127.0.0.1:5000"
 			req.Header.Set("X-Real-IP", tc.forwarded)
@@ -66,7 +66,7 @@ func TestProxyHeadersOnlyWhenTrusted(t *testing.T) {
 	for _, trust := range []bool{false, true} {
 		var seen http.Header
 		api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seen = r.Header.Clone() })
-		h := New(filter, log.New(io.Discard, "", 0), trust, api, placeholder("web interface"))
+		h := New(filter, log.New(io.Discard, "", 0), trust, api, placeholder("web interface"), placeholder("Radio-API"))
 		req := httptest.NewRequest(http.MethodGet, "/api/", nil)
 		req.Header.Set("X-Real-IP", "10.0.0.5")
 		req.Header.Set("X-Forwarded-Proto", "https")
@@ -77,4 +77,11 @@ func TestProxyHeadersOnlyWhenTrusted(t *testing.T) {
 			}
 		}
 	}
+}
+
+// placeholder answers 501 like a route group that is not there, standing in for one.
+func placeholder(name string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, name+" is not implemented yet", http.StatusNotImplemented)
+	})
 }

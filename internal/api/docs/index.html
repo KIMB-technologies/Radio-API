@@ -3,16 +3,33 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Radio-API JSON API</title>
+	<title>Radio-API API</title>
 	<script type="module" src="/api/docs/rapidoc-min.js"></script>
 </head>
 <body>
+	<label>
+		API
+		<select id="spec">
+			<option value="/api/openapi.yaml" selected>JSON API</option>
+			<option value="/api/radio-xml.yaml">Radio XML API</option>
+			<option value="/api/radio-json.yaml">Radio JSON API</option>
+		</select>
+	</label>
 	<rapi-doc
+		id="doc"
 		spec-url="/api/openapi.yaml"
 		heading-text="Radio-API JSON API"
 		theme="light"
 		render-style="read"
 		allow-try="true"
 	></rapi-doc>
+	<script>
+		// RapiDoc shows one spec at a time: the dropdown changes its spec-url.
+		document.getElementById("spec").addEventListener("change", function (e) {
+			var doc = document.getElementById("doc");
+			doc.setAttribute("spec-url", e.target.value);
+			doc.setAttribute("heading-text", e.target.options[e.target.selectedIndex].text);
+		});
+	</script>
 </body>
 </html>
