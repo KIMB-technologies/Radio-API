@@ -20,13 +20,19 @@ import (
 //go:embed openapi.yaml
 var openapiSpec []byte
 
-// docsIndex is the RapiDoc page at /api/, docsScript the RapiDoc bundle it loads.
+// docsIndex is the Swagger page at /api/, docsScript, docsStyle the Swagger JS and CSS it loads.
 //
 //go:embed docs/index.html
 var docsIndex []byte
 
-//go:embed docs/rapidoc-min.js
+//go:embed docs/swagger-ui-bundle.js
 var docsScript []byte
+
+//go:embed docs/swagger-ui-standalone-preset.js
+var docsScriptSt []byte
+
+//go:embed docs/swagger-ui.css
+var docsStyle []byte
 
 // Options configures the JSON API.
 type Options struct {
@@ -71,11 +77,14 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/{$}", serveDocs)
-	mux.HandleFunc("GET /api/docs/rapidoc-min.js", serveDocsScript)
-	mux.HandleFunc("GET /api/openapi.yaml", serveYAML(openapiSpec))
+
+	mux.HandleFunc("GET /api/{$}", serveStatic(docsIndex, "text/html"))
+	mux.HandleFunc("GET /api/docs/swagger-ui.css", serveStatic(docsStyle, "text/css"))
+	mux.HandleFunc("GET /api/docs/swagger-ui-bundle.js", serveStatic(docsScript, "text/javascript"))
+	mux.HandleFunc("GET /api/docs/swagger-ui-standalone-preset.js", serveStatic(docsScriptSt, "text/javascript"))
+	mux.HandleFunc("GET /api/openapi.yaml", serveStatic(openapiSpec, "application/yaml"))
 	for name, spec := range opts.RadioSpecs {
-		mux.HandleFunc("GET /api/"+name, serveYAML(spec))
+		mux.HandleFunc("GET /api/"+name, serveStatic(spec, "application/yaml"))
 	}
 	HandlerWithOptions(s, StdHTTPServerOptions{
 		BaseRouter: mux,
@@ -89,24 +98,12 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	return mux
 }
 
-// serveYAML returns a handler that sends an OpenAPI document.
-func serveYAML(spec []byte) http.HandlerFunc {
+// serves static files
+func serveStatic(content []byte, mime string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
-		w.Write(spec)
+		w.Header().Set("Content-Type", mime+"; charset=utf-8")
+		w.Write(content)
 	}
-}
-
-// serveDocs sends the RapiDoc page.
-func serveDocs(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(docsIndex)
-}
-
-// serveDocsScript sends the embedded RapiDoc bundle.
-func serveDocsScript(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Write(docsScript)
 }
 
 // authenticate returns the user of the request token and the stored hash of the token.

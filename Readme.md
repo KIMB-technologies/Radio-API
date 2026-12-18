@@ -28,7 +28,7 @@ go build -o radio-api ./cmd/radio-api
 Without a config file, the app writes `radio-api.ini` on the first start, with every key at its default value, the admin user `gopher` and a random admin password. The file is readable by its owner only. If any setting is given in the environment, no file is written, since the environment is then the config. Edit the file to set `ALLOWED_DOMAIN` (it is written as `all`), then run:
 
 ```sh
-./radio-api -config radio-api.ini
+./radio-api -config config.ini
 ```
 
 Every key in the config file can also be set as an environment variable with the same name. The variable wins over the file. Note that a set `ADMIN_PW` in the environment replaces the generated password for the admin user.

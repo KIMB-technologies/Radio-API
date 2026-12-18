@@ -4,32 +4,47 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Radio-API API</title>
-	<script type="module" src="/api/docs/rapidoc-min.js"></script>
+	<link rel="stylesheet" href="/api/docs/swagger-ui.css" />
+	<style>
+		.topbar-wrapper a svg {
+			display: none
+		}
+	</style>
 </head>
 <body>
-	<label>
-		API
-		<select id="spec">
-			<option value="/api/openapi.yaml" selected>JSON API</option>
-			<option value="/api/radio-xml.yaml">Radio XML API</option>
-			<option value="/api/radio-json.yaml">Radio JSON API</option>
-		</select>
-	</label>
-	<rapi-doc
-		id="doc"
-		spec-url="/api/openapi.yaml"
-		heading-text="Radio-API JSON API"
-		theme="light"
-		render-style="read"
-		allow-try="true"
-	></rapi-doc>
+	<div id="swagger-ui"></div>
+	<script src="/api/docs/swagger-ui-bundle.js"></script>
+	<script src="/api/docs/swagger-ui-standalone-preset.js"></script>
 	<script>
-		// RapiDoc shows one spec at a time: the dropdown changes its spec-url.
-		document.getElementById("spec").addEventListener("change", function (e) {
-			var doc = document.getElementById("doc");
-			doc.setAttribute("spec-url", e.target.value);
-			doc.setAttribute("heading-text", e.target.options[e.target.selectedIndex].text);
-		});
+		window.onload = () => {
+			window.ui = SwaggerUIBundle({
+				urls:[
+					{
+						url: '/api/openapi.yaml',
+						name: 'Radio-API: System JSON API'
+					},
+					{
+						url: '/api/radio-json.yaml',
+						name: 'Radio-API: Radio JSON API'
+					},
+					{
+						url: '/api/radio-xml.yaml',
+						name: 'Radio-API: Radio XML API'
+					}
+				],
+				presets: [
+					SwaggerUIBundle.presets.apis,
+					SwaggerUIStandalonePreset
+				],
+				layout: 'StandaloneLayout',
+				dom_id: '#swagger-ui',
+				onComplete: () => {
+					document.querySelector(".topbar-wrapper a").href = "/";
+					document.querySelector(".topbar-wrapper a").innerHTML = "&larr; Back";
+				}
+			});
+			
+		};
 	</script>
 </body>
 </html>
