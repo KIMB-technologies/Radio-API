@@ -98,6 +98,12 @@ Progress:
 - [x] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serves `/api/radio-xml.yaml` and `/api/radio-json.yaml`), Swagger dropdown with the three specs
 - [x] legacy comparison on `localhost:8080` (XML and JSON), see Verification below
 - [x] `Readme.md` (radio routes, IDs, specs)
+- [ ] Clear modern API for radio access
+  - Build the API under /api/...? It shall model all the views/ directories of the radio? This is all read only/ GET
+  - Change some paths of tow Radio APIs to use the new (like proxy)
+  - Wire between modern JSON and Radio APIs in a more clean way, tailored to modern API
+  - Preview shall use the modern JSON 
+  - Clean up all not used API endpoints, group backend, user, ... in OpenAPI swagger
 - [ ] Preview interface (second substep of step 8, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
 
 ## Verification (legacy comparison)
