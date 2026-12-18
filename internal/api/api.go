@@ -78,7 +78,7 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/{$}", serveStatic(docsIndex, "text/html"))
+	mux.HandleFunc("GET /api/{$}", serveStatic(docsIndex, "text/html")) // {$} only "slash"
 	mux.HandleFunc("GET /api/docs/swagger-ui.css", serveStatic(docsStyle, "text/css"))
 	mux.HandleFunc("GET /api/docs/swagger-ui-bundle.js", serveStatic(docsScript, "text/javascript"))
 	mux.HandleFunc("GET /api/docs/swagger-ui-standalone-preset.js", serveStatic(docsScriptSt, "text/javascript"))
@@ -86,13 +86,13 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	for name, spec := range opts.RadioSpecs {
 		mux.HandleFunc("GET /api/"+name, serveStatic(spec, "application/yaml"))
 	}
-	HandlerWithOptions(s, StdHTTPServerOptions{
+	HandlerWithOptions(s, StdHTTPServerOptions{ // adds the api.gen.gp
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, http.StatusBadRequest, err.Error())
 		},
 	})
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { // unknown fallback
 		writeError(w, http.StatusNotFound, "not found")
 	})
 	return mux

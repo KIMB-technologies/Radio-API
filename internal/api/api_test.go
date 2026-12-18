@@ -456,7 +456,7 @@ func TestRadioSpecsServed(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/", nil))
-	if !strings.Contains(rec.Body.String(), `value="/api/radio-xml.yaml"`) {
+	if !strings.Contains(rec.Body.String(), "url: '/api/radio-json.yaml'") {
 		t.Error("docs page does not offer the radio XML spec")
 	}
 }
@@ -482,13 +482,13 @@ func TestRoutingAndSpec(t *testing.T) {
 
 	docs := f.do("GET", "/api/", "", nil)
 	f.expect(docs, http.StatusOK)
-	if !strings.Contains(docs.Body.String(), "<rapi-doc") || !strings.Contains(docs.Header().Get("Content-Type"), "text/html") {
-		t.Error("RapiDoc page is not served at /api/")
+	if !strings.Contains(docs.Body.String(), "SwaggerUIBundle") || !strings.Contains(docs.Header().Get("Content-Type"), "text/html") {
+		t.Error("Swagger page is not served at /api/")
 	}
-	script := f.do("GET", "/api/docs/rapidoc-min.js", "", nil)
+	script := f.do("GET", "/api/docs/swagger-ui-bundle.js", "", nil)
 	f.expect(script, http.StatusOK)
 	if !strings.HasPrefix(script.Header().Get("Content-Type"), "text/javascript") || script.Body.Len() == 0 {
-		t.Error("RapiDoc script is not served")
+		t.Error("Swagger script is not served")
 	}
 
 	rec := f.do("GET", "/api/nope", "", nil)

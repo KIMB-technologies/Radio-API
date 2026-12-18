@@ -92,7 +92,7 @@ Progress:
 - [x] gofmt, vet and `go test ./...` are green
 - [x] internal service layer (see the substep above)
 - [x] radio server (authentication, routing to XML or JSON)
-- [x] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serves `/api/radio-xml.yaml` and `/api/radio-json.yaml`), RapiDoc dropdown with the three specs
+- [x] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serves `/api/radio-xml.yaml` and `/api/radio-json.yaml`), Swagger dropdown with the three specs
 - [x] legacy comparison on `localhost:8080` (XML and JSON), see Verification below
 - [x] `Readme.md` (radio routes, IDs, specs)
 - [ ] Preview interface (second substep of step 8, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
@@ -112,7 +112,7 @@ Legacy PHP on `localhost:8080` and the Go app on `localhost:8081`, same content 
 - Stream proxy, station (ID 1000, NDR live stream): legacy and Go both return `200 audio/mpeg`, MPEG ADTS 128 kbps. The stream never ends, so both curl runs stop at the timeout.
 - Stream proxy, episode (legacy `id=3000&eid=1`, Go `id=1001&eid=1`, local feed): both return `200 audio/mpeg`, and the bytes are identical to the feed file.
 - Stream proxy, upstream unreachable (Go only, a proxied station at `127.0.0.1:9`): `502 Bad Gateway` with `stream could not be loaded`; no `200` is sent first.
-- Specs: `/api/radio-xml.yaml` and `/api/radio-json.yaml` return `200 application/yaml`. The RapiDoc dropdown on `/api/` switches `spec-url`; RapiDoc reloads the spec when that attribute changes (checked in the bundled source, not in a browser).
+- Specs: `/api/radio-xml.yaml` and `/api/radio-json.yaml` return `200 application/yaml`. The Swagger dropdown on `/api/`  is defined via Swagger urls
 
 ## Notes
 

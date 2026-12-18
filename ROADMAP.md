@@ -66,12 +66,12 @@ Steps run in order. Mark a step `[x]` when done.
 	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
 	- A new radio will get a "claim" code assigned and a user can claim it
 	- Translation layer (in go) between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
-	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected selected in the the rapidoc interface's dropdown
+	- The Radio XML/ JSON APIs are not part of the OpenAPI part, they have each their own openapi style .yaml file (if possible to model API in OpenAPI); The three YAML files can be selected selected in the the swagger interface's dropdown
 	- Verify e.g. by sending the same requests to the Go app and the legacy PHP server (`localhost:8080`) and comparing responses
 	- Skip m3u.php, image.php
 	- The proxy.php (or Docker approach) does not not need to be exactly the same, just use proxy urls for streams
 	- First substep: internal service layer (`internal/service`, see AGENTS.md and step8-plan.md) — done
-		- Radio server (`internal/radioserver`), specs at `/api/radio-xml.yaml` and `/api/radio-json.yaml`, RapiDoc dropdown: done, legacy comparison in step8-plan.md
+		- Radio server (`internal/radioserver`), specs at `/api/radio-xml.yaml` and `/api/radio-json.yaml`, Swagger dropdown: done, legacy comparison in step8-plan.md
 		- One Go API for all radio tasks; the JSON API, the Radio XML API and the Radio JSON API become adapters on top of it
 		- A new radio API (e.g. "Radio xyz") needs only a new adapter, no change in the other routes
 		- Move the shared logic out of `internal/api` and `internal/radioapi` into it, together with the new ID scheme

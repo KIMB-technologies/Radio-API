@@ -68,9 +68,9 @@ go generate ./internal/api/
 
 Do not edit `internal/api/api.gen.go` by hand. Commit the spec and the generated file together.
 
-## API docs (RapiDoc)
+## API docs (Swagger)
 
-The preview at `/api/` loads `internal/api/docs/rapidoc-min.js`, RapiDoc 15.0.0 (MIT), which is embedded in the binary. To update it, download the new `dist/rapidoc-min.js` and its `.LICENSE.txt` from unpkg into `internal/api/docs/`, and update the version noted here.
+The preview at `/api/` loads `internal/api/docs/...`, Swagger UI, which is embedded in the binary.
 
 ## Legacy PHP reference
 
@@ -86,7 +86,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 
 - `cmd/radio-api/`: entry point, config loading and wiring
 - `internal/api/`: JSON API handlers, OpenAPI spec and generated code
-- `internal/api/docs/`: RapiDoc page and its embedded script
+- `internal/api/docs/`: Swagger page and its embedded script
 - `internal/web/`: Web UI under `/app/`: Go templates, `static/app.js` and `static/app.css` (the JS only calls the JSON API)
 - `internal/i18n/`: UI texts, one INI file per language in `locales/` (`en.ini` is the reference; all languages need the same keys)
 - `internal/auth/`: password hashing (PBKDF2) and tokens
