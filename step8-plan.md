@@ -9,7 +9,7 @@ Working notes for step 8 of [ROADMAP.md](ROADMAP.md). The legacy PHP app in `leg
 - Stream links carry `&mac=` for radios with a MAC, and `&rid=` for JSON radios. JSON radios do not send their `Authorization` header to audio streams, so the RID must be in the link. `stream.php` accepts `rid` as a parameter besides the header.
 - Categories: the root of a type lists only the items without a category; an item in a category is listed only in that category (legacy `getListOfItems`).
 - Recent (`/recent`, DisplayTree): the top-level Recent directory lists `last_streams` of the radio, newest first. It holds the stations and podcasts of the radio that were played and the Radio-Browser stations; own streams (step 11) are not recorded. A station is recorded when it is played, an episode when it is opened (the moment the listening state starts). A podcast entry opens its episodes, the others play. The radio's Radio-Browser menu has no "My Last" entry any more.
-- Last streams: one quota per radio, `browserLastMax` (40), shared by all kinds of entry. Every add trims the least recently played entries of the radio. The JSON API `GET /api/radios/{id}/last-streams` still lists only the Radio-Browser stations (the edit page shows those).
+- Last streams: one quota per radio, `browserLastMax` (40), shared by all kinds of entry. Every add trims the least recently played entries of the radio. The JSON API `GET /api/radios/{id}/radio-browser-latest` (renamed from `last-streams`) still lists only the Radio-Browser stations; the edit page shows those.
 - `internal/radioapi` (core, independent of the format):
   - `radioapi.New(Options{Store, Tracker, Podcasts, Browser, Bundle, Client, Now})`.
   - `Serve(ctx, rd, Request{Text, Path, Query, JSON}) (Page, error)` builds the page.
@@ -98,13 +98,38 @@ Progress:
 - [x] wiring: `internal/server`, `cmd/radio-api`, `internal/api` (serves `/api/radio-xml.yaml` and `/api/radio-json.yaml`), Swagger dropdown with the three specs
 - [x] legacy comparison on `localhost:8080` (XML and JSON), see Verification below
 - [x] `Readme.md` (radio routes, IDs, specs)
-- [ ] Clear modern API for radio access
-  - Build the API under /api/... It shall model all the views/ directories of the radio. This is all read only/ GET (except a the play start for episodes)
-  - Wire between modern JSON and Radio APIs in a more clean way, tailored to modern API
-  - Preview (next checkbox below) will use the modern JSON 
-  - Clean up all not used API endpoints, group backend, user, ... in OpenAPI swagger
-  - All details in api_optim.md
-- [ ] Preview interface (second substep of step 8, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
+- [ ] Clear modern API for radio access (details: [api_optim.md](api_optim.md))
+  - Status: decisions settled; waiting for approval before implementation.
+  - Main JSON API `/api/radios/{id}/radio/...`: all views and directories of a radio. Only GET, no POST. The user must own the radio, or be an admin (admins may call every path).
+  - The service holds the views (typed, no URLs). The new JSON API, the Radio XML and the Radio JSON adapters all use them, so the navigation exists once.
+  - Spec: a top-level `tags:` list (`app`, `app_radios`, `app_radios_items`, `app_admin`, `radio`) with every operation tagged.
+  - Decisions (answered by the user):
+    - Paths: every radio path is under `/api/radios/{id}/radio/`; no POST and no `/start` routes.
+    - Side effects are accepted (the legacy radios cannot change, and the new API is no smarter): `GET .../station/{stationId}` puts the station in Recent (a Radio-Browser station also records the last stream); `GET .../episodes/{episodeId}` sets the listening state (read, podcast in Recent, the earlier started episode back to unread within its window); `GET .../podcast/{podcastId}` reverts a started episode within its window. The window is 2 minutes, in memory.
+    - The web app changes the unread status only with `PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished` (`episodeId` = number `n`). Last streams cannot be edited.
+    - `stream` exposes the radio's MAC or RID (`/stream.php?id=...&mac=...` or `&rid=...`) until streams take headers or cookies (later stage).
+    - `GET /api/radios/{id}/last-streams` is renamed to `GET /api/radios/{id}/radio-browser-latest`. It keeps the Radio-Browser items the edit page shows.
+    - Episodes carry a boolean `unread`, not a `*` in the name.
+    - Typos fixed: `radio-browser`; own streams at `/api/radios/{id}/radio/own-streams` (step 11, not in this substep).
+    - Episode detail: `GET /api/radios/{id}/radio/episodes/{episodeId}`, with `episodeId` = `<podcastId>X<n>`.
+    - Root: the legacy start-page order, with the GUI code as a dir entry `GUI-Code: <code>` to the root. DisplayTree.md shows favorites first and the code last; the legacy order is kept so the legacy output does not change.
+    - Categories: the view takes `type` (station or podcast); a typed category goes back to its section, a favorite (no `type`, both kinds) goes back to the root. A station or podcast in a category goes back to its typed category page.
+  - Checked against the code (what the views must reproduce):
+    - Route: `episodeId` is one path parameter (`^[0-9]+X[0-9]+$`), because ServeMux allows one wildcard per segment. The URL is unchanged.
+    - `unread` = not finished. Starting an episode marks it finished (legacy `playback.Tracker.Start`), so the edit page checkbox and `unread` agree.
+    - Stream links: the same code as the Radio-API (`stationURL`; `episodeLink` with sloppy off for the episode view).
+  - Stage A (additive):
+    - Service `views.go`: stateless views for the root, favorites, podcasts, podcast, stations, station, category (with `type`), recent, Radio-Browser overview, lists and pages, and episode. The station and episode views call the existing play logic (`PlayItem`, `PlayEpisode`, `PlayBrowserStation`), so the side effects sit in one place.
+    - `internal/api/radio_views.go`: handlers that only authenticate, call the service and write JSON.
+    - Spec: the `/api/radios/{id}/radio/...` GET paths (episode id as one string parameter), `radio-browser-latest`, `/api/radio-browser/stations` renamed to `/api/radio-browser/search`, tags on every operation; regenerate `api.gen.go`.
+    - Removals: the four endpoints in api_optim.md (HTTP handlers only), plus the rename of `last-streams`. The service play methods stay, because `radioapi` core calls `PlayItem`, `PlayEpisode` and `PlayBrowserStation`. Grep the callers before each deletion.
+    - Web UI, same step: the edit page has no `/play` audio source any more. A play button calls the detail GET (`radio/station/{id}` or `radio/episodes/{episodeId}`) and sets the audio `src` to the returned `stream`. Also `internal/web/static/app.js`: the episode list (lines 139 to 188, from `radio/podcast/{podcastId}`), the browser station (275), the search path (299), last streams (308, path changed to `radio-browser-latest`; `edit.html` line 67 stays). The episode id `<podcastId>X<n>` maps to `n` for `PUT .../finished`.
+    - Tests: wire format per entry type; `previous` per rule; a Radio-Browser term with `/`, spaces and umlauts as one path segment; de and en by Accept-Language; access (owner, admin, other user refused as the other `/api/radios` routes do); station GET puts it in Recent; episode GET sets the state (unread false in its view) and puts the podcast in Recent; podcast GET reverts a started episode within the window; the finished checkbox and `unread` agree; fetching a stream changes nothing.
+  - Stage B (riskier, after Stage A passes): the radioapi core moves onto the views. Its own directory logic (`core.go`, `browse.go`) is removed, not copied. The adapter keeps its own `Prev` for Radio-Browser stations (the last browse page, per radio, in memory, as today) and builds the legacy URLs. Gate: `go test ./...`, the xmlapi and jsonapi tests, and the 16 and 13 legacy comparison cases (only the known podcast-ID differences may remain).
+  - Docs to update with the change: this file, `ROADMAP.md` step 8, `AGENTS.md` (one line on the views in the service layer, already added), the `Readme.md` endpoint list, and `api_optim.md` where a decision changes. The step 7 note in `ROADMAP.md` about the cookie on the play endpoints stays as history.
+  - Open point, to decide at approval: a Radio-Browser station GET counts the click at Radio-Browser, as the legacy station play does (the preview's station click used that call). My default: yes. Say so if the detail GET should not count it.
+  - Out of scope: the preview UI (next checkbox), own streams (step 11), stream headers and cookies (later stage).
+- [ ] Preview interface (third substep of step 8, after the clear modern API, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
   - Change some paths of the two Radio APIs to use cleaner forms (like proxy with "stream.php")
 
 ## Verification (legacy comparison)

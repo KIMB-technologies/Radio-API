@@ -68,6 +68,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- It knows nothing about HTTP requests or wire formats; it gets the already authenticated user or radio and returns Go types and errors
 	- Shared dependencies (store, outbound HTTP client, podcast loader, Radio-Browser client, playback tracker) are created once in `cmd/radio-api` and passed to the service, so all routes use the same caches and state
 	- Logic needed by more than one adapter belongs in the service, never copied into an adapter
+	- Radio views: the service returns the views of a radio (directories, lists, station and episode details) as typed values without URLs. `/api/radios/{id}/radio/...` is their main JSON form; the Radio XML and JSON adapters map the same views to their own paths and formats (see api_optim.md)
 	
 ## Development plan
 - See ROADMAP.md
