@@ -1,4 +1,3 @@
-
 > [!NOTE]
 > This branch of the repository contains a rewrite of Radio-API in go. The idea is to provide a single binary
 > for all platforms with low resource requirements.
@@ -12,43 +11,77 @@
 see https://github.com/kimbtech/WiFi-RadioAPI for information about the (XML) API used by the radios  
 see https://hub.docker.com/r/kimbtechnologies/radio_api for the Docker Image
 
-
 &rarr; Always use the main version for setting up Radio-API: [here](https://github.com/KIMB-technologies/Radio-API)!
 
-## Quick start (NG rewrite)
+One binary with a SQLite database. It serves:
 
-Requires Go 1.27.5 (see `go.mod`). Build the binary:
+- the **Radio-API** for the radios (XML and JSON), on the paths the PHP version used,
+- a **JSON API** at `/api/`, with an OpenAPI spec and Swagger UI,
+- a **Web UI** at `/app/` for users and admins, in German and English.
+
+## Build and run
+
+Requires Go 1.27.5 (see `go.mod`):
 
 ```sh
 go build -o radio-api ./cmd/radio-api
 ```
 
-Without a config file, the app writes `radio-api.ini` on the first start, with every key at its default value, the admin user `gopher` and a random admin password. The file is readable by its owner only. If any setting is given in the environment, no file is written, since the environment is then the config. Edit the file to set `ALLOWED_DOMAIN` (it is written as `all`), then run:
+On the first start without a config file, the app writes `radio-api.ini` with every key at its default, the admin user `gopher` and a random admin password. The file is readable by its owner only. Set `ALLOWED_DOMAIN` in it (it is written as `all`), then start with it:
 
 ```sh
-./radio-api -config config.ini
+./radio-api -config radio-api.ini
 ```
 
-Every key in the config file can also be set as an environment variable with the same name. The variable wins over the file. Note that a set `ADMIN_PW` in the environment replaces the generated password for the admin user.
+Every key can also be set as an environment variable with the same name. The variable wins over the file. If any setting is given in the environment, no file is written, since the environment is then the config. A set `ADMIN_PW` replaces the generated password.
 
-The JSON API is at `/api/`, and its OpenAPI spec is at `/api/openapi.yaml`. The Swagger preview of the spec is at `/api/`; its dropdown also shows the two Radio-API protocols, whose specs are at `/api/radio-xml.yaml` and `/api/radio-json.yaml`. Log in with `POST /api/login` to get a token, then send it as `Authorization: Bearer <token>`. Set `ALLOW_REGISTER = false` to turn off `POST /api/register`; admins then create accounts with `POST /api/admin/users`. Stations and podcasts of a radio are at `/api/radios/{id}/items`. The views of a radio, as the Radio-API shows them (start page, stations, podcasts, episodes, Recent, Radio-Browser), are GET-only at `/api/radios/{id}/radio/...`. Radio-Browser stations are searched at `/api/radio-browser/search?name=` and the recently played ones of a radio are at `/api/radios/{id}/radio-browser-latest`. Set `PROXY_LOCAL_RANGE = true` only if streams or feeds from local addresses must be proxied; it is `false` by default.
+## Configuration
 
-The Radio-API for radios is served on all other paths, as the PHP version did. A radio identifies itself with `?mac=` (XML radios) or with the `Authorization` header carrying its RID (JSON radios). Stream links of JSON radios carry `?rid=` instead of `?mac=`, since JSON radios do not send their header to audio streams. Stations and podcasts have IDs from the database (from 1000), episodes are `<podcast ID>X<episode number>`, and Radio-Browser stations keep their 32-digit IDs. Streams are at `/stream.php?id=` (a station) or `/stream.php?id=&eid=` (an episode). Errors use HTTP status codes; the legacy XML error bodies are not sent.
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `ALLOWED_DOMAIN` | required | `all`, or a comma-separated list of domains whose resolved IP addresses may use the server |
+| `LISTEN_ADDR` | `:8080` | address to listen on |
+| `LOG_FILE` | `stdout` | request log: a file path, `stdout` or `stderr` |
+| `DB_FILE` | `radio-api.db` | SQLite database file |
+| `ADMIN_USER`, `ADMIN_PW` | empty | initial admin, see below |
+| `ALLOW_REGISTER` | `true` | `false` turns off `POST /api/register`; admins then create accounts |
+| `TOKEN_EXPIRE` | `2h` | lifetime of a login token (Go duration) |
+| `TRUST_X_IP_PROTO` | `false` | set `true` only behind a reverse proxy: the client IP is then read from `X-Real-IP` and the scheme from `X-Forwarded-Proto`. With `false`, both headers are ignored |
+| `PROXY_LOCAL_RANGE` | `false` | `true` allows proxying streams and feeds from local addresses |
+| `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 
-The Web UI is at `/app/` (login, radios for users, users, radios, export and import for admins). On the user's radio list, the MAC and RID are shown masked (first characters, then `***`), the code is shown in full, and a radio can be unclaimed. Admins always see the full values. Users can open a radio's edit page at `/app/radios/{id}/edit` to listen to its stations and podcast episodes, and manage its stations, podcasts and categories there (add, favorite, remove). Radios can be merged into another radio by its code and unmerged again. The same page searches Radio-Browser and adds stations from it; audio is played from the stream address, so the page allows media from any http or https host. A merged radio shows an empty edit page with a link to its target. Each radio on the user's list also links to its preview at `/app/radios/{id}/preview`: the views of the radio as its own menu shows them (the same as `/api/radios/{id}/radio/...`), where a station or episode plays and an episode is marked as finished or unread. The administration page lists every radio of every user, with links to its edit and preview pages. Masking is only in the UI; the API returns the full values to the owner. The UI is German or English, chosen by `?lang=`, a saved language cookie, or the browser language. Its login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
+The admin user is created on start if it does not exist. If it exists, its password is reset to `ADMIN_PW`. If `ADMIN_USER` and `ADMIN_PW` are both empty, an existing user in the database is used. If both are empty and there is no user, the app does not start.
+
+## Using the app
+
+- **JSON API** at `/api/`. The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`). Log in with `POST /api/login` and send the token as `Authorization: Bearer <token>`.
+- **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over plain HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
+- **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header. Streams are at `/stream.php?id=` (a station) and `/stream.php?id=&eid=` (an episode). A request without a radio identity redirects to `/app/`.
+
+In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage stations, podcasts, episodes, categories and merges, and search Radio-Browser. The preview shows the radio's menu as the radio shows it. Admins see all radios and users, and export and import the database as JSON.
 
 ## Differences from the PHP version
 
 The routes and responses of the Radio-API follow the PHP version (`legacy/php`), except for these deliberate differences:
 
-- Requests without a radio identity (no `mac`, no `Authorization`) redirect to `/app/`, not to `/gui/`.
-- Stream errors use HTTP status codes (400 no or invalid ID, 401 no identity, 404 unknown item, 501 not playable, 502 upstream) with a plain text message; the legacy `<Error>` bodies are not sent.
+- A request without a radio identity (no `mac`, no `Authorization`) redirects to `/app/`, not to `/gui/`.
+- Stream errors use HTTP status codes (400 no or invalid ID, 401 no identity, 404 unknown item, 501 not playable, 502 upstream) with a plain text message. The legacy `<Error>` bodies are not sent.
 - Station, podcast and episode IDs follow the new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy IDs `1000+i` and `3000+i` are not used.
 - `Recent` is new: the last streams of a radio, newest first (`/recent`, or the Recent directory on the start page). The legacy `/recent` answered the start page. "My Last" is dropped from the Radio-Browser overview.
 - The unread state is per radio, not per user.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.
-- Nextcloud (`nc`) stations are listed but cannot be played yet (501). Own streams (step 11), `m3u.php`, `image.php`, the logo cache and `media/default.png` are not served yet.
-- Radio-Browser answers are cached in memory for `CACHE_EXPIRE`; the cache is not part of the JSON export.
+- Atom feeds are read as well as RSS.
+- Category names may contain any characters (up to 200).
+- Radio-Browser answers are cached in memory for `CACHE_EXPIRE`. The cache is not part of the JSON export.
+- The last Radio-Browser page of a radio is kept in memory, not in the database.
+- No separate log of unknown requests: the request log covers them.
+- Not yet: `m3u.php`, `image.php`, the logo cache (logos are stored but not shown), `media/default.png`, the `track` parameter (music), and own streams. Nextcloud (`nc`) stations are listed but cannot be played (501). `proxy.php` is not served; streams use `stream.php`.
 
-See [Development.md](./docs/development.md) for building, testing and cross-compiling.
+## Documentation
+
+- [docs/Development.md](docs/Development.md): build, test, cross-compile and code layout, for contributors
+- [docs/ROADMAP.md](docs/ROADMAP.md): the plan and the open steps
+- [docs/History.md](docs/History.md): what each finished step built, and why
+- [docs/](docs/): design notes on the code (architecture, the Radio-API views, the Radio-API tree, the comparison with the PHP version)
+- [AGENTS.md](AGENTS.md): rules for AI agents working on this repository

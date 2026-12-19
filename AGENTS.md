@@ -27,7 +27,14 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - `.gitignore`
 - `AGENTS.md`
 - `LICENSE`: Keep GPLv3
-- `Readme.md`: Update incrementally to match the new version, but keep the top note about the rewrite and the link to the main version 
+- `README.md`: For users. Update incrementally to match the new version, but keep the top note about the rewrite and the link to the main version
+- `docs/`: All other documentation. `docs/Development.md` is for humans; the other files are for AI agents:
+	- `ROADMAP.md`: the plan, one short status line per finished step, open steps and open questions
+	- `History.md`: what each finished step built, and the decisions and checks behind it
+	- `Architecture.md`: how the code is built now (layers, IDs, identity, storage, auth)
+	- `Radio-Views.md`: the `/api/radios/{id}/radio/...` views and their JSON format
+	- `Radio-Tree.md`: the menu tree of a radio, as the preview and the Radio-API show it
+	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
 - `VERSION`: Used by the CI in `.github`
 
 ## Coding rules
@@ -45,7 +52,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `ALLOWED_DOMAIN` (required): `all`, or a comma-separated list of domains whose resolved IPs are allowed
 	- `TRUST_X_IP_PROTO` (default `false`): if `true`, the client IP is read from the `X-Real-IP` header and the scheme (http or https) from `X-Forwarded-Proto`, both set by a reverse proxy. If `false`, both headers are removed from every request: only the TCP peer address and the TLS state of the connection count, so a client cannot spoof them
 - `LISTEN_ADDR` (default `:8080`): address the app listens on
-- `LOG_FILE` (default `stdout`): full name of request log file (or `stdout`)
+- `LOG_FILE` (default `stdout`): request log, a file path, `stdout` or `stderr`
 - `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache
 - Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump
 - Provide the following services via HTTP:
@@ -68,11 +75,12 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- It knows nothing about HTTP requests or wire formats; it gets the already authenticated user or radio and returns Go types and errors
 	- Shared dependencies (store, outbound HTTP client, podcast loader, Radio-Browser client, playback tracker) are created once in `cmd/radio-api` and passed to the service, so all routes use the same caches and state
 	- Logic needed by more than one adapter belongs in the service, never copied into an adapter
-	- Radio views: the service returns the views of a radio (directories, lists, station and episode details) as typed values without URLs. `/api/radios/{id}/radio/...` is their main JSON form; the Radio XML and JSON adapters map the same views to their own paths and formats (see api_optim.md)
+	- Radio views: the service returns the views of a radio (directories, lists, station and episode details) as typed values without URLs. `/api/radios/{id}/radio/...` is their main JSON form; the Radio XML and JSON adapters map the same views to their own paths and formats (see docs/Radio-Views.md)
 	
 ## Development plan
-- See ROADMAP.md
-- Mark finished steps there and list open questions until they are answered
+- See docs/ROADMAP.md
+- Mark finished steps there and list open questions until they are answered. Keep the roadmap to one status line per finished step; record what was built and decided in docs/History.md
+- Keep docs/Architecture.md and the other design notes in docs/ current with the code
 
 ## Deploy and CI
 - The docker build and other .github files will be updated later.

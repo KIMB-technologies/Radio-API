@@ -1,0 +1,88 @@
+# Legacy comparison
+
+How to check the Go app against the PHP app in `legacy/php/`, which is the source of truth for the Radio-API. Use it after a change to the Radio-API, the Radio views or the stream code. The expected differences are listed at the end and in [../README.md](../README.md#differences-from-the-php-version).
+
+There are two kinds of check:
+
+- **Golden tests** (`go test ./internal/radioserver`): the Go handler runs in-process against fake feeds and a fake Radio-Browser, and each response is compared with a file in `internal/radioserver/testdata/golden/` (106 files, XML and JSON). They run with `go test`. They change only when the legacy output is meant to change: `go test ./internal/radioserver -run Golden -update`.
+- **Live comparison** (this document): the same requests go to the PHP app and to the Go app, and the answers are compared by hand or with a diff.
+
+## Setup
+
+1. The PHP app, from the repo root:
+
+   ```sh
+   php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php
+   ```
+
+   Its GUI is at http://localhost:8080/gui/ with the GUI code `ZdsY0`.
+
+2. The Go app on another port, with its own database and log, for example in a scratch config:
+
+   ```ini
+   ALLOWED_DOMAIN = all
+   LISTEN_ADDR = :8081
+   DB_FILE = /path/to/scratch/compare.db
+   LOG_FILE = /path/to/scratch/compare.log
+   ADMIN_USER = gopher
+   ADMIN_PW = a-test-password
+   ```
+
+   ```sh
+   go run ./cmd/radio-api -config /path/to/scratch/compare.ini
+   ```
+
+3. The same content on both sides:
+   - The JSON radio has RID `NAJJG59PI2T0K1L7L5Y8` (the RID of legacy radio 1). It owns one station (ID `1000` on the Go side) and one podcast (ID `1001`, legacy `3000`). Both use a local feed, so the feed is the same file on both sides.
+   - The XML radio has MAC `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`. It is claimed by the same user and merged into the JSON radio, so both protocols show the same content.
+   - A radio has a MAC or a RID, not both, so one radio cannot answer both protocols. The merge is what connects them.
+
+   Create this in the Go app through the JSON API (claim by code, add the items, merge), not by editing the database.
+
+4. Reset before every run. The legacy listening state is the cache file `legacy/php/data/cache/unread_podcasts.1`, and a run that plays episodes changes it. Delete that file: the cache folder is not tracked by git. The JSON files in `legacy/php/data/` are tracked, so `git checkout -- legacy/php/data/*.json` restores them if a run changed them. On the Go side, start with a fresh `DB_FILE`.
+
+## Requests
+
+The XML radio starts with its MAC on the path:
+
+```sh
+curl -s "http://localhost:8080/?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+curl -s "http://localhost:8081/?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+```
+
+The JSON radio sends its RID in the `Authorization` header. The exact requests of each case are in the golden test (`internal/radioserver/golden_test.go`), which uses the same paths on both sides.
+
+Compare the answers after replacing the host and the GUI code, and normalise the podcast ID (`3000` legacy, `1001` Go). Nothing else should differ.
+
+## Cases
+
+Step 8 ran these cases on both sides:
+
+- **XML and JSON, 16 cases:** start page, index, the lists (radios, podcasts, no `tid`, bad `tid`), station play, the Radio-Browser menus, and the JSON start page, lists and play. Result: 12 identical; 4 differ only in the podcast ID.
+- **Podcasts and episodes, 13 cases:** the episode list, an episode, play, play after the list, the unknown episode, the category, and the JSON episodes. Result: 13 of 13 identical, after resetting both sides.
+- **Radio views after the Stage B change:** the same 26 requests for an XML radio and for a JSON radio, each on a fresh store. Seven differences, all intended (see below).
+
+Other checks from step 8:
+
+- The login stub `/setupapp/1/asp/BrowseXML/loginXML.asp` gives the same body.
+- An unknown MAC on `/` gives the same XML start page; the radio is registered on first contact, as in the legacy app.
+- A request without identity: the legacy app answers 303 to `/gui/view.php?redirFromIndex`, the Go app 303 to `/app/` (intended).
+- `stream.php` without an identity answers 200 with the legacy text in the legacy app and 401 in the Go app (intended).
+- `stream.php` without `id` or with an unknown or non-numeric `id`: the legacy app answers 200 with an `<Error>` body; the Go app answers 400 with plain text (intended).
+- Stream proxy, station: both return `200 audio/mpeg` (the stream never ends, so curl stops at its timeout).
+- Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `id=3000&eid=1`, the Go request `id=1001&eid=1`.
+- Stream proxy, upstream unreachable: the Go app answers `502 Bad Gateway` with `stream could not be loaded`, and sends no `200` first.
+
+## Expected differences
+
+These are deliberate and are not to be "fixed" to match the legacy output:
+
+- The podcast ID: `1001` in Go (the new ID scheme) and `3000` in the legacy app.
+- The Recent directory on the start page and the `/recent` route. The legacy `/recent` answered the start page.
+- "My Last" is dropped from the Radio-Browser overview.
+- Stream errors use HTTP status codes; the legacy `<Error>` bodies are not sent.
+- A request without identity redirects to `/app/`, not to `/gui/`.
+- An unknown station ID in a list or search gives the error directory, not an empty page.
+- XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.
+
+The full list of differences is in [../README.md](../README.md#differences-from-the-php-version).

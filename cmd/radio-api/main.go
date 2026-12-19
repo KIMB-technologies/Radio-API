@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -75,21 +74,21 @@ func run(cfgPath string) error {
 		return err
 	}
 
-	// log file, can be file or stdout, stderr
+	// LOG_FILE is a file path, or "stdout" / "stderr"
 	var logFile *os.File
-	switch {
-		case strings.Contains(cfg.LogFile, "stdout"):
-			logFile = os.Stdout
-		case strings.Contains(cfg.LogFile, "stderr"):
-			logFile = os.Stderr
-		default:
-			logFile, err := os.OpenFile(cfg.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-			if err != nil {
-				return err
-			}
-			defer logFile.Close()
+	switch cfg.LogFile {
+	case "stdout":
+		logFile = os.Stdout
+	case "stderr":
+		logFile = os.Stderr
+	default:
+		logFile, err = os.OpenFile(cfg.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			return err
+		}
+		defer logFile.Close()
 	}
-		
+
 	// The shared dependencies are created once here, so all adapters share their caches and listening state.
 	client := outbound.NewClient(cfg.ProxyLocalRange)
 	svc := service.New(service.Options{

@@ -1,0 +1,117 @@
+# Architecture
+
+How the code is built now. The rules that must hold are in [../AGENTS.md](../AGENTS.md); how the design was reached is in [History.md](History.md).
+
+## Layers
+
+Every external route is an adapter. An adapter only authenticates, parses the request, calls the service and writes its own format.
+
+```
+internal/api          JSON API (/api/): OpenAPI, handlers; radio_views.go maps the views to JSON
+internal/radioserver  Radio-API routes: radio identity, stream.php, the XML login stub
+internal/radioapi     Radio-API core: the legacy pages, previous pages and messages; no wire format
+  xmlapi, jsonapi     the two Radio-API formats: spec, generated code, writer
+internal/web          Web UI (/app/): templates and static files; it only calls the JSON API
+        |
+internal/service      all radio tasks: views, items, categories, podcasts, playback, Radio-Browser, play decisions
+        |
+internal/store, podcast, browser, playback, proxy, outbound, cache, access, auth, config, i18n
+```
+
+- `cmd/radio-api` creates the shared dependencies once and passes them on: the store, the outbound HTTP client, the podcast loader, the Radio-Browser client, the playback tracker and the service. All adapters use the same instances, so the caches and the listening state are shared.
+- The service knows nothing about HTTP or wire formats. It gets an already authenticated user or radio, and returns Go types and errors.
+- Logic that more than one adapter needs belongs in the service.
+- A new radio API needs only a new adapter on top of the service. An adapter whose navigation differs can skip `radioapi` and call the service directly.
+
+## Radio views
+
+The service returns the views of a radio as typed values without URLs: directories, lists, station and episode details. A list entry has a typed target (section, category with its type, podcast, station, episode, Radio-Browser list with its term and offset) and the flags the formats need (unread, last entry, service). Each adapter maps the targets to its own paths. The JSON form is described in [Radio-Views.md](Radio-Views.md), the menu tree in [Radio-Tree.md](Radio-Tree.md).
+
+The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: the legacy URLs, the page titles, the previous page and the legacy messages. It is created with `radioapi.New(Options{Service, Bundle})`. The radio comes from the request context (`radioapi.WithRadio`), which the radio server sets after authentication. `Core.Serve` builds a `Page`, and `Core.Respond` writes it with a `Format`:
+
+- `Format{JSON, ContentType, Lang, Write}` is the only format-specific part. `Write` turns the page into the body; `Lang` picks `en` or `de`.
+- A request without a radio gets 401; an error gets 500. Otherwise the legacy headers are sent.
+- The XML and JSON formats each have `radio-*.yaml` (embedded as `Spec`), `api.gen.go` (generated with `oapi-codegen`), `api.go` (the handler and `NewHandler(core)`) and `writer.go`. The JSON writer is an ordered object type with a pretty encoder that matches the PHP output (`legacy/php/classes/OutputJSON.php`).
+
+## Radio identity and stream links
+
+- A radio has one identifier: a MAC (an XML radio) or a RID (a JSON radio). A new radio gets the identifier it was registered with, and the other one stays `NULL`. Legacy radios may have both. `store.RegisterRadio` takes exactly one.
+- An XML radio sends `?mac=`. A JSON radio sends its RID in the `Authorization` header. Its stream links carry `&rid=`, because JSON radios do not send headers to audio streams. `stream.php` accepts `mac` and `rid` as parameters besides the header.
+- An unknown MAC on `/` registers the radio on first contact, as the legacy app does.
+- A request without identity redirects to `/app/`. `stream.php` without identity answers 401.
+- A station stream is `stream.php?id=<id>`, with the identifier added when the station is proxied; otherwise the stored URL is used. An episode stream is `stream.php?id=<podcast ID>&eid=<n>`. An episode of a non-proxied podcast uses its final URL when the podcast says so.
+- Open: the identifier in the stream link is visible to the browser. Headers or cookies are planned (roadmap step 10).
+
+## IDs
+
+| ID | Meaning |
+| --- | --- |
+| `1` to `999` | own streams (roadmap step 11); cached in memory, not in SQL, not yet supported |
+| `1000` and up | stations and podcasts in the database (`items.id`, `CHECK (id >= 1000)`) |
+| 32 hex digits | Radio-Browser station (its UUID; the cache key is `browser.StationID`) |
+| `<podcast ID>X<n>` | episode number `n` of a podcast, e.g. `1001X2` |
+
+Favorites are categories with the `favorite` flag. They are listed after the root entries, sorted with an `A` prefix, as the legacy app did (this replaces `FAVORITE_ITEMS`).
+
+## Storage
+
+- SQLite, one connection, and access to it is serialized. If the app ever has to scale, the plan is another SQL database such as MariaDB, not tuning SQLite.
+- Errors are told apart by their result code (`modernc.org/sqlite` `Error.Code()`), never by the message text.
+- Versioned migrations via `PRAGMA user_version`. Migration 1 was never released, so it was rewritten in place.
+- Tables: `users`, `tokens`, `radios` (`user_id`, `r_id`, `mac`, `code`), `radio_merges`, `categories` (with `favorite`), `items` (stations and podcasts, `kind`), `finished_episodes`, `last_streams`, `radio_browser_known`. A station item has the `Type` `radio`; a podcast item has the feed type (e.g. `rss`). Booleans are `BOOLEAN` with `CHECK (col IN (0, 1))`; all columns are snake_case.
+- A user has many radios. A radio has one user, or `NULL` if it is unclaimed. Deleting a user deletes its radios.
+- Deleting a radio deletes its items, categories, finished episodes and last streams, since they may hold private links.
+- A merge is radio to radio (`radio_merges`). Stations, podcasts, finished episodes and last streams come from the merge target. A merged radio has no state of its own. Deleting the target unmerges the radios that use it, and they fall back to their own items. The web UI warns before this.
+- `last_streams` refers to a local item (`item_id`) or to a Radio-Browser station (`browser_uuid`), each with its own foreign key and `ON DELETE CASCADE`. Per radio there is one quota of 40 entries (`browserLastMax`), shared by all kinds. Every add trims the least recently played entries.
+- `radio_browser_known` is not a pure cache. Rows are kept and refetched when `fetched_at` is older than `CACHE_EXPIRE`. A row is removed only when the table grows too big, and its `last_streams` rows go with it.
+- JSON export and import use `format_version` 1. Tokens are excluded. `radio_browser_known` is included, because `last_streams` refers to it. Pure caches are never part of the dump.
+- Default sort of directories: by name, in natural order (`internal/natural`), as the legacy app.
+
+## Listening state and Recent
+
+- `internal/playback` tracks the started episodes. An episode that was started can be set back to unread within a window of 2 minutes (`playback.Window`). The state is in memory, as in the legacy app, so a restart ends all windows.
+- A station GET puts the station at the front of Recent. A Radio-Browser station also records the last stream and counts the click at Radio-Browser.
+- An episode GET marks the episode read, puts its podcast at the front of Recent, and sets the episode started before it back to unread, if that is still in its window.
+- A podcast GET sets a started episode back to unread, if it is within its window.
+- Fetching a stream changes nothing.
+- Own streams are not recorded in Recent.
+- The root of a type lists only items without a category, and an item in a category is listed only there (as `getListOfItems` in the legacy code).
+
+## Radio-Browser and caches
+
+- `internal/browser` is the Radio-Browser client. Its answers are cached in memory for `CACHE_EXPIRE`, so opening the same view again does not call Radio-Browser again. The cache is not in the dump.
+- The last Radio-Browser page of each radio (for the `previous` link of a station) is kept in memory in the Radio-API core.
+- `internal/cache` is the general cache with expiry. It is used for resolved domain IPs and for the other caches. No Redis, no external cache.
+
+## Authentication
+
+- Passwords are hashed with PBKDF2 (`crypto/pbkdf2`). Tests lower the work factor with `auth.SetTestIterations`.
+- A login returns a random token with a lifetime (`TOKEN_EXPIRE`). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
+- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header. The play endpoints accept the cookie, because audio elements cannot send a Bearer header.
+- The Radio-API does not use tokens. It uses the MAC, the RID and the code, as above.
+- Caveats: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.
+
+## Network
+
+- `internal/access` implements `ALLOWED_DOMAIN`: `all`, or the resolved IPs of the listed domains. It applies to all web requests.
+- `TRUST_X_IP_PROTO`: only when `true` are `X-Real-IP` and `X-Forwarded-Proto` read. With `false`, both headers are removed from every request, so the client IP is the TCP peer address and the scheme is the TLS state of the connection.
+- `internal/outbound` is the outgoing client. Feeds and streams at a local address are refused unless `PROXY_LOCAL_RANGE = true`. The check runs when the connection is opened, so DNS names and redirects are covered.
+- Pages send a strict Content-Security-Policy and have no inline script. The edit page allows `media-src` from any http or https host, because a station plays from its stream URL.
+
+## Feeds, streams and i18n
+
+- `internal/podcast` loads RSS, Atom and Nextcloud feeds. Atom is new compared with the PHP app.
+- `internal/proxy` proxies streams and final URLs for proxied items. `stream.php` is the stream path of the Radio-API; `proxy.php` is not served.
+- Nextcloud (`nc`) stations are listed. Playing them answers 501.
+- Texts: one INI file per language in `internal/i18n/locales/` (`en.ini` is the reference), read through the i18n function. The Radio-API picks its language from `Accept-Language` (`de` or `en`).
+- Config: `internal/config` reads the INI file and the environment with the same key names, and writes the default file on first start. The key list is in [../README.md](../README.md).
+
+## JSON API routes
+
+The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec is the source of truth.
+
+- `app`: register, login, logout, `me`, Radio-Browser search (`/api/radio-browser/search`)
+- `app_radios`: list, claim, delete, unclaim, merge and unmerge radios, `radio-browser-latest`
+- `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark
+- `app_admin`: users, radios, export and import
+- `radio`: the views of a radio, `/api/radios/{id}/radio/...`, GET only (see [Radio-Views.md](Radio-Views.md))

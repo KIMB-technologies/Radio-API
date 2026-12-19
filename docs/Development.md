@@ -1,6 +1,6 @@
 # Development
 
-This guide covers building, running and testing the Go rewrite (branch `ng-golang`). Project rules are in [AGENTS.md](AGENTS.md), the plan is in [ROADMAP.md](ROADMAP.md).
+For people who work on the code. The user-facing information is in [../README.md](../README.md). Rules for AI agents are in [../AGENTS.md](../AGENTS.md), the plan in [ROADMAP.md](ROADMAP.md), and the design in [Architecture.md](Architecture.md).
 
 ## Requirements
 
@@ -8,7 +8,7 @@ This guide covers building, running and testing the Go rewrite (branch `ng-golan
 - Git
 - A POSIX shell for `scripts/build.sh`
 - Internet access for the first build (module download) and for `go generate` (fetches `oapi-codegen`)
-- Optional: PHP, only to run the legacy reference server in `legacy/`
+- Optional: PHP, only for the legacy reference server in `legacy/`
 
 No C compiler is needed. The SQLite driver `modernc.org/sqlite` is pure Go, so builds use `CGO_ENABLED=0`.
 
@@ -22,7 +22,7 @@ go build -o radio-api ./cmd/radio-api
 
 ## Run
 
-Without a config file, the app writes `radio-api.ini` (or the `-config` path) on the first start, with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in it (it is written as `all`), or copy and adjust a `config.ini` yourself (at least `ALLOWED_DOMAIN`, and `ADMIN_USER` and `ADMIN_PW` on first start), then:
+On the first start without a config file, the app writes `radio-api.ini` (or the `-config` path) with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in the file (it is written as `all`), or copy and adjust a `config.ini` yourself. The keys are listed in [../README.md](../README.md).
 
 ```sh
 ./radio-api -config config.ini
@@ -34,7 +34,7 @@ Or without building a binary:
 go run ./cmd/radio-api -config config.ini
 ```
 
-The app creates `logs/requests.log` and the SQLite file (`DB_FILE`) on start. The default config path is `radio-api.ini` if `-config` is not given.
+The request log goes to `LOG_FILE`: a file path, `stdout` or `stderr`. The SQLite database is at `DB_FILE` (default `radio-api.db`).
 
 ## Test, vet and format
 
@@ -46,31 +46,41 @@ gofmt -l .
 
 `gofmt -l .` must print nothing.
 
+The golden files in `internal/radioserver/testdata/golden` hold the output of the legacy PHP app. Rewrite them only for an intended change of that output:
+
+```sh
+go test ./internal/radioserver -run Golden -update
+```
+
+To compare the Go app with the PHP app request by request, see [Legacy-Comparison.md](Legacy-Comparison.md).
+
 ## Cross-compile
 
 ```sh
 sh scripts/build.sh
 ```
 
-This writes binaries to `dist/` for linux/amd64, linux/arm64, linux/armv7, darwin/arm64 and windows/amd64. The builds are static and use `CGO_ENABLED=0`. Edit the `targets` list in `scripts/build.sh` to add platforms. For a single target:
+This writes binaries to `dist/` for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64. The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms. For a single target:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
 ```
 
-## Change the JSON API
+## Change the APIs
 
-The spec `internal/api/openapi.yaml` is the source of truth. After editing it, regenerate the Go types and server interface:
+Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand.
 
-```sh
-go generate ./internal/api/
-```
+| Spec | Generate |
+| --- | --- |
+| `internal/api/openapi.yaml` (JSON API) | `go generate ./internal/api/` |
+| `internal/radioapi/xmlapi/radio-xml.yaml` (Radio-API, XML) | `go generate ./internal/radioapi/xmlapi/` |
+| `internal/radioapi/jsonapi/radio-json.yaml` (Radio-API, JSON) | `go generate ./internal/radioapi/jsonapi/` |
 
-Do not edit `internal/api/api.gen.go` by hand. Commit the spec and the generated file together.
+The Swagger UI at `/api/` is embedded from `internal/api/docs/`.
 
-## API docs (Swagger)
+## Web UI
 
-The preview at `/api/` loads `internal/api/docs/...`, Swagger UI, which is embedded in the binary.
+The UI is in `internal/web/`: Go templates, `static/app.js` and `static/app.css`. The JavaScript only calls the JSON API. Texts are in `internal/i18n/locales/`, one INI file per language. `en.ini` is the reference, and every language needs the same keys; the tests in `internal/web` check the template keys.
 
 ## Legacy PHP reference
 
@@ -80,23 +90,32 @@ The PHP version in `legacy/` is the reference for the Radio-API routes. From the
 php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php
 ```
 
-The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to another port, e.g. `:8081`, in `config.ini` or the environment. Run the apps directly, not in Docker.
+It stores its data in `legacy/php/data/`, which changes when you use it, so git can show or undo the changes. Run the apps directly, not in Docker.
+
+The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to another port, e.g. `:8081`.
 
 ## Layout
 
-- `cmd/radio-api/`: entry point, config loading and wiring
-- `internal/api/`: JSON API handlers, OpenAPI spec and generated code
-- `internal/api/docs/`: Swagger page and its embedded script
-- `internal/web/`: Web UI under `/app/`: Go templates, `static/app.js` and `static/app.css` (the JS only calls the JSON API)
-- `internal/i18n/`: UI texts, one INI file per language in `locales/` (`en.ini` is the reference; all languages need the same keys)
+- `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies
+- `internal/service/`: all radio tasks (views, items, categories, podcasts, playback, Radio-Browser), without HTTP
+- `internal/api/`: JSON API adapter, OpenAPI spec, generated code and Swagger UI
+- `internal/radioapi/`: the Radio-API protocol core (pages, texts, legacy messages)
+- `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API formats (spec, generated code, writer)
+- `internal/radioserver/`: the Radio-API routes: login stub, radio identity, `stream.php`, golden tests
+- `internal/web/`: Web UI under `/app/`
+- `internal/i18n/`: UI texts, one INI file per language in `locales/`
 - `internal/auth/`: password hashing (PBKDF2) and tokens
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
-- `internal/outbound/`: outgoing requests with the local address block (`PROXY_LOCAL_RANGE`)
+- `internal/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
 - `internal/podcast/`: RSS, Atom and Nextcloud feed loading
-- `internal/proxy/`: stream and final-URL proxying for `proxy` and `final_url` items
-- `internal/config/`: INI and environment config, and writing the default `radio-api.ini` on first start
+- `internal/browser/`: Radio-Browser client
+- `internal/playback/`: listening state (started episodes and their windows)
+- `internal/proxy/`: stream and final-URL proxying
+- `internal/natural/`: natural (case-insensitive) sort order
+- `internal/config/`: INI and environment config, and writing the default `radio-api.ini`
 - `internal/server/`: HTTP routing and request logging
-- `internal/store/`: SQLite storage and JSON export and import
+- `internal/store/`: SQLite storage, JSON export and import
 - `internal/cache/`: internal cache with expiry
-- `legacy/`: PHP reference implementation and API docs
+- `legacy/`: PHP reference implementation and its API docs
 - `scripts/build.sh`: cross-compilation into `dist/`
+- `docs/`: documentation

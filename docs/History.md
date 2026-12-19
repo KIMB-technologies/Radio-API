@@ -1,0 +1,133 @@
+# History
+
+What each finished step of the [roadmap](ROADMAP.md) built, the decisions taken, and the checks run. The current design is in [Architecture.md](Architecture.md); this file is the record of how it got there.
+
+## Step 1: check the documents
+
+- AGENTS.md and the roadmap were reviewed and refined; the rules that came out of it are in AGENTS.md.
+
+## Step 2: repo setup
+
+- Module `kimb-technologies.eu/radio-api`, Go toolchain only, no Makefile.
+- Layout: `cmd/radio-api/` for the entry point, `internal/` for packages.
+- INI config with `gopkg.in/ini.v1`; `.gitignore` entries for built binaries.
+- Cross-build script for the target platforms with `CGO_ENABLED=0`.
+- Docker and CI were moved to step 16.
+
+## Step 3: web server layout, config and logging
+
+- Route groups `/api/`, `/app/` and the Radio-API routes.
+- Config from an INI file and the environment, with the same key names and no `CONF_` prefix.
+- Network filter (`ALLOWED_DOMAIN`) for all web requests.
+- Logging to `LOG_FILE`. A fix in the documentation clean-up: the file branch of `cmd/radio-api` wrote to a shadowed variable, so file logging never wrote anything, and `stdout` and `stderr` were matched as substrings. Now `LOG_FILE` is a file path, `stdout` or `stderr`, matched exactly. Checked by starting the app with a file `LOG_FILE` and a request.
+- Without a config file, `radio-api.ini` is written on start: every key at its default, the admin `gopher` and a random `ADMIN_PW`, file mode 0600. An existing file is never changed. Nothing is written when settings come from the environment.
+- The internal cache (`CACHE_EXPIRE`) replaces Redis and the file cache.
+- No cron job: the UnRead and Radio-Browser data of `legacy/utils/cron.php` is kept in SQLite instead of JSON dumps.
+
+## Step 4: SQLite database
+
+- Versioned migrations via `PRAGMA user_version`. Migration 1 was never released and was rewritten in place.
+- Tables: `users`, `tokens`, `radios`, `radio_merges`, `categories` (with `favorite`), `items`, `finished_episodes`, `last_streams`, `radio_browser_known`.
+- `items` holds stations and podcasts, with IDs from 1000 (`AUTOINCREMENT`). IDs 1 to 999 are for own streams and are kept in memory, not in SQL.
+- The rules of the store (merges, cascades, the remaining `radio_browser_known` table, JSON dump) are in [Architecture.md](Architecture.md#storage).
+- Tests for the schema, foreign keys, cascades and an export and import round trip.
+
+## Step 5: JSON API, user and admin part
+
+- Admin: list and edit radios and users, delete them, export and import the database.
+- User: register, log in, list own radios, claim a radio by its code.
+- Login with username and password issues a token (`TOKEN_EXPIRE`, default `2h`), stored hashed. Logout revokes it.
+- The initial admin comes from `ADMIN_USER` and `ADMIN_PW`.
+- OpenAPI spec-first: the spec is written by hand, the types and server interface are generated with `oapi-codegen`, and the spec is embedded and served.
+- Decisions: self-delete and self-demotion of an admin answer 409. A password change and an import revoke the user's tokens. Request bodies are limited to 1 MiB (import 64 MiB). `DB_FILE` defaults to `radio-api.db`.
+- Tests for each endpoint.
+
+## Step 6: web interface, user and admin views
+
+- Go HTML templates with clean HTML, CSS and JS. The pages only use the JSON API.
+- Texts are one INI file per language, read through the i18n function.
+- Decisions: `POST /api/login` sets the cookie `radio_api_token` (HttpOnly, Secure, SameSite=Strict), logout clears it, and the API accepts both the Bearer header and the cookie. Pages send a strict Content-Security-Policy and have no inline script; translations are in a JSON block. The language comes from `?lang=`, a saved cookie, then `Accept-Language`. An import revokes all tokens, so the UI sends the user back to the login.
+- Caveats that still hold: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only.
+- The browser UI was first checked in a browser in step 8.
+
+## Step 7: radio parts in the JSON API and the Web UI
+
+- Stations and podcasts at `/api/radios/{id}/items` (the forms of the old `/gui`). Merges have their own `/merge` endpoint, since `Radio` is shared with the dump format.
+- The merge target must belong to the same user; admins may use any radio. A radio of another user answers like an unknown code, since its items may hold private links.
+- Play endpoints accept the login cookie, because audio elements cannot send a Bearer header.
+- Finished episodes are keyed by the radio whose content is served: the merge target, or the radio itself.
+- A feed or stream at a local address is refused unless `PROXY_LOCAL_RANGE = true`. The check runs when the connection is opened, so DNS names and redirects are covered.
+- Web edit page `/app/radios/{id}/edit`: stations with audio, podcasts with episodes and a finished toggle. The CSP allows `media-src` from any http or https host, because play redirects to the stream. Logos are not shown, so no third-party images are loaded.
+- User management UI: unclaim on the user's radio list; MAC and RID masked there (admins see full values); categories (add, favorite, remove); merge and unmerge on the edit page; Radio-Browser search, add and last streams.
+- Atom feeds are new (not in PHP).
+- Checks: unit tests, a curl smoke test (station play redirect, local proxy block, edit page and CSP), the i18n key check and a curl smoke test of login, static assets and the radio routes.
+- Deferred: logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, and the legacy `/` routes (done in step 8).
+
+## Step 8: Radio-API compatibility
+
+### Layers and the service
+
+- `internal/natural`: `Less` (case-insensitive natural order), moved from `podcast`.
+- `store.RegisterRadio` takes exactly one of MAC or RID. The new radio gets that identifier and the other stays `NULL`. Human decision: no generated value that a real radio could collide with. Legacy radios that have both keep both.
+- Introduced `internal/service`: `service.New(Options{...})`. `cmd/radio-api` creates the shared dependencies once (outbound client, podcast loader, Radio-Browser client, playback tracker, service), and the JSON API and the Radio-API both use the same service. Before, each built its own, so the caches and the listening state were not shared.
+- Moved into the service: content radio and merges, stations, podcasts, categories, podcast feeds and episodes, playback state, Radio-Browser with its cache, play decisions.
+- The new ID scheme is in the service, so every adapter uses the same IDs.
+- `internal/api` handlers only authenticate, map types and map errors to status codes.
+
+### Radio views `/api/radios/{id}/radio/...` (see [Radio-Views.md](Radio-Views.md))
+
+- Stage A (additive): the service views (typed, without URLs), the handlers in `internal/api/radio_views.go`, the spec, and the web UI on the new paths. The four play and episode endpoints were removed, and `last-streams` was renamed to `radio-browser-latest`. The play methods of the service stayed, because the Radio-API core calls them.
+- Stage B: the Radio-API core maps the views to the legacy pages. Its own directory and navigation code was removed rather than copied. What stays is the legacy part: URLs, page titles, the previous page and the legacy messages, plus the last Radio-Browser page per radio (in memory).
+- Decisions answered by the user:
+  - Every radio path is under `/api/radios/{id}/radio/`. There is no POST and no `/start` route.
+  - The side effects are accepted: a station GET puts the station in Recent (a Radio-Browser station also records the last stream and counts the click, as the legacy play does); an episode GET sets the listening state; a podcast GET reverts a started episode within its window.
+  - The web app changes the unread state only with `PUT .../items/{itemId}/episodes/{episodeId}/finished`. Last streams cannot be edited.
+  - `stream` exposes the radio's MAC or RID until streams use headers or cookies (open, roadmap step 10).
+  - Episodes carry a boolean `unread`, not a `*` in the name.
+  - Typos fixed: `radio-browser`. Own streams are planned at `.../radio/own-streams` (step 11).
+  - The root keeps the legacy start-page order, with the GUI code as the entry `GUI-Code: <code>`. The tree in [Radio-Tree.md](Radio-Tree.md) shows favorites first and the code last; the legacy order was kept so the legacy output does not change.
+- Renames and removals of the JSON API in this step:
+  - `GET /api/radios/{id}/items/{itemId}/play`: replaced by `GET /api/radios/{id}/radio/station/{stationId}`.
+  - `GET /api/radios/{id}/items/{itemId}/episodes/{episodeId}/play`: replaced by `GET /api/radios/{id}/radio/episodes/{episodeId}`.
+  - `GET /api/radios/{id}/browser-stations/{stationId}/play`: replaced by `GET /api/radios/{id}/radio/station/{uuid}`.
+  - `GET /api/radios/{id}/items/{itemId}/episodes`: replaced by `GET /api/radios/{id}/radio/podcast/{podcastId}`.
+  - `GET /api/radios/{id}/last-streams` renamed to `GET /api/radios/{id}/radio-browser-latest`.
+  - `GET /api/radio-browser/stations` renamed to `GET /api/radio-browser/search`.
+- Checked while building the views: the episode ID is one path parameter (`^[0-9]+X[0-9]+$`), since ServeMux allows one wildcard per segment; `unread` is "not finished", and starting an episode marks it finished (as the legacy `playback.Tracker.Start`), so the checkbox and `unread` agree; stream links are built by the same code as the Radio-API.
+
+### Preview `/app/radios/{id}/preview` (see [Radio-Tree.md](Radio-Tree.md))
+
+- Done. The preview uses only the GET views and the `finished` PUT. A station or episode is played from the stream of its detail view, so the play is recorded.
+- The episode mark takes `unread` from the view and is set locally after a change. The podcast view is not reloaded, since it reverts a started episode.
+- Accept-Language follows the page language, so the directory names are German on a German page.
+- Decided by the user: the preview keeps the `stream.php` links as they are, so the roadmap item "cleaner forms of the paths" is closed.
+- Checks: web tests (page, IDs, every text key in both languages), an API test that an admin reads the views of other users' radios and of unclaimed radios, and a headless Chrome run against a live server: login, the user list, the start page, podcast list and episodes, play, the finished mark and its reload, Up, station play, German page, admin links, and the preview of an unclaimed radio. The WAV test episodes were served locally.
+- A bug found by that run and fixed: a stream that could not play (the audio promise rejected) undid the finished mark, which then disagreed with the server. The mark is now set from the server's answer, and playback runs without awaiting it. The run checks both cases: the stream failing (the mark is still set) and the stream playing (`paused` false, `readyState` 4).
+
+### Radio-API formats (XML and JSON)
+
+- Each format has `radio-*.yaml` (embedded as `Spec`), `api.gen.go` (generated with `types,std-http-server`), `api.go` (the handler and `NewHandler(core)`) and `writer.go`.
+- The JSON writer is an ordered object type with a PHP-compatible pretty encoder, checked against `legacy/php/classes/OutputJSON.php`.
+- The radio server (`internal/radioserver`): a login stub, MAC for XML and RID for JSON, 303 to `/app/` when unauthenticated (`stream.php` answers 401 with the legacy text), `stream.php` through `ProxyStation`, `ProxyEpisode` and `playback.Play`. Errors use HTTP codes.
+- Human decisions in this step: the IDs of the new scheme; Nextcloud stations are listed but fail on play; stream errors use HTTP codes instead of the legacy `<Error>` bodies (the legacy `No ID given!` and `Invalid ID` texts are not needed); `media/default.png` is wanted as the fallback image (embedded with go embed). Serving it is postponed to step 9, so `media/` answers 404 for now.
+- Recent: one quota per radio (`browserLastMax`, 40), shared by all kinds of entries. Every add trims the least recently played entries of the radio. A station is recorded when played, an episode when opened, and a podcast entry opens its episodes.
+- Categories: the root of a type lists only the items without a category; an item in a category is listed only there (as `getListOfItems` in the legacy code).
+
+### Legacy comparison (results)
+
+Method and setup: [Legacy-Comparison.md](Legacy-Comparison.md).
+
+- First comparison, 16 cases over XML and JSON: 12 identical, 4 differing only in the podcast ID (legacy `3000`, Go `1001`, the new scheme).
+- Podcasts and episodes, 13 cases: 13 identical, after resetting the legacy listening state on both sides.
+- Stage B gate: the 106 golden files of the legacy output stayed byte-identical; a live run of 26 requests for an XML radio and for a JSON radio, each on a fresh store, gave seven differences, all intended: the Recent directory on the start page, the `/recent` route, and "My Last" dropped from the Radio-Browser overview.
+- Stream proxy: a station and an episode returned `200 audio/mpeg`, the episode with bytes identical to the feed file. An unreachable upstream gives `502` with no `200` sent first.
+- Specs at `/api/radio-xml.yaml` and `/api/radio-json.yaml` return `200 application/yaml`.
+
+### Deviations
+
+The list of deliberate differences from the PHP app is in [../README.md](../README.md#differences-from-the-php-version). It replaces the list that was kept in this step.
+
+## Docs clean-up (2026-12-19)
+
+- `docs/` restructured: `DisplayTree.md` became `Radio-Tree.md`, `api_optim.md` became `Radio-Views.md`, and `step8-plan.md` was split into [Architecture.md](Architecture.md), [Legacy-Comparison.md](Legacy-Comparison.md) and this file.
+- The README is for users; the roadmap has one line per finished step; the rules stay in AGENTS.md.
