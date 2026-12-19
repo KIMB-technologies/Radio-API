@@ -5,7 +5,7 @@ HTTP 200 application/json
         "directory",
         "recent"
     ],
-    "title": "Recent",
+    "title": "Zuletzt",
     "url": "http://radio.example/recent",
     "content": {
         "entries": [

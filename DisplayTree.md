@@ -1,70 +1,69 @@
+The tree of a radio as the preview (`/app/radios/{id}/preview`) and the radio protocols (XML and JSON) show it. The source of truth is the JSON API `/api/radios/{id}/radio/...`: each level names its path, and the names are the ones the API returns (German when the page is German, the German name in brackets below). The preview uses only these GET views and the finished route `PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished`, which changes the unread state of an episode.
 
-For the real preview part, that was postponed from step 7 to come later in 8.
+Tree syntax: children are indented with a tab, a parent ends with →, leaves (no →) are items to play or listen to. Hints are in [].
 
-Have a radio preview, like it the one on the PHP radio API, it follows the way how items are presented for the radios. Hence, you will need to create multiple translation/ mapping layers between "views" and API endpoints. You may want to do all translations in Go.
-You may need to add filters to the API endpoints, e.g., filter stations and podcasts by category. Similar for RadioBrowser. See the display tree below: It has a tree like structure of the different view levels, children are indicated with tab and the parents end with →. Leaves (no →) are items to play/ listen. Hints are in [].
-
-
-ROOT →
-	Favorite Category [if any, else not exists] →
-		Item [podcast (would open episodes), station (starts play) of category] One
-		Item [podcast, station of category] Two
-	Recent → [use the new last_streams table, this is a new feature, we drop "Meine zuletzt gehörten" from RadioBrowser]
-		Item [podcast, station, radio browser item] 
-		...
-	Podcast →
-		Podcast One →
-			Episode One [of podcast one]
-			Episode Two [of podcast one]
-			...
-		Podcast Two →
-			*Episode One [new]
-			Episode Two [already played]
-			...
-		Category One →
-			Podcast Three →
-				Episode One
-				Episode Two 
+ROOT → [GET /api/radios/{id}/radio, the start page]
+	Favorite Category → [one entry per favorite category, listed first; GET .../radio/category/{categoryId}]
+		Item [station: plays; podcast: opens its episodes; both kinds of the category]
+		Item [station, podcast of the category]
+	Podcast → [GET .../radio/podcasts] [German: Podcast; every category that holds podcasts is listed here, favorites too]
+		Category One → [GET .../radio/category/{categoryId}?type=podcast; only podcasts]
+			Podcast Three → [GET .../radio/podcast/{podcastId}]
+				Episode One [GET .../radio/episodes/{podcastId}X1; plays and marks it read]
+				Episode Two [GET .../radio/episodes/{podcastId}X2]
 				...
-			Podcast Four →
-				Episode One
-				Episode Two 
-	Radiosender →
-		Category One →
-			Station One 
-			Station Two 
-		Station Three 
+		Podcast One → [GET .../radio/podcast/{podcastId}; unread episodes first, each with its unread flag]
+			Episode One [unread: the flag is true]
+			Episode Two [read: the flag is false]
+			...
+		Podcast Two → [a podcast without a category]
+			...
+	Radio stations → [GET .../radio/stations] [German: Radiosender; every category that holds stations is listed here, favorites too]
+		Category One → [GET .../radio/category/{categoryId}?type=station; only stations]
+			Station One [GET .../radio/station/{stationId}; plays]
+			Station Two
+		Station Three [a station without a category]
 		Category Two →
 			Station Four
-	Radio-Browser →
-		Länder →
-			AD - Andorra →
-			AE - The United Arab Emirates →
-			AF - Afghanistan →
-			AG - Antigua And Barbuda →
-			AI - Anguilla →
-			AL - Albania →
-			AM - Armenia →
+	Radio-Browser → [GET .../radio/radio-browser; the overview]
+		Countries → [GET .../radio-browser/countries] [German: Länder; the names carry the ISO code, e.g. "AD - Andorra"]
+			Germany → [GET .../radio-browser/countries/{country}; the first entry "Alle Bundesländer" lists the stations of the whole country, then the states]
+				Alle Bundesländer → [GET .../radio-browser/country-all/{country}; stations]
+				Bayern → [GET .../radio-browser/states/{state}; stations]
+					Station [Radio-Browser station: plays and counts the click]
+					...
+				Nordrhein-Westfalen → ...
+				...
+			AD - Andorra → ...
 			...
-		Sprachen →
-			english →
+			Nächste Seite → [GET .../radio-browser/countries?offset=50; more countries]
+		Languages → [GET .../radio-browser/languages] [German: Sprachen]
+			english → [GET .../radio-browser/languages/english; stations]
 				Classic Vinyl HD
 				Radio Armisa
-				Christmas Hits Radio N
 				...
-				Nächste Seite →
+				Nächste Seite → [GET .../radio-browser/languages/english?offset=50]
 			spanish →
 			german →
 			french →
 			...
-		Kategorien → [categories from Radio Browser]
+		Tags → [GET .../radio-browser/tags] [German: Kategorien; the Radio-Browser tags, not the categories of this radio]
+			pop → [GET .../radio-browser/tags/{tag}; stations]
+			usa →
 			...
-		Am meisten gehört →
+		Top Click → [GET .../radio-browser/topclick; stations, most clicked first] [German: Am meisten gehört]
+			Station
 			...
-		Am höchsten bewertet →
+			Nächste Seite → [GET .../radio-browser/topclick?offset=50]
+		Top Vote → [GET .../radio-browser/topvote; stations, most voted first] [German: Am höchsten bewertet]
+			Station
 			...
-	Stream → [if enabled, build in roadmap step 11]
+	Recent → [GET .../radio/recent; the last streams of the radio, newest first; German name not translated yet]
+		Station [a station of the radio that was played; GET .../radio/station/{stationId}]
+		Podcast [a podcast of the radio that was opened; GET .../radio/podcast/{podcastId}]
+		Station [Radio-Browser station that was played]
+		...
+	Stream → [if enabled, own streams are built in roadmap step 11; the API has no such view yet]
 		Own Stream One
 		Own Stream Two
-	GUI-Code: Z9JU9 [the code to claim radio, user starts radio to Radio-API and sees a code to use in web interface]
-
+	GUI-Code: Z9JU9 [the code to claim the radio; the entry links to the root, where the code is shown; it is listed last]

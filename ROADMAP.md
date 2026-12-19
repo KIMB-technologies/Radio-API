@@ -49,7 +49,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- Radio endpoints for stations, podcasts, show preview, and the edit and update calls of the old `/gui` POST routes
 		- Focus on what the old /gui does and implement all this with new clear JSON OpenAPI API route to the new database setup
 		- Parts like merging radios were already partly implemented in step 6
-	- Radio preview in the web interface: postponed (see step 8); the page built so far is the edit page
+	- Radio preview in the web interface: done in step 8, at `/app/radios/{id}/preview`
 		- The radio preview does what the older XML radios do. It lives mostly in /legacy/php/gui/viewer.js. This js is uses as preview in view.php and index.pgp
 		- The new preview should use the new JSON API, but follow the radios's features
 	- Skip m3u.php, image.php
@@ -62,7 +62,7 @@ Steps run in order. Mark a step `[x]` when done.
 		- Caveats: Nextcloud stations return 501 on play; Atom feeds are new (not in PHP); `LEGACY_NEXTCLOUD` is not implemented
         - Radio-Browser search, add and last streams are on the edit page (station IDs as in the legacy API, 32 hex digits); logos are stored but not shown
         - Deferred: logo cache, Nextcloud music (`getMusicById`), `image.php`, `m3u.php`, legacy `/` routes (step 8)
-8. [ ] Radio-API compatibility (`/` routes, XML and JSON)
+8. [x] Radio-API compatibility (`/` routes, XML and JSON)
 	- Exact responses and routes of the PHP API; keeps its own radio authentication (MAC, RID); GUI code is displayed to "claim" radio
 	- A new radio will get a "claim" code assigned and a user can claim it
 	- Translation layer (in go) between the Radio-specific parts API and the Radio part of the JSON OpenAPI from step 7
@@ -76,7 +76,7 @@ Steps run in order. Mark a step `[x]` when done.
 		- A new radio API (e.g. "Radio xyz") needs only a new adapter, no change in the other routes
 		- Move the shared logic out of `internal/api` and `internal/radioapi` into it, together with the new ID scheme
 	- As second substep: clear modern API `/api/radios/{id}/radio/...`, see step8-plan.md and api_optim.md. Done.
-	- As third substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API. Not started.
+	- As third substep: the real preview interface at `/app/radios/{id}/preview`, see DisplayTree.md. Done: it follows the views of `/api/radios/{id}/radio/...`, plays stations and episodes through their stream links (`stream.php` unchanged), and sets the finished state with `PUT .../finished`. The user's radio list and the admin radio list link to it.
 	- Currently `store.RegisterRadio` fills the missing identifier (MAC for JSON radios, RID for XML radios) with a random value, as the legacy app does. This could cause a conflict if a radio with this value connect later, thus is should instead be a value that no real radio can have. `NULL` should work — done: the missing identifier stays NULL (`internal/store/identify.go`), stream links of JSON radios carry no `mac`
 9. [ ] Implement the image proxy: image.php
 	- To decide: go image processing library (convert and resize of JPG, PNG, SVG)

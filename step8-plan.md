@@ -63,7 +63,7 @@ Progress:
 - [x] `radioapi` core uses the service
 - [x] one set of dependencies created in `cmd/radio-api`
 
-## Deviations (to document at the end)
+## Deviations (documented in Readme.md, section "Differences from the PHP version")
 
 - No logo cache (step 9).
 - No track parameter (music).
@@ -128,9 +128,14 @@ Progress:
   - Stage B (done): the radioapi core maps the views to the legacy pages. Its own directory logic (catalog, categories, sections, Radio-Browser menus and paging) is removed, not copied; what stays is the legacy part: URLs, page titles and previous pages, the legacy messages, and the last Radio-Browser page per radio. The adapter keeps its own `Prev` for Radio-Browser stations (the last browse page, per radio, in memory, as today) and builds the legacy URLs. Gate (as run): `go test ./...`, the xmlapi and jsonapi tests, the golden files and the live comparison above; the only differences are the intended ones named in the status.
   - Docs to update with the change: this file, `ROADMAP.md` step 8, `AGENTS.md` (one line on the views in the service layer, already added), the `Readme.md` endpoint list, and `api_optim.md` where a decision changes. The step 7 note in `ROADMAP.md` about the cookie on the play endpoints stays as history.
   - Decided: a Radio-Browser station GET counts the click at Radio-Browser, as the legacy station play does (approved with the plan).
-  - Out of scope: the preview UI (next checkbox), own streams (step 11), stream headers and cookies (later stage).
-- [ ] Preview interface (third substep of step 8, after the clear modern API, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
-  - Change some paths of the two Radio APIs to use cleaner forms (like proxy with "stream.php")
+  - Out of scope (at the time): the preview UI (done later, see below), own streams (step 11), stream headers and cookies (later stage).
+- [x] Preview interface (third substep of step 8, after the clear modern API, see `DisplayTree.md`)
+  - Status: done. The preview is at `/app/radios/{id}/preview` for the owner of a radio and for admins (the user's radio list has a Preview button next to Edit; the admin radio list links to the edit and preview pages of every radio).
+  - It uses only the GET views of `/api/radios/{id}/radio/...` and `PUT .../items/{itemId}/episodes/{episodeId}/finished`. Views are followed by the URLs the server gives; a station or episode is played from the stream of its detail view (the same play call as the edit page, so the play is recorded). The episode mark takes `unread` from the view, and it is set locally after a change instead of reloading the podcast, because the podcast view reverts a started episode.
+  - Accept-Language follows the page language, so the directory names are German on a German page (`Radiosender`, `Podcast`, `Vorschau`...). `Recent` has no German text yet, as in the API.
+  - Decided by the user: the preview keeps the `stream.php` links as they are (no change of the stream paths in the two Radio APIs). The step 8 list item "cleaner forms of the paths" is therefore closed.
+  - Checked: web tests (page, IDs, every text key in both languages), an API test that an admin reads the views of other users' radios and of unclaimed radios, and a headless Chrome run against a live server: login, the user list, the start page, podcast list and episodes, play, the finished mark and its reload, Up, station play, German page, admin links and the preview of an unclaimed radio. The final browser run logged no errors. An earlier run found a bug, fixed since: a stream that could not play (the audio promise rejected) undid the finished mark, which then disagreed with the server. The mark is now set from the server's answer, and playback runs without awaiting it. The run checks both cases: the stream failing (the mark is still set) and the stream playing (`paused` false, `readyState` 4). The test episodes were WAV files served locally, because the feed names them with a port.
+  - Out of scope: own streams (step 11), stream headers and cookies (later stage).
 
 ## Verification (legacy comparison)
 

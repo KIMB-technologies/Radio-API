@@ -8,6 +8,7 @@ var radioKeys = map[string]string{
 	"Index":                          "radio.index",
 	"Podcast":                        "radio.podcast",
 	"Radio":                          "radio.stations",
+	"Recent":                         "radio.recent",
 	"Radio-Browser":                  "radio.radio_browser",
 	"Stream":                         "radio.stream",
 	"GUI-Code":                       "radio.gui_code",

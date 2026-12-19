@@ -161,3 +161,38 @@ func TestRadioBrowserPathEscapesTheTerm(t *testing.T) {
 		t.Fatal("radio-browser was not asked")
 	}
 }
+
+// TestAdminReadsEveryRadio checks the admin flow of the web UI: an admin reads the views of a radio of another
+// user and of an unclaimed radio, as the admin radio list links to them; other users do not.
+func TestAdminReadsEveryRadio(t *testing.T) {
+	texts, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t)
+	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true,
+		CacheExpire: time.Minute, Texts: texts}, func() time.Time { return f.now })
+	adminToken := f.login(adminUser, adminPW)
+	f.register("alice", "alice-secret")
+	f.register("bob", "bob-secret-1")
+	aliceToken := f.login("alice", "alice-secret")
+	bobToken := f.login("bob", "bob-secret-1")
+
+	owned := f.createRadio(adminToken, mac1, rid1, nil)
+	f.expect(f.do("POST", "/api/radios/claim", aliceToken, Claim{Code: owned.Code}), http.StatusOK)
+	unclaimed := f.createRadio(adminToken, mac2, rid2, nil)
+
+	for _, id := range []int{owned.Id, unclaimed.Id} {
+		view := "/api/radios/" + itoa(id) + "/radio"
+		f.expect(f.do("GET", view, adminToken, nil), http.StatusOK)
+		f.expect(f.do("GET", view, bobToken, nil), http.StatusNotFound)
+	}
+	root := expectJSON[RadioList](f, f.do("GET", "/api/radios/"+itoa(unclaimed.Id)+"/radio", adminToken, nil), http.StatusOK)
+	var gui bool
+	for _, e := range root.Items {
+		gui = gui || e.Url == "/api/radios/"+itoa(unclaimed.Id)+"/radio" && strings.HasPrefix(e.Name, "GUI-Code")
+	}
+	if !gui {
+		t.Error("the root of an unclaimed radio shows no GUI-Code entry")
+	}
+}

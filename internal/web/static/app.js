@@ -32,7 +32,8 @@
 
 	// api calls the JSON API. A 401 on a page other than the login page sends the user to the login page.
 	async function api(method, path, body) {
-		const init = { method, credentials: 'same-origin', headers: {} };
+		// The radio views translate their directory names by Accept-Language, so it carries the language of the page.
+		const init = { method, credentials: 'same-origin', headers: { 'Accept-Language': document.documentElement.lang } };
 		if (body !== undefined) {
 			init.headers['Content-Type'] = 'application/json';
 			init.body = typeof body === 'string' ? body : JSON.stringify(body);
@@ -111,6 +112,7 @@
 			el('td', { text: mask(r.r_id) }),
 			el('td', {},
 				el('a', { class: 'button', href: `/app/radios/${r.id}/edit`, text: t('button.edit') }), ' ',
+				el('a', { class: 'button', href: `/app/radios/${r.id}/preview`, text: t('button.preview') }), ' ',
 				el('button', { type: 'button', text: t('button.unclaim'), onclick: () => unclaimRadio(r) })))));
 		$('#radios').hidden = radios.length === 0;
 		$('#radios-empty').hidden = radios.length > 0;
@@ -440,6 +442,81 @@
 		}
 	}
 
+	// Preview page
+
+	// The preview follows the radio views of the JSON API, as the legacy viewer follows the Radio-API. A view is
+	// a list of entries: a directory or podcast opens the next list, a station or episode plays. Only the radio
+	// views and the finished route are called. A view URL from the server is followed as it is; errors keep the
+	// list on screen, so "up" still works.
+	function initPreview() {
+		const radioId = document.body.dataset.radioId;
+		const audio = $('#audio');
+		let previous = '';
+
+		// playView asks the server for the stream of a station or episode (this also records the play) and starts it.
+		// The view is returned once the server answered: a stream that cannot play must not undo the server's state.
+		async function playView(url) {
+			const view = await api('GET', url.replace(/^\/api/, ''));
+			$('#now-name').textContent = view.name ?? view.episode_name;
+			$('#player').hidden = false;
+			audio.src = view.stream;
+			audio.play().catch(fail);
+			return view;
+		}
+
+		// previewRow shows one entry of a view.
+		function previewRow(entry) {
+			if (entry.type === 'episode') {
+				// The episode ID is podcast ID X episode number; the finished route takes the podcast ID and the number.
+				const [podcastId, n] = entry.id.split('X');
+				const done = el('input', { type: 'checkbox' });
+				done.checked = !entry.unread;
+				done.addEventListener('change', async () => {
+					try {
+						await api('PUT', `/radios/${radioId}/items/${podcastId}/episodes/${n}/finished`, { finished: done.checked });
+					} catch (err) {
+						done.checked = !done.checked;
+						fail(err);
+					}
+				});
+				const play = el('button', { type: 'button', text: entry.name, onclick: async () => {
+					try {
+						// Playing starts the episode, so the server reports it read now; the mark follows the answer.
+						const view = await playView(entry.url);
+						done.checked = !view.unread;
+					} catch (err) {
+						fail(err);
+					}
+				} });
+				return el('li', {}, play, ' ', el('label', { class: 'check' }, done, el('span', { text: t('edit.finished') })));
+			}
+			if (entry.type === 'station') {
+				return el('li', {}, el('button', { type: 'button', text: entry.name, onclick: async () => {
+					try {
+						await playView(entry.url);
+					} catch (err) {
+						fail(err);
+					}
+				} }));
+			}
+			return el('li', {}, el('button', { type: 'button', text: `${entry.name} →`, onclick: () => showView(entry.url) }));
+		}
+
+		// showView loads a view (the URL of the server) into the list.
+		async function showView(url) {
+			const view = await api('GET', url.replace(/^\/api/, ''));
+			previous = view.previous;
+			$('#up').hidden = previous === '';
+			$('#entries').replaceChildren(...view.items.map(previewRow));
+			$('#entries-empty').hidden = view.items.length > 0;
+		}
+
+		$('#up').addEventListener('click', () => {
+			if (previous) showView(previous).catch(fail);
+		});
+		return showView(`/api/radios/${radioId}/radio`);
+	}
+
 	// Admin page
 
 	function resetUserForm() {
@@ -537,7 +614,9 @@
 			el('td', { text: r.r_id ?? '' }),
 			el('td', { text: r.code }),
 			el('td', {},
-				el('button', { type: 'button', text: t('button.edit'), onclick: () => editRadio(r) }),
+				el('button', { type: 'button', text: t('button.edit'), onclick: () => editRadio(r) }), ' ',
+				el('a', { class: 'button', href: `/app/radios/${r.id}/edit`, text: t('admin.radio.items') }), ' ',
+				el('a', { class: 'button', href: `/app/radios/${r.id}/preview`, text: t('admin.radio.preview') }), ' ',
 				el('button', { type: 'button', text: t('button.delete'), onclick: () => deleteRadio(r) })))));
 	}
 
@@ -602,6 +681,8 @@
 			await initUser();
 		} else if (page === 'edit') {
 			await initEdit();
+		} else if (page === 'preview') {
+			await initPreview();
 		} else if (page === 'admin') {
 			if (me.is_admin) await initAdmin();
 			else $('#forbidden').hidden = false;

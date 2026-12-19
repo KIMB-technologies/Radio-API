@@ -62,7 +62,7 @@ func New(opts Options) (http.Handler, error) {
 		return nil, err
 	}
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"user", "admin", "login", "edit"} {
+	for _, name := range []string{"user", "admin", "login", "edit", "preview"} {
 		tpl, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
 			return nil, err
@@ -80,6 +80,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /app/admin", h.page("admin"))
 	mux.HandleFunc("GET /app/login", h.page("login"))
 	mux.HandleFunc("GET /app/radios/{id}/edit", canonicalID(h.page("edit")))
+	mux.HandleFunc("GET /app/radios/{id}/preview", canonicalID(h.page("preview")))
 	mux.Handle("GET /app/static/", http.StripPrefix("/app/static/", http.FileServerFS(static)))
 	return mux, nil
 }

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"kimb-technologies.eu/radio-api/internal/i18n"
 )
 
 func newHandler(t *testing.T, allowRegister bool) http.Handler {
@@ -155,6 +157,66 @@ func TestStaticFiles(t *testing.T) {
 		}
 		if !strings.Contains(rec.Header().Get("Content-Type"), typ) {
 			t.Errorf("%s: content type %q", path, rec.Header().Get("Content-Type"))
+		}
+	}
+}
+
+func TestPreviewPage(t *testing.T) {
+	h := newHandler(t, false)
+
+	rec := get(t, h, "/app/radios/12/preview", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preview status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-page="preview"`) || !strings.Contains(body, `data-radio-id="12"`) {
+		t.Error("preview page does not carry the page and radio id")
+	}
+	for _, id := range []string{"entries", "audio", "up"} {
+		if !strings.Contains(body, `id="`+id+`"`) {
+			t.Errorf("preview page has no #%s", id)
+		}
+	}
+
+	for _, path := range []string{"/app/radios/abc/preview", "/app/radios/0/preview", "/app/radios/012/preview", "/app/radios/-1/preview"} {
+		if rec := get(t, h, path, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", path, rec.Code)
+		}
+	}
+}
+
+// TestTemplateKeysExist checks that every text key the templates and app.js use is in both languages.
+func TestTemplateKeysExist(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	for _, file := range []string{"templates/layout.html", "templates/user.html", "templates/admin.html", "templates/login.html", "templates/edit.html", "templates/preview.html"} {
+		src, err := templateFiles.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`\.Tr "([^"]+)"`).FindAllStringSubmatch(string(src), -1) {
+			keys[m[1]] = true
+		}
+	}
+	script, err := staticFiles.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`\bt\('([^']+)'\)`).FindAllStringSubmatch(string(script), -1) {
+		keys[m[1]] = true
+	}
+	if len(keys) < 50 {
+		t.Fatalf("only %d keys found; the patterns no longer match the sources", len(keys))
+	}
+	for _, lang := range []string{"de", "en"} {
+		msgs := bundle.Messages(lang)
+		for key := range keys {
+			if msgs[key] == "" {
+				t.Errorf("%s: no text for %q", lang, key)
+			}
 		}
 	}
 }
