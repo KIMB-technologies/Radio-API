@@ -99,12 +99,13 @@ Progress:
 - [x] legacy comparison on `localhost:8080` (XML and JSON), see Verification below
 - [x] `Readme.md` (radio routes, IDs, specs)
 - [ ] Clear modern API for radio access
-  - Build the API under /api/...? It shall model all the views/ directories of the radio? This is all read only/ GET
-  - Change some paths of tow Radio APIs to use the new (like proxy)
+  - Build the API under /api/... It shall model all the views/ directories of the radio. This is all read only/ GET (except a the play start for episodes)
   - Wire between modern JSON and Radio APIs in a more clean way, tailored to modern API
-  - Preview shall use the modern JSON 
+  - Preview (next checkbox below) will use the modern JSON 
   - Clean up all not used API endpoints, group backend, user, ... in OpenAPI swagger
+  - All details in api_optim.md
 - [ ] Preview interface (second substep of step 8, see `DisplayTree.md`): not started. Step 8 stays `[ ]` in `ROADMAP.md` until it is done.
+  - Change some paths of the two Radio APIs to use cleaner forms (like proxy with "stream.php")
 
 ## Verification (legacy comparison)
 

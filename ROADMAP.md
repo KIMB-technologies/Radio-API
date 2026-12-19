@@ -101,12 +101,14 @@ Steps run in order. Mark a step `[x]` when done.
 15. [ ] Web interface polish
 	- Make the GUI a bit nicer (layout, styling)
 	- Optional imprint and privacy policy links (URLs from the config, e.g. `IMPRINT_URL`), shown in the footer of `/app/`
-	- Update check: look on GitHub whether a newer release exists and show a note in `/app/` (admins only or all visitors via config value); needs the release tags of step 16
-		- how often to check (every three days), cache the result in memory (first check after running for a day, so not to many request by frequent restarts), a config key to turn it off (s.t. server does not contact GitHub)
 16. [ ] Release preparation 
 	- Update `Readme.md` and `VERSION` for the new version
 	- Docker image and CI workflow in `.github`
 	- Do github tags with v.0.x.x-alpha etc.??
+	- We will need a way to have the version of the currently running build, bundle VERSION?? 
+	- Update check: look on GitHub? whether a newer release exists and show a note in `/app/` (admins only or all visitors via config value); needs the release tags of step 16
+		- how often to check (every three days), cache the result in memory (first check after running for a day, so not to many request by frequent restarts), a config key to turn it off (s.t. server does not contact GitHub)
+		- Assure that this does not break the older PHP version update check (uses GH tags)
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
 	- Use a go-based DNS implementation, large version compile
