@@ -1,0 +1,10 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "categories"
+    ],
+    "title": "Categories",
+    "url": "http://radio.example/list?&tid=3&cat=Jazz"
+}

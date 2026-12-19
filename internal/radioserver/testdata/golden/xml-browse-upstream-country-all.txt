@@ -1,0 +1,16 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>1</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=Broken</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=Broken</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Error fetching data from Radio-Browser API!</Title>
+    <UrlDir>http://radio.example/?go=initial</UrlDir>
+    <UrlDirBackUp>http://radio.example/?go=initial</UrlDirBackUp>
+  </Item>
+</ListOfItems>

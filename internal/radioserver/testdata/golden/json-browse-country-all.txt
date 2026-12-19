@@ -1,0 +1,61 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "radiobrowser"
+    ],
+    "title": "Radio-Browser",
+    "url": "http://radio.example/radio-browser?by=country-all&term=Germany",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "radio",
+                    "?sSearchtype=3&Search=0123456789abcdef0123456789abcdef"
+                ],
+                "title": "Jazz FM",
+                "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef",
+                "images": [
+                    {
+                        "url": "http://radio.example/media/default.png",
+                        "size": [
+                            150,
+                            150
+                        ],
+                        "type": "cover"
+                    }
+                ]
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "radio",
+                    "?sSearchtype=3&Search=fedcba9876543210fedcba9876543210"
+                ],
+                "title": "News 24",
+                "url": "http://radio.example/?sSearchtype=3&Search=fedcba9876543210fedcba9876543210",
+                "images": [
+                    {
+                        "url": "http://radio.example/media/default.png",
+                        "size": [
+                            150,
+                            150
+                        ],
+                        "type": "cover"
+                    }
+                ]
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "nextpage"
+                ],
+                "title": "Next Page",
+                "url": "http://radio.example/radio-browser?by=country-all&term=Germany&offset=50"
+            }
+        ]
+    }
+}

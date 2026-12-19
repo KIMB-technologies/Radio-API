@@ -1,0 +1,32 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "categories"
+    ],
+    "title": "Kategorien",
+    "url": "http://radio.example/list?&tid=3",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    1008
+                ],
+                "title": "Proxied",
+                "url": "http://radio.example/list?tid=3&id=1008"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    1007
+                ],
+                "title": "Show",
+                "url": "http://radio.example/list?tid=3&id=1007"
+            }
+        ]
+    }
+}

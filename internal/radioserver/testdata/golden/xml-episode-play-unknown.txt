@@ -1,0 +1,10 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>0</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/list?tid=3&id=1002</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/list?tid=3&id=1002</UrlPreviousBackUp>
+  </Item>
+</ListOfItems>

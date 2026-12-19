@@ -1,0 +1,26 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>3</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=Germany</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=Germany</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Station</ItemType>
+    <StationId>0123456789abcdef0123456789abcdef</StationId>
+    <StationName>Jazz FM</StationName>
+  </Item>
+  <Item>
+    <ItemType>Station</ItemType>
+    <StationId>fedcba9876543210fedcba9876543210</StationId>
+    <StationName>News 24</StationName>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Next Page</Title>
+    <UrlDir>http://radio.example/radio-browser?by=country-all&term=Germany&offset=50</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=country-all&term=Germany&offset=50</UrlDirBackUp>
+  </Item>
+</ListOfItems>

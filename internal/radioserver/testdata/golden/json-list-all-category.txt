@@ -1,0 +1,33 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "categories"
+    ],
+    "title": "Categories",
+    "url": "http://radio.example/list?&cat=Jazz",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "radio",
+                    "?sSearchtype=3&Search=1005"
+                ],
+                "title": "Jazz Item",
+                "url": "http://radio.example/?sSearchtype=3&Search=1005",
+                "images": [
+                    {
+                        "url": "http://radio.example/media/default.png",
+                        "size": [
+                            150,
+                            150
+                        ],
+                        "type": "cover"
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -1,0 +1,10 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "index"
+    ],
+    "title": "Index",
+    "url": "http://radio.example/?go=initial"
+}

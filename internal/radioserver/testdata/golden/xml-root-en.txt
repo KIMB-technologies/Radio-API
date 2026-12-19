@@ -1,0 +1,41 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>6</ItemCount>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Jazz</Title>
+    <UrlDir>http://radio.example/list?cat=Jazz</UrlDir>
+    <UrlDirBackUp>http://radio.example/list?cat=Jazz</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Podcast</Title>
+    <UrlDir>http://radio.example/list?tid=3</UrlDir>
+    <UrlDirBackUp>http://radio.example/list?tid=3</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Radio stations</Title>
+    <UrlDir>http://radio.example/list?tid=1</UrlDir>
+    <UrlDirBackUp>http://radio.example/list?tid=1</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Radio-Browser</Title>
+    <UrlDir>http://radio.example/radio-browser?by=none&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=none&term=none</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Recent</Title>
+    <UrlDir>http://radio.example/recent</UrlDir>
+    <UrlDirBackUp>http://radio.example/recent</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>GUI-Code: GUI-CODE</Title>
+    <UrlDir>http://radio.example/?go=initial</UrlDir>
+    <UrlDirBackUp>http://radio.example/?go=initial</UrlDirBackUp>
+  </Item>
+</ListOfItems>

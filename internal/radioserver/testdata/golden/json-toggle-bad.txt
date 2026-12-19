@@ -1,0 +1,23 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "index"
+    ],
+    "title": "Index",
+    "url": "http://radio.example/?go=initial",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "toggleunreaderror"
+                ],
+                "title": "TOGGLE-UN-READ-error",
+                "url": "http:"
+            }
+        ]
+    }
+}

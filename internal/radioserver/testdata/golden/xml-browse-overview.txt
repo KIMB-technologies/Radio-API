@@ -1,0 +1,40 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>5</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/?go=initial</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/?go=initial</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Countries</Title>
+    <UrlDir>http://radio.example/radio-browser?by=countries&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=none</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Languages</Title>
+    <UrlDir>http://radio.example/radio-browser?by=languages&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=languages&term=none</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Tags</Title>
+    <UrlDir>http://radio.example/radio-browser?by=tags&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=tags&term=none</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Top Click</Title>
+    <UrlDir>http://radio.example/radio-browser?by=topclick&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=topclick&term=none</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Top Vote</Title>
+    <UrlDir>http://radio.example/radio-browser?by=topvote&term=none</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=topvote&term=none</UrlDirBackUp>
+  </Item>
+</ListOfItems>

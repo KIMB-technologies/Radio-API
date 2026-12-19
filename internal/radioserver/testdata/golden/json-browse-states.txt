@@ -1,0 +1,50 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "radiobrowser"
+    ],
+    "title": "Radio-Browser",
+    "url": "http://radio.example/radio-browser?by=countries&term=Germany",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "allstates"
+                ],
+                "title": "All States",
+                "url": "http://radio.example/radio-browser?by=country-all&term=Germany"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "berlin"
+                ],
+                "title": "Berlin",
+                "url": "http://radio.example/radio-browser?by=states&term=Berlin"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "hamburg"
+                ],
+                "title": "Hamburg",
+                "url": "http://radio.example/radio-browser?by=states&term=Hamburg"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "nextpage"
+                ],
+                "title": "Next Page",
+                "url": "http://radio.example/radio-browser?by=countries&term=Germany&offset=50"
+            }
+        ]
+    }
+}

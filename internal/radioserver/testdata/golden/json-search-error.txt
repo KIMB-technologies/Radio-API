@@ -1,0 +1,23 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "error"
+    ],
+    "title": "Error",
+    "url": "http://radio.example/?sSearchtype=3&Search=Error",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "noitemfoundforthisid"
+                ],
+                "title": "No item found for this ID!",
+                "url": "http://radio.example/?go=initial"
+            }
+        ]
+    }
+}

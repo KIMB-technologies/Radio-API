@@ -1,0 +1,23 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>1</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/list?tid=1</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/list?tid=1</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Station</ItemType>
+    <StationId>1004</StationId>
+    <StationName>Share</StationName>
+    <StationUrl>http://example.com/share</StationUrl>
+    <StationDesc></StationDesc>
+    <Logo>http://radio.example/media/default.png</Logo>
+    <StationFormat>Radio</StationFormat>
+    <StationLocation>Earth</StationLocation>
+    <StationBandWidth>32</StationBandWidth>
+    <StationMime>MP3</StationMime>
+    <Relia>5</Relia>
+  </Item>
+</ListOfItems>

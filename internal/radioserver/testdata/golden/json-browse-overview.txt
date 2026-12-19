@@ -1,0 +1,59 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "radiobrowser"
+    ],
+    "title": "Radio-Browser",
+    "url": "http://radio.example/radio-browser?by=none&term=none",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "countries"
+                ],
+                "title": "Countries",
+                "url": "http://radio.example/radio-browser?by=countries&term=none"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "languages"
+                ],
+                "title": "Languages",
+                "url": "http://radio.example/radio-browser?by=languages&term=none"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "tags"
+                ],
+                "title": "Tags",
+                "url": "http://radio.example/radio-browser?by=tags&term=none"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "topclick"
+                ],
+                "title": "Top Click",
+                "url": "http://radio.example/radio-browser?by=topclick&term=none"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "topvote"
+                ],
+                "title": "Top Vote",
+                "url": "http://radio.example/radio-browser?by=topvote&term=none"
+            }
+        ]
+    }
+}

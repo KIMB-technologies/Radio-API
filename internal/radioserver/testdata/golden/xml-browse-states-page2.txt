@@ -1,0 +1,34 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>4</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=Germany</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=Germany</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>All States</Title>
+    <UrlDir>http://radio.example/radio-browser?by=country-all&term=Germany</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=country-all&term=Germany</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Berlin</Title>
+    <UrlDir>http://radio.example/radio-browser?by=states&term=Berlin</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=states&term=Berlin</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Hamburg</Title>
+    <UrlDir>http://radio.example/radio-browser?by=states&term=Hamburg</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=states&term=Hamburg</UrlDirBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>Next Page</Title>
+    <UrlDir>http://radio.example/radio-browser?by=countries&term=Germany&offset=100</UrlDir>
+    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=Germany&offset=100</UrlDirBackUp>
+  </Item>
+</ListOfItems>

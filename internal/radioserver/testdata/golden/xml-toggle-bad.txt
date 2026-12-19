@@ -1,0 +1,11 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>1</ItemCount>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>TOGGLE-UN-READ-error</Title>
+    <UrlDir>http:</UrlDir>
+    <UrlDirBackUp>http:</UrlDirBackUp>
+  </Item>
+</ListOfItems>

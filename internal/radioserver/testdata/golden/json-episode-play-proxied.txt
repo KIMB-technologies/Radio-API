@@ -1,0 +1,39 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "redirect",
+        "1008X2"
+    ],
+    "title": "Play Episode",
+    "url": "http://radio.example/stream.php?id=1008&eid=2&rid=NAJJG59PI2T0K1L7L5Y8",
+    "codec": {
+        "name": "MP3",
+        "bitrate": 64
+    },
+    "content": {
+        "title": "Episode B",
+        "url": "http://radio.example/?sSearchtype=5&Search=1008X2",
+        "description": "",
+        "images": [
+            {
+                "url": "http://radio.example/media/default.png",
+                "size": [
+                    150,
+                    150
+                ],
+                "type": "cover"
+            }
+        ],
+        "streams": [
+            {
+                "url": "http://radio.example/?sSearchtype=5&Search=1008X2&play",
+                "codec": {
+                    "name": "MP3",
+                    "bitrate": 64
+                },
+                "reliability": 1
+            }
+        ]
+    }
+}
