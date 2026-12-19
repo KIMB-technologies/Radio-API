@@ -3,7 +3,6 @@ package api
 import (
 	"net/http"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -20,9 +19,9 @@ func (s *Server) SearchBrowserStations(w http.ResponseWriter, r *http.Request, p
 	writeJSON(w, http.StatusOK, browserStationsJSON(found))
 }
 
-// ListLastStreams returns the Radio-Browser stations a radio played recently, newest first.
-// The last streams belong to the content radio, so a merged radio shows the list of its target.
-func (s *Server) ListLastStreams(w http.ResponseWriter, r *http.Request, id Id) {
+// ListRadioBrowserLatest returns the Radio-Browser stations a radio played recently, newest first, for the
+// GUI. The last streams belong to the content radio, so a merged radio shows the list of its target.
+func (s *Server) ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request, id Id) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
 		return
@@ -33,26 +32,6 @@ func (s *Server) ListLastStreams(w http.ResponseWriter, r *http.Request, id Id) 
 		return
 	}
 	writeJSON(w, http.StatusOK, browserStationsJSON(list))
-}
-
-// PlayBrowserStation redirects to the stream of a Radio-Browser station, remembers it in the last streams
-// of the content radio and counts the click at Radio-Browser.
-func (s *Server) PlayBrowserStation(w http.ResponseWriter, r *http.Request, id Id, stationId StationId) {
-	rd, ok := s.ownRadio(w, r, id)
-	if !ok {
-		return
-	}
-	uuid, ok := browser.UUID(string(stationId))
-	if !ok {
-		writeError(w, http.StatusBadRequest, "invalid station id")
-		return
-	}
-	station, err := s.svc.PlayBrowserStation(r.Context(), rd, uuid)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	http.Redirect(w, r, station.URL, http.StatusFound)
 }
 
 // browserStationsJSON converts cached stations to the API representation.

@@ -134,11 +134,28 @@
 
 	// Edit page
 
-	// episodeRow shows one podcast episode with its audio and its finished flag.
-	function episodeRow(radioId, item, ep) {
-		const path = `/radios/${radioId}/items/${item.id}/episodes/${ep.id}`;
+	// streamPlayer returns a play button with an audio element. Each press asks the radio view for the stream,
+	// which also records the play on the server (Recent, the listening state), then starts the audio.
+	function streamPlayer(load) {
+		const audio = el('audio', { controls: '', preload: 'none' });
+		const button = el('button', { type: 'button', text: t('edit.play'), onclick: async () => {
+			try {
+				audio.src = await load();
+				await audio.play();
+			} catch (err) {
+				fail(err);
+			}
+		} });
+		return el('span', { class: 'player' }, button, audio);
+	}
+
+	// episodeRow shows one podcast episode with its audio and its finished flag. The view gives the episode
+	// ID as podcast ID X episode number; the finished flag takes the number.
+	function episodeRow(radioId, item, entry) {
+		const n = entry.id.split('X')[1];
+		const path = `/radios/${radioId}/items/${item.id}/episodes/${n}`;
 		const done = el('input', { type: 'checkbox' });
-		done.checked = ep.finished;
+		done.checked = !entry.unread;
 		done.addEventListener('change', async () => {
 			try {
 				await api('PUT', `${path}/finished`, { finished: done.checked });
@@ -148,22 +165,21 @@
 			}
 		});
 		return el('li', { class: 'episode' },
-			el('strong', { text: ep.title }),
-			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }),
+			el('strong', { text: entry.name }),
+			streamPlayer(async () => (await api('GET', `/radios/${radioId}/radio/episodes/${entry.id}`)).stream),
 			el('label', { class: 'check' }, done, el('span', { text: t('edit.finished') })));
 	}
 
 	// showEpisodes loads the episodes of a podcast into its panel.
 	async function showEpisodes(radioId, item, panel) {
-		const data = await api('GET', `/radios/${radioId}/items/${item.id}/episodes`);
+		const data = await api('GET', `/radios/${radioId}/radio/podcast/${item.id}`);
 		panel.replaceChildren(
-			el('h3', { text: data.title || item.name }),
-			el('ol', { class: 'episodes' }, ...data.episodes.map((ep) => episodeRow(radioId, item, ep))));
+			el('h3', { text: item.name }),
+			el('ol', { class: 'episodes' }, ...data.items.map((entry) => episodeRow(radioId, item, entry))));
 	}
 
 	// itemRow shows one station or podcast with buttons to edit and delete it.
 	function itemRow(radioId, item, onEdit, onDelete) {
-		const path = `/radios/${radioId}/items/${item.id}`;
 		const kind = el('span', { class: 'hint', text: t(item.kind === 'podcast' ? 'edit.podcast' : 'edit.station') });
 		const manage = [
 			el('button', { type: 'button', text: t('button.edit'), onclick: () => onEdit(item) }),
@@ -185,7 +201,7 @@
 				el('p', { class: 'hint', text: t('edit.nc_note') }));
 		}
 		return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
-			el('audio', { controls: '', preload: 'none', src: `/api${path}/play` }));
+			streamPlayer(async () => (await api('GET', `/radios/${radioId}/radio/station/${item.id}`)).stream));
 	}
 
 	// itemTypes lists the types a station or podcast can have.
@@ -272,7 +288,7 @@
 		return el('li', {},
 			el('strong', { text: station.name }), ' ',
 			el('span', { class: 'hint', text: station.description }),
-			el('audio', { controls: '', preload: 'none', src: `/api/radios/${radioId}/browser-stations/${station.id}/play` }),
+			streamPlayer(async () => (await api('GET', `/radios/${radioId}/radio/station/${station.id}`)).stream),
 			el('button', { type: 'button', text: t('browser.add'), onclick: async () => {
 				try {
 					await api('POST', `/radios/${radioId}/items`, {
@@ -296,7 +312,7 @@
 		const name = new FormData(e.target).get('name').trim();
 		if (!name) return;
 		try {
-			const found = await api('GET', `/radio-browser/stations?name=${encodeURIComponent(name)}`);
+			const found = await api('GET', `/radio-browser/search?name=${encodeURIComponent(name)}`);
 			$('#browser-none').hidden = found.length > 0;
 			$('#browser-results').replaceChildren(...found.map((s) => browserRow(radioId, s, reload)));
 		} catch (err) {
@@ -305,7 +321,7 @@
 	}
 
 	async function loadLastStreams(radioId, reload) {
-		const list = await api('GET', `/radios/${radioId}/last-streams`);
+		const list = await api('GET', `/radios/${radioId}/radio-browser-latest`);
 		$('#last-streams').replaceChildren(...list.map((s) => browserRow(radioId, s, reload)));
 		$('#last-empty').hidden = list.length > 0;
 	}

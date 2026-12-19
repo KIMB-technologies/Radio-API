@@ -93,20 +93,21 @@ func run(cfgPath string) error {
 		Tracker:     playback.NewTracker(st, time.Now),
 		CacheExpire: cfg.CacheExpire,
 	})
+	texts, err := i18n.Load()
+	if err != nil {
+		return err
+	}
 	jsonAPI := api.New(st, svc, api.Options{
 		TokenExpire:   cfg.TokenExpire,
 		AllowRegister: cfg.AllowRegister,
 		Client:        client,
+		Texts:         texts,
 		RadioSpecs: map[string][]byte{
 			"radio-xml.yaml":  xmlapi.Spec,
 			"radio-json.yaml": jsonapi.Spec,
 		},
 	})
 	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
-	if err != nil {
-		return err
-	}
-	texts, err := i18n.Load()
 	if err != nil {
 		return err
 	}

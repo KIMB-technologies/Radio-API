@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -54,8 +55,19 @@ func newFixture(t *testing.T) *fixture {
 		case "/json/stations/byuuid", "/json/stations/search":
 			f.browsed.Add(1)
 			fmt.Fprint(w, stationJSON)
+		case "/json/countries":
+			fmt.Fprint(w, `[{"name":"Germany","iso_3166_1":"DE"}]`)
+		case "/json/states/Germany/":
+			fmt.Fprint(w, `[{"name":"Berlin"}]`)
 		default:
-			http.NotFound(w, r)
+			switch {
+			case strings.HasPrefix(r.URL.Path, "/json/stations/"):
+				fmt.Fprint(w, stationJSON)
+			case r.URL.Path == "/json/tags", r.URL.Path == "/json/languages":
+				fmt.Fprint(w, `[{"name":"jazz","iso_3166_1":""}]`)
+			default:
+				http.NotFound(w, r)
+			}
 		}
 	}))
 	t.Cleanup(f.srv.Close)

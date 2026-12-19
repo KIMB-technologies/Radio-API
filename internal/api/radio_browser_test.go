@@ -143,32 +143,31 @@ func TestRadioBrowserAPI(t *testing.T) {
 	base := "/api/radios/" + itoa(radio.Id)
 
 	// Search needs a login and a name.
-	f.expect(f.do("GET", "/api/radio-browser/stations?name=jazz", "", nil), http.StatusUnauthorized)
-	f.expect(f.do("GET", "/api/radio-browser/stations", aliceToken, nil), http.StatusBadRequest)
-	found := expectJSON[[]BrowserStation](f, f.do("GET", "/api/radio-browser/stations?name=jazz", aliceToken, nil), http.StatusOK)
+	f.expect(f.do("GET", "/api/radio-browser/search?name=jazz", "", nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", "/api/radio-browser/search", aliceToken, nil), http.StatusBadRequest)
+	found := expectJSON[[]BrowserStation](f, f.do("GET", "/api/radio-browser/search?name=jazz", aliceToken, nil), http.StatusOK)
 	if len(found) != 1 || found[0].Id != jazzStationID || found[0].Name != "Jazz FM" ||
 		found[0].Url != "https://example.com/jazz.mp3" || found[0].Description != "jazz, Germany, jazz,swing" {
 		t.Fatalf("search = %+v", found)
 	}
 
 	// Nothing played yet.
-	if list := expectJSON[[]BrowserStation](f, f.do("GET", base+"/last-streams", aliceToken, nil), http.StatusOK); len(list) != 0 {
+	if list := expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-latest", aliceToken, nil), http.StatusOK); len(list) != 0 {
 		t.Errorf("last streams = %+v, want none", list)
 	}
 
-	// Playing redirects to the stream, counts the click and remembers the station.
+	// Showing a station gives its stream, counts the click and remembers the station.
 	streams := map[string]struct{ uuid, url string }{
 		jazzStationID: {jazzUUID, "https://example.com/jazz.mp3"},
 		newsStationID: {newsUUID, "https://example.com/news.mp3"},
 	}
-	playPath := func(id string) string { return base + "/browser-stations/" + id + "/play" }
+	stationPath := func(id string) string { return base + "/radio/station/" + id }
 	play := func(id string) {
 		t.Helper()
 		f.now = f.now.Add(time.Minute)
-		rec := f.do("GET", playPath(id), aliceToken, nil)
-		f.expect(rec, http.StatusFound)
-		if loc := rec.Header().Get("Location"); loc != streams[id].url {
-			t.Errorf("play %s redirects to %q, want %q", id, loc, streams[id].url)
+		st := expectJSON[RadioStation](f, f.do("GET", stationPath(id), aliceToken, nil), http.StatusOK)
+		if st.Stream != streams[id].url {
+			t.Errorf("station %s stream = %q, want %q", id, st.Stream, streams[id].url)
 		}
 		select {
 		case uuid := <-clicks:
@@ -182,7 +181,7 @@ func TestRadioBrowserAPI(t *testing.T) {
 	lastIDs := func() []string {
 		t.Helper()
 		var ids []string
-		for _, s := range expectJSON[[]BrowserStation](f, f.do("GET", base+"/last-streams", aliceToken, nil), http.StatusOK) {
+		for _, s := range expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-latest", aliceToken, nil), http.StatusOK) {
 			ids = append(ids, s.Id)
 		}
 		return ids
@@ -198,10 +197,10 @@ func TestRadioBrowserAPI(t *testing.T) {
 	}
 
 	// Invalid, unknown and foreign requests.
-	f.expect(f.do("GET", playPath("not-a-station"), aliceToken, nil), http.StatusBadRequest)
-	f.expect(f.do("GET", playPath(missingStation), aliceToken, nil), http.StatusNotFound)
-	f.expect(f.do("GET", playPath(jazzStationID), bobToken, nil), http.StatusNotFound)
-	f.expect(f.do("GET", base+"/last-streams", bobToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", stationPath("not-a-station"), aliceToken, nil), http.StatusBadRequest)
+	f.expect(f.do("GET", stationPath(missingStation), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", stationPath(jazzStationID), bobToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", base+"/radio-browser-latest", bobToken, nil), http.StatusNotFound)
 }
 
 func TestRadioBrowserUnreachable(t *testing.T) {
@@ -220,6 +219,6 @@ func TestRadioBrowserUnreachable(t *testing.T) {
 	radio := f.createRadio(adminToken, mac1, rid1, nil)
 	f.expect(f.do("POST", "/api/radios/claim", aliceToken, Claim{Code: radio.Code}), http.StatusOK)
 
-	f.expect(f.do("GET", "/api/radio-browser/stations?name=jazz", aliceToken, nil), http.StatusBadGateway)
-	f.expect(f.do("GET", "/api/radios/"+itoa(radio.Id)+"/browser-stations/"+jazzStationID+"/play", aliceToken, nil), http.StatusBadGateway)
+	f.expect(f.do("GET", "/api/radio-browser/search?name=jazz", aliceToken, nil), http.StatusBadGateway)
+	f.expect(f.do("GET", "/api/radios/"+itoa(radio.Id)+"/radio/station/"+jazzStationID, aliceToken, nil), http.StatusBadGateway)
 }

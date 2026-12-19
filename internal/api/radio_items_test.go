@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -171,62 +172,67 @@ func TestPodcastsAndPlay(t *testing.T) {
 		Kind: "station", Name: "Share", Url: "https://example.com/share", Type: "nc",
 	}), http.StatusCreated)
 
-	pod := base + "/items/" + itoa(plain.Id)
-	redirectPod := base + "/items/" + itoa(redirected.Id)
+	view := base + "/radio/podcast/" + itoa(plain.Id)
+	episode := func(item Item, n int) string {
+		return fmt.Sprintf("%s/radio/episodes/%dX%d", base, item.Id, n)
+	}
+
+	// The views are GET only; another method falls through to the not-found answer.
+	f.expect(f.do("POST", view, aliceToken, nil), http.StatusNotFound)
 
 	// Feeds from local addresses are refused unless PROXY_LOCAL_RANGE allows them.
-	f.expect(f.do("GET", pod+"/episodes", aliceToken, nil), http.StatusBadGateway)
+	f.expect(f.do("GET", view, aliceToken, nil), http.StatusBadGateway)
 
 	// Same API with PROXY_LOCAL_RANGE=true.
 	f.h = newTestServer(f.st, testOptions{TokenExpire: 2 * time.Hour, AllowRegister: true, ProxyLocalRange: true, CacheExpire: time.Minute},
 		func() time.Time { return f.now })
 
-	list := expectJSON[Episodes](f, f.do("GET", pod+"/episodes", aliceToken, nil), http.StatusOK)
-	if list.Title != "My Show" || len(list.Episodes) != 2 || list.Episodes[0].Id != 1 ||
-		list.Episodes[0].Title != "Episode A" || list.Episodes[0].Finished {
+	list := expectJSON[RadioList](f, f.do("GET", view, aliceToken, nil), http.StatusOK)
+	if list.Previous != base+"/radio/podcasts" || len(list.Items) != 2 ||
+		list.Items[0].Name != "Episode A" || list.Items[0].Id == nil || *list.Items[0].Id != fmt.Sprintf("%dX1", plain.Id) ||
+		list.Items[0].Unread == nil || !*list.Items[0].Unread {
 		t.Fatalf("episodes = %+v", list)
 	}
-	f.expect(f.do("PUT", pod+"/episodes/1/finished", aliceToken, EpisodeFinished{Finished: true}), http.StatusNoContent)
-	list = expectJSON[Episodes](f, f.do("GET", pod+"/episodes", aliceToken, nil), http.StatusOK)
-	if !list.Episodes[0].Finished || list.Episodes[1].Finished {
-		t.Errorf("finished state = %+v", list.Episodes)
+	f.expect(f.do("PUT", base+"/items/"+itoa(plain.Id)+"/episodes/1/finished", aliceToken, EpisodeFinished{Finished: true}), http.StatusNoContent)
+	// Unread episodes sort first, so the finished episode 1 is the second entry now.
+	list = expectJSON[RadioList](f, f.do("GET", view, aliceToken, nil), http.StatusOK)
+	if len(list.Items) != 2 || list.Items[0].Id == nil || *list.Items[0].Id != fmt.Sprintf("%dX2", plain.Id) ||
+		list.Items[0].Unread == nil || !*list.Items[0].Unread ||
+		list.Items[1].Unread == nil || *list.Items[1].Unread {
+		t.Errorf("unread state = %+v", list.Items)
 	}
 
-	// A plain podcast redirects to the enclosure of the episode.
-	rec := f.do("GET", pod+"/episodes/2/play", aliceToken, nil)
-	f.expect(rec, http.StatusFound)
-	if got := rec.Header().Get("Location"); got != srv.URL+"/b.mp3" {
-		t.Errorf("episode 2 location = %q", got)
+	// An episode gives its stream: the enclosure of the feed, or the final address of a redirecting feed.
+	ep := expectJSON[RadioEpisode](f, f.do("GET", episode(plain, 2), aliceToken, nil), http.StatusOK)
+	if ep.Stream != srv.URL+"/b.mp3" || ep.EpisodeName != "Episode B" {
+		t.Errorf("episode 2 = %+v", ep)
+	}
+	ep = expectJSON[RadioEpisode](f, f.do("GET", episode(redirected, 1), aliceToken, nil), http.StatusOK)
+	if ep.Stream != srv.URL+"/b.mp3" {
+		t.Errorf("final url stream = %q", ep.Stream)
 	}
 
-	// A final_url podcast redirects to where the enclosure finally resolves.
-	rec = f.do("GET", redirectPod+"/episodes/1/play", aliceToken, nil)
-	f.expect(rec, http.StatusFound)
-	if got := rec.Header().Get("Location"); got != srv.URL+"/b.mp3" {
-		t.Errorf("final url location = %q", got)
-	}
-
-	// A proxied podcast streams the audio through the server.
-	f.expect(f.do("PUT", pod, aliceToken, ItemInput{
+	// A proxied podcast gives a path on this server instead; the audio itself is served by the Radio-API.
+	f.expect(f.do("PUT", base+"/items/"+itoa(plain.Id), aliceToken, ItemInput{
 		Kind: "podcast", Name: "Show", Url: srv.URL + "/feed.xml", Type: "rss", Proxy: boolPtr(true),
 	}), http.StatusOK)
-	rec = f.do("GET", pod+"/episodes/1/play", aliceToken, nil)
-	f.expect(rec, http.StatusOK)
-	if got := rec.Body.String(); got != "AUDIO-A" {
-		t.Errorf("proxied body = %q", got)
+	ep = expectJSON[RadioEpisode](f, f.do("GET", episode(plain, 1), aliceToken, nil), http.StatusOK)
+	if !strings.HasPrefix(ep.Stream, "/stream.php?") || !strings.Contains(ep.Stream, "eid=1") {
+		t.Errorf("proxied stream = %q", ep.Stream)
 	}
 
-	// Stations: redirect to the stream; Nextcloud stations are not supported yet.
-	rec = f.do("GET", base+"/items/"+itoa(station.Id)+"/play", aliceToken, nil)
-	f.expect(rec, http.StatusFound)
-	if got := rec.Header().Get("Location"); got != "https://example.com/stream" {
-		t.Errorf("station location = %q", got)
+	// Stations: the detail gives the stream; Nextcloud stations are shown too (their stream is not supported yet).
+	st := expectJSON[RadioStation](f, f.do("GET", base+"/radio/station/"+itoa(station.Id), aliceToken, nil), http.StatusOK)
+	if st.Stream != "https://example.com/stream" || st.Name != "Radio" {
+		t.Errorf("station = %+v", st)
 	}
-	f.expect(f.do("GET", base+"/items/"+itoa(nc.Id)+"/play", aliceToken, nil), http.StatusNotImplemented)
+	f.expect(f.do("GET", base+"/radio/station/"+itoa(nc.Id), aliceToken, nil), http.StatusOK)
 
-	// Kind mismatches and unknown episodes.
-	f.expect(f.do("GET", base+"/items/"+itoa(plain.Id)+"/play", aliceToken, nil), http.StatusBadRequest)
-	f.expect(f.do("GET", base+"/items/"+itoa(station.Id)+"/episodes", aliceToken, nil), http.StatusBadRequest)
-	f.expect(f.do("GET", pod+"/episodes/3/play", aliceToken, nil), http.StatusNotFound)
-	f.expect(f.do("PUT", pod+"/episodes/3/finished", aliceToken, EpisodeFinished{Finished: true}), http.StatusNotFound)
+	// Kind mismatches and unknown or malformed IDs.
+	f.expect(f.do("GET", base+"/radio/station/"+itoa(plain.Id), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", base+"/radio/podcast/"+itoa(station.Id), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", episode(plain, 3), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", fmt.Sprintf("%s/radio/episodes/%dX1", base, station.Id), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", base+"/radio/episodes/1-1", aliceToken, nil), http.StatusBadRequest)
+	f.expect(f.do("PUT", base+"/items/"+itoa(plain.Id)+"/episodes/3/finished", aliceToken, EpisodeFinished{Finished: true}), http.StatusNotFound)
 }

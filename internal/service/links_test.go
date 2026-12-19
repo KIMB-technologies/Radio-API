@@ -1,4 +1,4 @@
-package radioapi
+package service
 
 import (
 	"testing"
@@ -11,13 +11,13 @@ import (
 func TestRadioParamOfStreamLinks(t *testing.T) {
 	mac := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	rid := "NAJJG59PI2T0K1L7L5Y8"
-	if got := (session{radio: store.Radio{MAC: &mac}}).radioParam(); got != "&mac="+mac {
+	if got := radioParam(store.Radio{MAC: &mac}); got != "&mac="+mac {
 		t.Errorf("old radio: radioParam = %q, want mac", got)
 	}
-	if got := (session{radio: store.Radio{RID: &rid}}).radioParam(); got != "&rid="+rid {
+	if got := radioParam(store.Radio{RID: &rid}); got != "&rid="+rid {
 		t.Errorf("JSON radio: radioParam = %q, want rid", got)
 	}
-	if got := (session{radio: store.Radio{}}).radioParam(); got != "" {
+	if got := radioParam(store.Radio{}); got != "" {
 		t.Errorf("radio without identifiers: radioParam = %q, want empty", got)
 	}
 }

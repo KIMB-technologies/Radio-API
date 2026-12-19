@@ -43,17 +43,7 @@ func (t Text) URL(path string) string {
 func (t Text) Clean(s string, translate bool) string {
 	s = strings.ToValidUTF8(s, "")
 	if translate {
-		suffix := ""
-		if pos := strings.IndexByte(s, ':'); pos >= 0 {
-			suffix = s[pos:]
-			s = s[:pos]
-		}
-		if key, ok := radioTextKeys[s]; ok {
-			if msg := t.Msgs[key]; msg != "" {
-				s = msg
-			}
-		}
-		s += suffix
+		s = t.Msgs.Translate(s)
 	}
 	s = strings.NewReplacer(`"`, "", "&", "", "<", "", ">", "", "/", "").Replace(s)
 	if r := []rune(s); len(r) > maxText {
@@ -89,33 +79,6 @@ func rawURLEncode(s string) string {
 // phpEmpty reports whether a query value is empty in PHP terms, where "0" is empty too.
 func phpEmpty(s string) bool {
 	return s == "" || s == "0"
-}
-
-// radioTextKeys maps the legacy English texts of the radio protocol to their
-// i18n keys. The translations themselves live in the locale files.
-var radioTextKeys = map[string]string{
-	"Index":                          "radio.index",
-	"Podcast":                        "radio.podcast",
-	"Radio":                          "radio.stations",
-	"Radio-Browser":                  "radio.radio_browser",
-	"Stream":                         "radio.stream",
-	"GUI-Code":                       "radio.gui_code",
-	"Play Station":                   "radio.play_station",
-	"Play Episode":                   "radio.play_episode",
-	"Play Stream":                    "radio.play_stream",
-	"Error":                          "radio.error",
-	"Episodes":                       "radio.episodes",
-	"List":                           "radio.list",
-	"Categories":                     "radio.categories",
-	"Countries":                      "radio.countries",
-	"All States":                     "radio.all_states",
-	"Languages":                      "radio.languages",
-	"My Last":                        "radio.my_last",
-	"Tags":                           "radio.tags",
-	"Top Click":                      "radio.top_click",
-	"Top Vote":                       "radio.top_vote",
-	"Next Page":                      "radio.next_page",
-	"You do not have last stations.": "radio.no_last_stations",
 }
 
 // Logo returns the logo URL of a radio (legacy RadioLogo::logoUrl without the

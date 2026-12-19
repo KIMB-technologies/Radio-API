@@ -8,6 +8,7 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/auth"
 	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/outbound"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
@@ -29,6 +30,7 @@ type testOptions struct {
 	ProxyLocalRange bool
 	CacheExpire     time.Duration
 	RadioSpecs      map[string][]byte
+	Texts           *i18n.Bundle
 }
 
 // newTestServer returns the JSON API on st with a clock that now reports.
@@ -48,5 +50,6 @@ func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Ha
 		AllowRegister: o.AllowRegister,
 		Client:        client,
 		RadioSpecs:    o.RadioSpecs,
+		Texts:         o.Texts,
 	}, now)
 }

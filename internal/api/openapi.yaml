@@ -10,10 +10,24 @@ info:
     name: GPL-3.0-or-later
     url: https://www.gnu.org/licenses/gpl-3.0.html
 
+tags:
+  - name: app
+    description: Users and the login; search of Radio-Browser
+  - name: app_radios
+    description: Claiming, merging and listing the radios of a user
+  - name: app_radios_items
+    description: Stations, podcasts, categories and the finished state of episodes of a radio
+  - name: app_admin
+    description: Users, radios, export and import (admins only)
+  - name: radio
+    description: The views of a radio, as a Radio-API shows them (GET only)
+
 paths:
   /api/register:
     post:
       operationId: register
+      tags:
+        - app
       summary: Create a user account; the account is not an admin
       description: Only available if the server has ALLOW_REGISTER set to true. Otherwise admins create accounts with POST /api/admin/users.
       requestBody:
@@ -39,6 +53,8 @@ paths:
   /api/login:
     post:
       operationId: login
+      tags:
+        - app
       summary: Log in and get a token
       description: The token is also set as HttpOnly cookie radio_api_token, which the Web UI uses. Other routes accept the cookie in place of the Bearer header.
       requestBody:
@@ -62,6 +78,8 @@ paths:
   /api/logout:
     post:
       operationId: logout
+      tags:
+        - app
       summary: Revoke the token used for this request
       security:
         - bearerAuth: []
@@ -74,6 +92,8 @@ paths:
   /api/me:
     get:
       operationId: getMe
+      tags:
+        - app
       summary: Get the user of the token
       security:
         - bearerAuth: []
@@ -90,6 +110,8 @@ paths:
   /api/radios:
     get:
       operationId: listOwnRadios
+      tags:
+        - app_radios
       summary: List the radios of the user
       security:
         - bearerAuth: []
@@ -108,6 +130,8 @@ paths:
   /api/radios/claim:
     post:
       operationId: claimRadio
+      tags:
+        - app_radios
       summary: Claim an unclaimed radio with the code shown on the radio
       security:
         - bearerAuth: []
@@ -136,6 +160,8 @@ paths:
   /api/radios/{id}:
     delete:
       operationId: deleteRadio
+      tags:
+        - app_radios
       summary: Delete a radio; allowed for its user and for admins
       security:
         - bearerAuth: []
@@ -152,6 +178,8 @@ paths:
   /api/radios/{id}/unclaim:
     post:
       operationId: unclaimRadio
+      tags:
+        - app_radios
       summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
       security:
         - bearerAuth: []
@@ -168,6 +196,8 @@ paths:
   /api/admin/users:
     get:
       operationId: adminListUsers
+      tags:
+        - app_admin
       summary: List all users (admin)
       security:
         - bearerAuth: []
@@ -186,6 +216,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: adminCreateUser
+      tags:
+        - app_admin
       summary: Create a user, optionally as admin (admin)
       security:
         - bearerAuth: []
@@ -214,6 +246,8 @@ paths:
   /api/admin/users/{id}:
     put:
       operationId: adminUpdateUser
+      tags:
+        - app_admin
       summary: Change username, admin flag and, if given, password (admin). A password change revokes all tokens of the user
       security:
         - bearerAuth: []
@@ -244,6 +278,8 @@ paths:
           $ref: '#/components/responses/Conflict'
     delete:
       operationId: adminDeleteUser
+      tags:
+        - app_admin
       summary: Delete a user and its radios (admin); the own account cannot be deleted
       security:
         - bearerAuth: []
@@ -264,6 +300,8 @@ paths:
   /api/admin/radios:
     get:
       operationId: adminListRadios
+      tags:
+        - app_admin
       summary: List all radios (admin)
       security:
         - bearerAuth: []
@@ -282,6 +320,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: adminCreateRadio
+      tags:
+        - app_admin
       summary: Register a radio; the GUI code is generated (admin)
       security:
         - bearerAuth: []
@@ -310,6 +350,8 @@ paths:
   /api/admin/radios/{id}:
     put:
       operationId: adminUpdateRadio
+      tags:
+        - app_admin
       summary: Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
       security:
         - bearerAuth: []
@@ -342,6 +384,8 @@ paths:
   /api/admin/export:
     get:
       operationId: adminExport
+      tags:
+        - app_admin
       summary: Export all data as a JSON document (admin); tokens are not included
       security:
         - bearerAuth: []
@@ -360,6 +404,8 @@ paths:
   /api/admin/import:
     post:
       operationId: adminImport
+      tags:
+        - app_admin
       summary: Replace all data with a JSON export (admin). All tokens are revoked, the importing admin has to log in again
       security:
         - bearerAuth: []
@@ -384,6 +430,8 @@ paths:
   /api/radios/{id}/categories:
     get:
       operationId: listCategories
+      tags:
+        - app_radios_items
       summary: List the categories of a radio, sorted by name
       security:
         - bearerAuth: []
@@ -404,6 +452,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createCategory
+      tags:
+        - app_radios_items
       summary: Create a category of a radio
       security:
         - bearerAuth: []
@@ -434,6 +484,8 @@ paths:
   /api/radios/{id}/categories/{categoryId}:
     put:
       operationId: updateCategory
+      tags:
+        - app_radios_items
       summary: Rename or change the favorite flag of a category
       security:
         - bearerAuth: []
@@ -463,6 +515,8 @@ paths:
           $ref: '#/components/responses/Conflict'
     delete:
       operationId: deleteCategory
+      tags:
+        - app_radios_items
       summary: Delete a category; its items stay and lose the category
       security:
         - bearerAuth: []
@@ -480,6 +534,8 @@ paths:
   /api/radios/{id}/items:
     get:
       operationId: listItems
+      tags:
+        - app_radios_items
       summary: List the stations and podcasts of a radio
       security:
         - bearerAuth: []
@@ -508,6 +564,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createItem
+      tags:
+        - app_radios_items
       summary: Add a station or podcast
       security:
         - bearerAuth: []
@@ -536,6 +594,8 @@ paths:
   /api/radios/{id}/items/{itemId}:
     get:
       operationId: getItem
+      tags:
+        - app_radios_items
       summary: Get one station or podcast
       security:
         - bearerAuth: []
@@ -555,6 +615,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       operationId: updateItem
+      tags:
+        - app_radios_items
       summary: Replace a station or podcast; its kind cannot change
       security:
         - bearerAuth: []
@@ -582,6 +644,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     delete:
       operationId: deleteItem
+      tags:
+        - app_radios_items
       summary: Delete a station or podcast
       security:
         - bearerAuth: []
@@ -596,89 +660,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /api/radios/{id}/items/{itemId}/play:
-    get:
-      operationId: playItem
-      summary: Play a station. Proxied stations are streamed through the server, others redirect to the stream
-      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/ItemId'
-      responses:
-        '200':
-          $ref: '#/components/responses/Audio'
-        '206':
-          $ref: '#/components/responses/Audio'
-        '302':
-          $ref: '#/components/responses/Redirect'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
-        '502':
-          $ref: '#/components/responses/BadGateway'
-
-  /api/radios/{id}/items/{itemId}/episodes:
-    get:
-      operationId: listEpisodes
-      summary: "Preview a podcast: its title, logo and episodes, with the finished state of each episode"
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/ItemId'
-      responses:
-        '200':
-          description: The podcast content
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Episodes'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '502':
-          $ref: '#/components/responses/BadGateway'
-
-  /api/radios/{id}/items/{itemId}/episodes/{episodeId}/play:
-    get:
-      operationId: playEpisode
-      summary: Play an episode. Proxied podcasts are streamed through the server, others redirect to the audio file
-      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/ItemId'
-        - $ref: '#/components/parameters/EpisodeId'
-      responses:
-        '200':
-          $ref: '#/components/responses/Audio'
-        '206':
-          $ref: '#/components/responses/Audio'
-        '302':
-          $ref: '#/components/responses/Redirect'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '502':
-          $ref: '#/components/responses/BadGateway'
-
   /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished:
     put:
       operationId: setEpisodeFinished
+      tags:
+        - app_radios_items
       summary: Mark an episode as finished or unread
       security:
         - bearerAuth: []
@@ -705,6 +691,8 @@ paths:
   /api/radios/{id}/merge:
     get:
       operationId: getMerge
+      tags:
+        - app_radios
       summary: Get the radio whose stations and podcasts this radio uses
       security:
         - bearerAuth: []
@@ -723,6 +711,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       operationId: setMerge
+      tags:
+        - app_radios
       summary: Use the stations and podcasts of the radio with the given GUI code
       description: The target radio must belong to the same user (admins may use any radio). A radio of another user answers 400 like an unknown code.
       security:
@@ -752,6 +742,8 @@ paths:
           $ref: '#/components/responses/Conflict'
     delete:
       operationId: deleteMerge
+      tags:
+        - app_radios
       summary: Use the radio's own stations and podcasts again
       security:
         - bearerAuth: []
@@ -764,9 +756,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /api/radio-browser/stations:
+  /api/radio-browser/search:
     get:
       operationId: searchBrowserStations
+      tags:
+        - app
       summary: Search stations of Radio-Browser by name, most clicked first
       description: The found stations are cached, so they can be played and added later.
       security:
@@ -794,10 +788,12 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
-  /api/radios/{id}/last-streams:
+  /api/radios/{id}/radio-browser-latest:
     get:
-      operationId: listLastStreams
-      summary: List the Radio-Browser stations the radio played recently, newest first
+      operationId: listRadioBrowserLatest
+      tags:
+        - app_radios
+      summary: List the Radio-Browser stations the radio played recently, newest first; for the GUI
       security:
         - bearerAuth: []
       parameters:
@@ -816,19 +812,233 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /api/radios/{id}/browser-stations/{stationId}/play:
+  /api/radios/{id}/radio:
     get:
-      operationId: playBrowserStation
-      summary: Play a Radio-Browser station. It redirects to the stream and is remembered in the last streams
-      description: Also accepts the token cookie, so an audio element of the Web UI can use it.
+      operationId: radioRoot
+      tags:
+        - radio
+      summary: The start page of the radio, in the order of the legacy app; the GUI code is an entry too
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/StationId'
       responses:
-        '302':
-          $ref: '#/components/responses/Redirect'
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/stations:
+    get:
+      operationId: radioStations
+      tags:
+        - radio
+      summary: The stations without a category, and the categories that hold stations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/podcasts:
+    get:
+      operationId: radioPodcasts
+      tags:
+        - radio
+      summary: The podcasts without a category, and the categories that hold podcasts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/category/{categoryId}:
+    get:
+      operationId: radioCategory
+      tags:
+        - radio
+      summary: The stations and podcasts of a category; with type only the items of that kind
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/CategoryId'
+        - $ref: '#/components/parameters/TypeFilter'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/podcast/{podcastId}:
+    get:
+      operationId: radioPodcast
+      tags:
+        - radio
+      summary: The episodes of a podcast, unread ones first. Showing the list reverts a started episode of the podcast to unread while its window is open
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/radio/station/{stationId}:
+    get:
+      operationId: radioStation
+      tags:
+        - radio
+      summary: The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ViewStationId'
+      responses:
+        '200':
+          description: The station
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RadioStation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/radio/episodes/{episodeId}:
+    get:
+      operationId: radioEpisode
+      tags:
+        - radio
+      summary: "The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/RadioEpisodeId'
+      responses:
+        '200':
+          description: The episode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RadioEpisode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/radio/recent:
+    get:
+      operationId: radioRecent
+      tags:
+        - radio
+      summary: The last streams of the radio, newest first
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/radio-browser:
+    get:
+      operationId: radioBrowserOverview
+      tags:
+        - radio
+      summary: "The Radio-Browser overview: countries, languages, tags, top clicks, top votes"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/radio/radio-browser/{by}:
+    get:
+      operationId: radioBrowserMenu
+      tags:
+        - radio
+      summary: A Radio-Browser menu (languages, tags, countries, topclick, topvote), or the stations of the top lists
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/radio/radio-browser/{by}/{term}:
+    get:
+      operationId: radioBrowserList
+      tags:
+        - radio
+      summary: "The Radio-Browser list of a term (countries: states; languages, tags, states, country-all: stations). The term is URL encoded"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/By'
+        - $ref: '#/components/parameters/Term'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -878,16 +1088,70 @@ components:
       schema:
         type: integer
         minimum: 1
-    StationId:
+    PodcastId:
+      name: podcastId
+      in: path
+      required: true
+      description: ID of a podcast of the radio
+      schema:
+        type: integer
+        minimum: 1000
+    ViewStationId:
       name: stationId
       in: path
       required: true
-      description: Radio-Browser station ID, 32 hex digits without dashes
+      description: ID of a station of the radio (a number), or a Radio-Browser station (32 hex digits)
       schema:
         type: string
-        pattern: '^[0-9a-fA-F]{32}$'
+        pattern: '^([0-9]+|[0-9a-fA-F]{32})$'
+    RadioEpisodeId:
+      name: episodeId
+      in: path
+      required: true
+      description: ID of an episode, the podcast ID and the episode number joined with X, e.g. 1001X2
+      schema:
+        type: string
+        pattern: '^[0-9]+X[0-9]+$'
+    TypeFilter:
+      name: type
+      in: query
+      required: false
+      description: Only the items of this kind (empty for both)
+      schema:
+        type: string
+        enum: [station, podcast]
+    By:
+      name: by
+      in: path
+      required: true
+      description: Radio-Browser list (languages, tags, countries, states, country-all, topclick, topvote)
+      schema:
+        type: string
+        minLength: 1
+    Term:
+      name: term
+      in: path
+      required: true
+      description: Term of the Radio-Browser list (URL encoded)
+      schema:
+        type: string
+        minLength: 1
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Offset of the page (50 results per page)
+      schema:
+        type: integer
+        minimum: 0
 
   responses:
+    RadioList:
+      description: A radio view
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RadioList'
     BadRequest:
       description: Invalid input
       content:
@@ -930,27 +1194,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-    NotImplemented:
-      description: Not supported yet
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Audio:
-      description: Audio data, proxied from the source
-      content:
-        audio/*:
-          schema:
-            type: string
-            format: binary
-    Redirect:
-      description: Redirect to the stream or audio file
-      headers:
-        Location:
-          schema:
-            type: string
-            format: uri
-
   schemas:
     Error:
       type: object
@@ -1199,6 +1442,87 @@ components:
         finished:
           type: boolean
 
+    RadioEntryType:
+      type: string
+      enum: [dir, station, podcast, episode]
+    RadioEntry:
+      type: object
+      description: One line of a radio view. A directory links to a page; a station, podcast or episode links to its details
+      required: [type, url, name]
+      properties:
+        type:
+          $ref: '#/components/schemas/RadioEntryType'
+        url:
+          type: string
+          description: Path of the page or details of the entry on this server. The GUI-Code entry links to the root of the radio views.
+        id:
+          type: string
+          description: Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number)
+        name:
+          type: string
+          description: Name to show; for an episode its title
+        unread:
+          type: boolean
+          description: Only for episodes; true while the episode is not finished
+    RadioList:
+      type: object
+      required: [previous, items]
+      properties:
+        previous:
+          type: string
+          description: Path of the previous page; empty for the start page
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RadioEntry'
+    RadioStation:
+      type: object
+      description: A station. Its stream is the link the radio plays; a proxied stream carries the identity of the radio
+      required: [previous, type, id, name, stream, description, logo]
+      properties:
+        previous:
+          type: string
+        type:
+          type: string
+          enum: [station]
+        id:
+          type: string
+        name:
+          type: string
+        stream:
+          type: string
+          description: Path on this server (stream.php, with mac or rid) or an outside URL
+        description:
+          type: string
+        logo:
+          type: string
+          description: Logo URL, empty if none
+    RadioEpisode:
+      type: object
+      description: "An episode. Showing it starts it: it is read from now on"
+      required: [previous, type, id, podcast_name, episode_name, unread, stream, description, logo]
+      properties:
+        previous:
+          type: string
+        type:
+          type: string
+          enum: [episode]
+        id:
+          type: string
+          description: Podcast ID X episode number
+        podcast_name:
+          type: string
+        episode_name:
+          type: string
+        unread:
+          type: boolean
+          description: The state after this call; normally false
+        stream:
+          type: string
+        description:
+          type: string
+        logo:
+          type: string
     BrowserStation:
       type: object
       required: [id, name, url, logo, description]

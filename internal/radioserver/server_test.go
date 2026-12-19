@@ -3,6 +3,7 @@ package radioserver
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,6 +39,50 @@ const feedXML = `<?xml version="1.0" encoding="UTF-8"?>
 <item><title>First</title><enclosure url="%s/ep.mp3" type="audio/mpeg"/></item>
 </channel></rss>`
 
+// feedTwoXML is a podcast feed with two episodes; the two %s are the host address.
+const feedTwoXML = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Two Show</title>
+<item><title>Episode A</title><enclosure url="%s/a.mp3" type="audio/mpeg"/></item>
+<item><title>Episode B</title><enclosure url="%s/b.mp3" type="audio/mpeg"/></item>
+</channel></rss>`
+
+// radioBrowserFake answers the Radio-Browser paths the legacy pages use: two stations, and small lists of
+// countries, states, tags and languages.
+func radioBrowserFake(w http.ResponseWriter, r *http.Request) {
+	jazz := map[string]any{"stationuuid": "01234567-89ab-cdef-0123-456789abcdef", "name": "Jazz FM",
+		"url": "https://example.com/jazz.mp3", "favicon": "", "language": "jazz", "country": "Germany",
+		"state": "Berlin", "tags": "jazz,swing"}
+	news := map[string]any{"stationuuid": "fedcba98-7654-3210-fedc-ba9876543210", "name": "News 24",
+		"url": "https://example.com/news.mp3", "favicon": "", "language": "german", "country": "Germany",
+		"state": "Hamburg", "tags": "news"}
+	if strings.Contains(r.URL.Path, "broken") || strings.Contains(r.URL.Path, "Broken") {
+		http.Error(w, "down", http.StatusInternalServerError)
+		return
+	}
+	var out any
+	switch {
+	case r.URL.Path == "/json/countries":
+		out = []map[string]any{{"name": "Germany", "iso_3166_1": "DE"}, {"name": "France", "iso_3166_1": "FR"}}
+	case strings.HasPrefix(r.URL.Path, "/json/states/"):
+		out = []map[string]any{{"name": "Berlin"}, {"name": "Hamburg"}}
+	case r.URL.Path == "/json/tags" || r.URL.Path == "/json/languages":
+		out = []map[string]any{{"name": "jazz"}, {"name": "news"}}
+	case strings.HasPrefix(r.URL.Path, "/json/url/"):
+		out = map[string]any{"ok": true}
+	case r.URL.Path == "/json/stations/byuuid":
+		list := []map[string]any{}
+		for _, st := range []map[string]any{jazz, news} {
+			if st["stationuuid"] == r.URL.Query().Get("uuids") {
+				list = append(list, st)
+			}
+		}
+		out = list
+	default:
+		out = []map[string]any{jazz, news}
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
 // fixture is the radio route on a temporary store, with a fake host for audio and feeds.
 type fixture struct {
 	t     *testing.T
@@ -51,10 +96,16 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t}
 	f.host = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/json/") {
+			radioBrowserFake(w, r)
+			return
+		}
 		switch r.URL.Path {
 		case "/feed.xml":
 			fmt.Fprintf(w, feedXML, "http://"+r.Host)
-		case "/station.mp3", "/ep.mp3":
+		case "/feed2.xml":
+			fmt.Fprintf(w, feedTwoXML, "http://"+r.Host, "http://"+r.Host)
+		case "/station.mp3", "/ep.mp3", "/a.mp3", "/b.mp3":
 			io.WriteString(w, audio)
 		default:
 			http.NotFound(w, r)

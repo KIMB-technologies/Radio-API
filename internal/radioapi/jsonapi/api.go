@@ -9,8 +9,8 @@ package jsonapi
 import (
 	_ "embed"
 	"net/http"
-	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 )
 
@@ -28,19 +28,9 @@ var format = radioapi.Format{
 	Write:       Write,
 }
 
-// acceptLanguage returns "de" if any entry of the Accept-Language header starts
-// with de, as the legacy detectLanguage did, else "en".
+// acceptLanguage returns "de" if any entry of the Accept-Language header starts with de, else "en".
 func acceptLanguage(r *http.Request) string {
-	for _, entry := range strings.Split(r.Header.Get("Accept-Language"), ",") {
-		entry = strings.TrimSpace(entry)
-		if len(entry) > 2 {
-			entry = entry[:2]
-		}
-		if strings.ToLower(entry) == "de" {
-			return "de"
-		}
-	}
-	return "en"
+	return i18n.AcceptLanguage(r.Header.Get("Accept-Language"))
 }
 
 // server maps the operations of the spec onto the core.

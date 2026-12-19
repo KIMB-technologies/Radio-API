@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/auth"
+	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -46,6 +47,8 @@ type Options struct {
 	// RadioSpecs are the OpenAPI descriptions of the Radio-API routes by file name (e.g. "radio-xml.yaml"),
 	// served at /api/<name> so the docs page can show them.
 	RadioSpecs map[string][]byte
+	// Texts are the messages of the responses, by language (the names of the directories are translated).
+	Texts *i18n.Bundle
 }
 
 // Server implements ServerInterface. The logic is in the service; the server authenticates, parses
@@ -57,6 +60,7 @@ type Server struct {
 	allowRegister bool
 	now           func() time.Time
 	client        *http.Client
+	texts         *i18n.Bundle
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
@@ -74,6 +78,7 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 		allowRegister: opts.AllowRegister,
 		now:           now,
 		client:        opts.Client,
+		texts:         opts.Texts,
 	}
 
 	mux := http.NewServeMux()

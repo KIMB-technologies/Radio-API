@@ -60,19 +60,19 @@ Status and open points: [step8-plan.md](step8-plan.md), substep "Clear modern AP
 ## Radio views: `/api/radios/{id}/radio/...`
 The main JSON API for the views of a radio. The preview uses it, and the two legacy Radio-APIs (XML and JSON) use the same views.
 
-- Base path: `/api/radios/{id}/radio/`. The user must own the radio, or be an admin (admins may view every radio). A merged radio shows the content of its merge target, as elsewhere.
+- Base path: `/api/radios/{id}/radio` (no trailing slash). The user must own the radio, or be an admin (admins may view every radio). A merged radio shows the content of its merge target, as elsewhere.
 - Authentication: cookie or `Authorization: Bearer` token, as the other /api/ routes. Language from the `Accept-Language` header (de or en).
 - All responses are JSON. Errors use the same JSON error format as the rest of /api/.
-- Nextcloud stations are listed, but their start answers 501 (as in the legacy API).
+- Nextcloud stations are listed and their detail answers 200; their stream is not supported yet, so `stream.php` answers 501 (as in the legacy API).
 
 ### Paths
-- `GET /api/radios/{id}/radio/` (root view, in the order of the legacy start page)
-	- dir `Radiosender` → `/api/radios/{id}/radio/stations`
+- `GET /api/radios/{id}/radio` (root view). Order: the favorite categories first, then the dirs below by name, the `GUI-Code` dir last (this is the legacy order: the legacy sorts its entries by key)
+	- dir `Radio stations` (German: `Radiosender`) → `/api/radios/{id}/radio/stations`
 	- dir `Podcast` → `/api/radios/{id}/radio/podcasts`
 	- dir `Recent` → `/api/radios/{id}/radio/recent`
 	- dir `Radio-Browser` → `/api/radios/{id}/radio/radio-browser`
 	- dir `GUI-Code: <code>` → the root; the code is what claims the radio
-	- one dir per favorite category, after the entries above → `/api/radios/{id}/radio/category/{categoryId}` (no `type`, so both kinds)
+	- one dir per favorite category, first in the list → `/api/radios/{id}/radio/category/{categoryId}` (no `type`, so both kinds)
 	- Own Stream: later (step 11) → `/api/radios/{id}/radio/own-streams`
 - `GET /api/radios/{id}/radio/podcasts`: the podcasts without a category, then the categories that hold podcasts → `.../category/{categoryId}?type=podcast`
 	- `GET /api/radios/{id}/radio/podcast/{podcastId}`: the episodes of the podcast (see Side effects)

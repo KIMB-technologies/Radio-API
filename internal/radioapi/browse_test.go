@@ -165,7 +165,6 @@ func TestBrowseTagStationsAndPagination(t *testing.T) {
 func TestRecentListsPlayedStreamsNewestFirst(t *testing.T) {
 	c, st, rd := newTestEnv(t, fakeRadioBrowser())
 	ctx := context.Background()
-	s := session{radio: rd}
 
 	own, err := st.CreateItem(ctx, rd.ID, store.ItemInput{
 		Kind: store.KindStation, Type: "radio", Name: "Own FM", URL: "http://stream.test/own.mp3",
@@ -180,7 +179,7 @@ func TestRecentListsPlayedStreamsNewestFirst(t *testing.T) {
 	}
 	// and so does a Radio-Browser station, played after it
 	p := newPage(Text{})
-	if err := c.playBrowserStation(ctx, s, &p, browser.StationID(testStationUUID), true); err != nil {
+	if err := c.playBrowserStation(ctx, rd, &p, browser.StationID(testStationUUID), true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -206,7 +205,7 @@ func TestPlayBrowserStationInvalidID(t *testing.T) {
 	ctx := context.Background()
 
 	p := newPage(Text{})
-	if err := c.playBrowserStation(ctx, session{radio: rd}, &p, "nonsense", true); err != nil {
+	if err := c.playBrowserStation(ctx, rd, &p, "nonsense", true); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Entries) != 1 || p.Entries[0].Name != "Unable to find station by ID!" {
@@ -245,20 +244,20 @@ func TestSearchUsesItemIDsAndEpisodeIDs(t *testing.T) {
 		return p
 	}
 
-	p := search("3", num(station.ID))
-	if len(p.Entries) != 1 || p.Entries[0].Kind != KindStation || p.Entries[0].ID != num(station.ID) || p.Entries[0].Status != StatusPlay {
+	p := search("3", strconv.Itoa(station.ID))
+	if len(p.Entries) != 1 || p.Entries[0].Kind != KindStation || p.Entries[0].ID != strconv.Itoa(station.ID) || p.Entries[0].Status != StatusPlay {
 		t.Fatalf("station by ID = %+v, want one playing station %d", p.Entries, station.ID)
 	}
 
-	p = search("5", num(podcast.ID)+"X1")
-	if len(p.Entries) != 1 || p.Entries[0].Kind != KindEpisode || p.Entries[0].PodcastID != num(podcast.ID) || p.Entries[0].EpisodeID != 1 {
+	p = search("5", strconv.Itoa(podcast.ID)+"X1")
+	if len(p.Entries) != 1 || p.Entries[0].Kind != KindEpisode || p.Entries[0].PodcastID != strconv.Itoa(podcast.ID) || p.Entries[0].EpisodeID != 1 {
 		t.Fatalf("episode by ID = %+v, want episode 1 of podcast %d", p.Entries, podcast.ID)
 	}
 	if got := p.Entries[0].URL; got != browser.DefaultURL+"/a.mp3" {
 		t.Errorf("episode URL = %q, want the first enclosure", got)
 	}
 
-	for _, value := range []string{"999999", num(podcast.ID)} {
+	for _, value := range []string{"999999", strconv.Itoa(podcast.ID)} {
 		p = search("3", value)
 		if len(p.Entries) != 1 || p.Entries[0].Name != "No item found for this ID!" {
 			t.Errorf("search %q = %+v, want the not-found directory", value, p.Entries)

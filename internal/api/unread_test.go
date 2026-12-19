@@ -26,19 +26,27 @@ func TestEpisodeFinishedFollowsPlayback(t *testing.T) {
 	station := expectJSON[Item](f, f.do("POST", base+"/items", adminToken, ItemInput{
 		Kind: "station", Name: "Radio", Url: "https://example.com/stream", Type: "radio",
 	}), http.StatusCreated)
+	podcastView := base + "/radio/podcast/" + itoa(pod.Id)
+	episodeID := func(n int) string { return fmt.Sprintf("%dX%d", pod.Id, n) }
 	episodes := base + "/items/" + itoa(pod.Id) + "/episodes"
 
+	// play starts an episode through its detail view.
 	play := func(n int) {
-		f.expect(f.do("GET", episodes+"/"+itoa(n)+"/play", adminToken, nil), http.StatusFound)
+		f.expect(f.do("GET", base+"/radio/episodes/"+episodeID(n), adminToken, nil), http.StatusOK)
 	}
-	// finished lists the finished state of the episodes; the request itself counts as another request.
+	// finished lists the finished state of the episodes of the podcast view; the request itself counts as
+	// another request, as the view of the episode list does.
+	// The list puts unread episodes first, so the states are read by episode ID, in episode order.
 	finished := func() []bool {
-		list := expectJSON[Episodes](f, f.do("GET", episodes, adminToken, nil), http.StatusOK)
-		out := make([]bool, 0, len(list.Episodes))
-		for _, ep := range list.Episodes {
-			out = append(out, ep.Finished)
+		list := expectJSON[RadioList](f, f.do("GET", podcastView, adminToken, nil), http.StatusOK)
+		byID := map[string]bool{}
+		for _, e := range list.Items {
+			if e.Id == nil || e.Unread == nil {
+				t.Fatalf("entry %+v has no episode state", e)
+			}
+			byID[*e.Id] = !*e.Unread
 		}
-		return out
+		return []bool{byID[episodeID(1)], byID[episodeID(2)]}
 	}
 	check := func(step string, got, want []bool) {
 		t.Helper()
@@ -59,7 +67,7 @@ func TestEpisodeFinishedFollowsPlayback(t *testing.T) {
 	f.now = f.now.Add(90 * time.Second)
 	check("replay keeps first window", finished(), []bool{true, true})
 
-	// A station play does not revert a started episode; the store shows the state without a list request.
+	// A station detail does not revert a started episode; the store shows the state without a list request.
 	storeFinished := func(url string) bool {
 		t.Helper()
 		done, err := f.st.IsFinished(context.Background(), radio.Id, url)
@@ -70,9 +78,9 @@ func TestEpisodeFinishedFollowsPlayback(t *testing.T) {
 	}
 	f.expect(f.do("PUT", episodes+"/1/finished", adminToken, EpisodeFinished{Finished: false}), http.StatusNoContent)
 	play(1)
-	f.expect(f.do("GET", base+"/items/"+itoa(station.Id)+"/play", adminToken, nil), http.StatusFound)
+	f.expect(f.do("GET", base+"/radio/station/"+itoa(station.Id), adminToken, nil), http.StatusOK)
 	if !storeFinished(srv.URL + "/a.mp3") {
-		t.Fatal("a station play reverted the started episode")
+		t.Fatal("a station detail reverted the started episode")
 	}
 
 	// Showing the episode list of the podcast reverts its started episode to unread.

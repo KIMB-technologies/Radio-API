@@ -75,7 +75,7 @@ Steps run in order. Mark a step `[x]` when done.
 		- One Go API for all radio tasks; the JSON API, the Radio XML API and the Radio JSON API become adapters on top of it
 		- A new radio API (e.g. "Radio xyz") needs only a new adapter, no change in the other routes
 		- Move the shared logic out of `internal/api` and `internal/radioapi` into it, together with the new ID scheme
-	- As second substep: clear modern API `/api/radios/{id}/radio/...`, see step8-plan.md and api_optim.md. Not started.
+	- As second substep: clear modern API `/api/radios/{id}/radio/...`, see step8-plan.md and api_optim.md. Done.
 	- As third substep: do the real preview interface, see DisplayTree.md, file might also help to understand routes of PHP API. Not started.
 	- Currently `store.RegisterRadio` fills the missing identifier (MAC for JSON radios, RID for XML radios) with a random value, as the legacy app does. This could cause a conflict if a radio with this value connect later, thus is should instead be a value that no real radio can have. `NULL` should work — done: the missing identifier stays NULL (`internal/store/identify.go`), stream links of JSON radios carry no `mac`
 9. [ ] Implement the image proxy: image.php

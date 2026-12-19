@@ -16,16 +16,16 @@ import (
 
 // Defines values for ItemKind.
 const (
-	Podcast ItemKind = "podcast"
-	Station ItemKind = "station"
+	ItemKindPodcast ItemKind = "podcast"
+	ItemKindStation ItemKind = "station"
 )
 
 // Valid indicates whether the value is a known member of the ItemKind enum.
 func (e ItemKind) Valid() bool {
 	switch e {
-	case Podcast:
+	case ItemKindPodcast:
 		return true
-	case Station:
+	case ItemKindStation:
 		return true
 	default:
 		return false
@@ -47,6 +47,96 @@ func (e ItemType) Valid() bool {
 	case ItemTypeRadio:
 		return true
 	case ItemTypeRss:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadioEntryType.
+const (
+	RadioEntryTypeDir     RadioEntryType = "dir"
+	RadioEntryTypeEpisode RadioEntryType = "episode"
+	RadioEntryTypePodcast RadioEntryType = "podcast"
+	RadioEntryTypeStation RadioEntryType = "station"
+)
+
+// Valid indicates whether the value is a known member of the RadioEntryType enum.
+func (e RadioEntryType) Valid() bool {
+	switch e {
+	case RadioEntryTypeDir:
+		return true
+	case RadioEntryTypeEpisode:
+		return true
+	case RadioEntryTypePodcast:
+		return true
+	case RadioEntryTypeStation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadioEpisodeType.
+const (
+	RadioEpisodeTypeEpisode RadioEpisodeType = "episode"
+)
+
+// Valid indicates whether the value is a known member of the RadioEpisodeType enum.
+func (e RadioEpisodeType) Valid() bool {
+	switch e {
+	case RadioEpisodeTypeEpisode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadioStationType.
+const (
+	RadioStationTypeStation RadioStationType = "station"
+)
+
+// Valid indicates whether the value is a known member of the RadioStationType enum.
+func (e RadioStationType) Valid() bool {
+	switch e {
+	case RadioStationTypeStation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TypeFilter.
+const (
+	TypeFilterPodcast TypeFilter = "podcast"
+	TypeFilterStation TypeFilter = "station"
+)
+
+// Valid indicates whether the value is a known member of the TypeFilter enum.
+func (e TypeFilter) Valid() bool {
+	switch e {
+	case TypeFilterPodcast:
+		return true
+	case TypeFilterStation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadioCategoryParamsType.
+const (
+	RadioCategoryParamsTypePodcast RadioCategoryParamsType = "podcast"
+	RadioCategoryParamsTypeStation RadioCategoryParamsType = "station"
+)
+
+// Valid indicates whether the value is a known member of the RadioCategoryParamsType enum.
+func (e RadioCategoryParamsType) Valid() bool {
+	switch e {
+	case RadioCategoryParamsTypePodcast:
+		return true
+	case RadioCategoryParamsTypeStation:
 		return true
 	default:
 		return false
@@ -89,24 +179,9 @@ type Credentials struct {
 	Username Username `json:"username"`
 }
 
-// Episode defines model for Episode.
-type Episode struct {
-	Description string `json:"description"`
-	Finished    bool   `json:"finished"`
-	Id          int    `json:"id"`
-	Title       string `json:"title"`
-}
-
 // EpisodeFinished defines model for EpisodeFinished.
 type EpisodeFinished struct {
 	Finished bool `json:"finished"`
-}
-
-// Episodes defines model for Episodes.
-type Episodes struct {
-	Episodes []Episode `json:"episodes"`
-	Logo     string    `json:"logo"`
-	Title    string    `json:"title"`
 }
 
 // Error defines model for Error.
@@ -200,12 +275,77 @@ type Radio struct {
 	UserId *int `json:"user_id"`
 }
 
+// RadioEntry One line of a radio view. A directory links to a page; a station, podcast or episode links to its details
+type RadioEntry struct {
+	// Id Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number)
+	Id *string `json:"id,omitempty"`
+
+	// Name Name to show; for an episode its title
+	Name string         `json:"name"`
+	Type RadioEntryType `json:"type"`
+
+	// Unread Only for episodes; true while the episode is not finished
+	Unread *bool `json:"unread,omitempty"`
+
+	// Url Path of the page or details of the entry on this server. The GUI-Code entry links to the root of the radio views.
+	Url string `json:"url"`
+}
+
+// RadioEntryType defines model for RadioEntryType.
+type RadioEntryType string
+
+// RadioEpisode An episode. Showing it starts it: it is read from now on
+type RadioEpisode struct {
+	Description string `json:"description"`
+	EpisodeName string `json:"episode_name"`
+
+	// Id Podcast ID X episode number
+	Id          string           `json:"id"`
+	Logo        string           `json:"logo"`
+	PodcastName string           `json:"podcast_name"`
+	Previous    string           `json:"previous"`
+	Stream      string           `json:"stream"`
+	Type        RadioEpisodeType `json:"type"`
+
+	// Unread The state after this call; normally false
+	Unread bool `json:"unread"`
+}
+
+// RadioEpisodeType defines model for RadioEpisode.Type.
+type RadioEpisodeType string
+
 // RadioInput defines model for RadioInput.
 type RadioInput struct {
 	Mac    *string `json:"mac"`
 	RId    *string `json:"r_id"`
 	UserId *int    `json:"user_id"`
 }
+
+// RadioList defines model for RadioList.
+type RadioList struct {
+	Items []RadioEntry `json:"items"`
+
+	// Previous Path of the previous page; empty for the start page
+	Previous string `json:"previous"`
+}
+
+// RadioStation A station. Its stream is the link the radio plays; a proxied stream carries the identity of the radio
+type RadioStation struct {
+	Description string `json:"description"`
+	Id          string `json:"id"`
+
+	// Logo Logo URL, empty if none
+	Logo     string `json:"logo"`
+	Name     string `json:"name"`
+	Previous string `json:"previous"`
+
+	// Stream Path on this server (stream.php, with mac or rid) or an outside URL
+	Stream string           `json:"stream"`
+	Type   RadioStationType `json:"type"`
+}
+
+// RadioStationType defines model for RadioStation.Type.
+type RadioStationType string
 
 // Session defines model for Session.
 type Session struct {
@@ -234,6 +374,9 @@ type UserUpdate struct {
 // Username defines model for Username.
 type Username = string
 
+// By defines model for By.
+type By = string
+
 // CategoryId defines model for CategoryId.
 type CategoryId = int
 
@@ -246,8 +389,23 @@ type Id = int
 // ItemId defines model for ItemId.
 type ItemId = int
 
-// StationId defines model for StationId.
-type StationId = string
+// Offset defines model for Offset.
+type Offset = int
+
+// PodcastId defines model for PodcastId.
+type PodcastId = int
+
+// RadioEpisodeId defines model for RadioEpisodeId.
+type RadioEpisodeId = string
+
+// Term defines model for Term.
+type Term = string
+
+// TypeFilter defines model for TypeFilter.
+type TypeFilter string
+
+// ViewStationId defines model for ViewStationId.
+type ViewStationId = string
 
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
@@ -263,9 +421,6 @@ type Forbidden = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
-
-// NotImplemented defines model for NotImplemented.
-type NotImplemented = Error
 
 // TooLarge defines model for TooLarge.
 type TooLarge = Error
@@ -286,6 +441,27 @@ type SearchBrowserStationsParams struct {
 type ListItemsParams struct {
 	// Kind Only items of this kind
 	Kind *ItemKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// RadioCategoryParams defines parameters for RadioCategory.
+type RadioCategoryParams struct {
+	// Type Only the items of this kind (empty for both)
+	Type *RadioCategoryParamsType `form:"type,omitempty" json:"type,omitempty"`
+}
+
+// RadioCategoryParamsType defines parameters for RadioCategory.
+type RadioCategoryParamsType string
+
+// RadioBrowserMenuParams defines parameters for RadioBrowserMenu.
+type RadioBrowserMenuParams struct {
+	// Offset Offset of the page (50 results per page)
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// RadioBrowserListParams defines parameters for RadioBrowserList.
+type RadioBrowserListParams struct {
+	// Offset Offset of the page (50 results per page)
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
@@ -369,7 +545,7 @@ type ServerInterface interface {
 	// (GET /api/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 	// SearchBrowserStations Search stations of Radio-Browser by name, most clicked first
-	// (GET /api/radio-browser/stations)
+	// (GET /api/radio-browser/search)
 	SearchBrowserStations(w http.ResponseWriter, r *http.Request, params SearchBrowserStationsParams)
 	// ListOwnRadios List the radios of the user
 	// (GET /api/radios)
@@ -380,9 +556,6 @@ type ServerInterface interface {
 	// DeleteRadio Delete a radio; allowed for its user and for admins
 	// (DELETE /api/radios/{id})
 	DeleteRadio(w http.ResponseWriter, r *http.Request, id Id)
-	// PlayBrowserStation Play a Radio-Browser station. It redirects to the stream and is remembered in the last streams
-	// (GET /api/radios/{id}/browser-stations/{stationId}/play)
-	PlayBrowserStation(w http.ResponseWriter, r *http.Request, id Id, stationId StationId)
 	// ListCategories List the categories of a radio, sorted by name
 	// (GET /api/radios/{id}/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, id Id)
@@ -410,21 +583,9 @@ type ServerInterface interface {
 	// UpdateItem Replace a station or podcast; its kind cannot change
 	// (PUT /api/radios/{id}/items/{itemId})
 	UpdateItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
-	// ListEpisodes Preview a podcast: its title, logo and episodes, with the finished state of each episode
-	// (GET /api/radios/{id}/items/{itemId}/episodes)
-	ListEpisodes(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
 	// SetEpisodeFinished Mark an episode as finished or unread
 	// (PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished)
 	SetEpisodeFinished(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId, episodeId EpisodeId)
-	// PlayEpisode Play an episode. Proxied podcasts are streamed through the server, others redirect to the audio file
-	// (GET /api/radios/{id}/items/{itemId}/episodes/{episodeId}/play)
-	PlayEpisode(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId, episodeId EpisodeId)
-	// PlayItem Play a station. Proxied stations are streamed through the server, others redirect to the stream
-	// (GET /api/radios/{id}/items/{itemId}/play)
-	PlayItem(w http.ResponseWriter, r *http.Request, id Id, itemId ItemId)
-	// ListLastStreams List the Radio-Browser stations the radio played recently, newest first
-	// (GET /api/radios/{id}/last-streams)
-	ListLastStreams(w http.ResponseWriter, r *http.Request, id Id)
 	// DeleteMerge Use the radio's own stations and podcasts again
 	// (DELETE /api/radios/{id}/merge)
 	DeleteMerge(w http.ResponseWriter, r *http.Request, id Id)
@@ -434,6 +595,42 @@ type ServerInterface interface {
 	// SetMerge Use the stations and podcasts of the radio with the given GUI code
 	// (PUT /api/radios/{id}/merge)
 	SetMerge(w http.ResponseWriter, r *http.Request, id Id)
+	// RadioRoot The start page of the radio, in the order of the legacy app; the GUI code is an entry too
+	// (GET /api/radios/{id}/radio)
+	RadioRoot(w http.ResponseWriter, r *http.Request, id Id)
+	// ListRadioBrowserLatest List the Radio-Browser stations the radio played recently, newest first; for the GUI
+	// (GET /api/radios/{id}/radio-browser-latest)
+	ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request, id Id)
+	// RadioCategory The stations and podcasts of a category; with type only the items of that kind
+	// (GET /api/radios/{id}/radio/category/{categoryId})
+	RadioCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId, params RadioCategoryParams)
+	// RadioEpisode The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent
+	// (GET /api/radios/{id}/radio/episodes/{episodeId})
+	RadioEpisode(w http.ResponseWriter, r *http.Request, id Id, episodeId RadioEpisodeId)
+	// RadioPodcast The episodes of a podcast, unread ones first. Showing the list reverts a started episode of the podcast to unread while its window is open
+	// (GET /api/radios/{id}/radio/podcast/{podcastId})
+	RadioPodcast(w http.ResponseWriter, r *http.Request, id Id, podcastId PodcastId)
+	// RadioPodcasts The podcasts without a category, and the categories that hold podcasts
+	// (GET /api/radios/{id}/radio/podcasts)
+	RadioPodcasts(w http.ResponseWriter, r *http.Request, id Id)
+	// RadioBrowserOverview The Radio-Browser overview: countries, languages, tags, top clicks, top votes
+	// (GET /api/radios/{id}/radio/radio-browser)
+	RadioBrowserOverview(w http.ResponseWriter, r *http.Request, id Id)
+	// RadioBrowserMenu A Radio-Browser menu (languages, tags, countries, topclick, topvote), or the stations of the top lists
+	// (GET /api/radios/{id}/radio/radio-browser/{by})
+	RadioBrowserMenu(w http.ResponseWriter, r *http.Request, id Id, by By, params RadioBrowserMenuParams)
+	// RadioBrowserList The Radio-Browser list of a term (countries: states; languages, tags, states, country-all: stations). The term is URL encoded
+	// (GET /api/radios/{id}/radio/radio-browser/{by}/{term})
+	RadioBrowserList(w http.ResponseWriter, r *http.Request, id Id, by By, term Term, params RadioBrowserListParams)
+	// RadioRecent The last streams of the radio, newest first
+	// (GET /api/radios/{id}/radio/recent)
+	RadioRecent(w http.ResponseWriter, r *http.Request, id Id)
+	// RadioStation The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click
+	// (GET /api/radios/{id}/radio/station/{stationId})
+	RadioStation(w http.ResponseWriter, r *http.Request, id Id, stationId ViewStationId)
+	// RadioStations The stations without a category, and the categories that hold stations
+	// (GET /api/radios/{id}/radio/stations)
+	RadioStations(w http.ResponseWriter, r *http.Request, id Id)
 	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
 	// (POST /api/radios/{id}/unclaim)
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
@@ -742,41 +939,6 @@ func (siw *ServerInterfaceWrapper) DeleteRadio(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// PlayBrowserStation operation middleware
-func (siw *ServerInterfaceWrapper) PlayBrowserStation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "stationId" -------------
-	var stationId StationId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "stationId", r.PathValue("stationId"), &stationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stationId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PlayBrowserStation(w, r, id, stationId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListCategories operation middleware
 func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http.Request) {
 
@@ -1072,41 +1234,6 @@ func (siw *ServerInterfaceWrapper) UpdateItem(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// ListEpisodes operation middleware
-func (siw *ServerInterfaceWrapper) ListEpisodes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListEpisodes(w, r, id, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // SetEpisodeFinished operation middleware
 func (siw *ServerInterfaceWrapper) SetEpisodeFinished(w http.ResponseWriter, r *http.Request) {
 
@@ -1142,111 +1269,6 @@ func (siw *ServerInterfaceWrapper) SetEpisodeFinished(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetEpisodeFinished(w, r, id, itemId, episodeId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PlayEpisode operation middleware
-func (siw *ServerInterfaceWrapper) PlayEpisode(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "episodeId" -------------
-	var episodeId EpisodeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "episodeId", r.PathValue("episodeId"), &episodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "episodeId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PlayEpisode(w, r, id, itemId, episodeId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PlayItem operation middleware
-func (siw *ServerInterfaceWrapper) PlayItem(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PlayItem(w, r, id, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListLastStreams operation middleware
-func (siw *ServerInterfaceWrapper) ListLastStreams(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListLastStreams(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1325,6 +1347,429 @@ func (siw *ServerInterfaceWrapper) SetMerge(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetMerge(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioRoot operation middleware
+func (siw *ServerInterfaceWrapper) RadioRoot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioRoot(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRadioBrowserLatest operation middleware
+func (siw *ServerInterfaceWrapper) ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRadioBrowserLatest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioCategory operation middleware
+func (siw *ServerInterfaceWrapper) RadioCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", r.PathValue("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioCategoryParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioCategory(w, r, id, categoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioEpisode operation middleware
+func (siw *ServerInterfaceWrapper) RadioEpisode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "episodeId" -------------
+	var episodeId RadioEpisodeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "episodeId", r.PathValue("episodeId"), &episodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "episodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioEpisode(w, r, id, episodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioPodcast operation middleware
+func (siw *ServerInterfaceWrapper) RadioPodcast(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "podcastId" -------------
+	var podcastId PodcastId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "podcastId", r.PathValue("podcastId"), &podcastId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "podcastId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioPodcast(w, r, id, podcastId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioPodcasts operation middleware
+func (siw *ServerInterfaceWrapper) RadioPodcasts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioPodcasts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioBrowserOverview operation middleware
+func (siw *ServerInterfaceWrapper) RadioBrowserOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioBrowserOverview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioBrowserMenu operation middleware
+func (siw *ServerInterfaceWrapper) RadioBrowserMenu(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "by" -------------
+	var by By
+
+	err = runtime.BindStyledParameterWithOptions("simple", "by", r.PathValue("by"), &by, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioBrowserMenuParams
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioBrowserMenu(w, r, id, by, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioBrowserList operation middleware
+func (siw *ServerInterfaceWrapper) RadioBrowserList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "by" -------------
+	var by By
+
+	err = runtime.BindStyledParameterWithOptions("simple", "by", r.PathValue("by"), &by, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "term" -------------
+	var term Term
+
+	err = runtime.BindStyledParameterWithOptions("simple", "term", r.PathValue("term"), &term, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "term", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioBrowserListParams
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioBrowserList(w, r, id, by, term, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioRecent operation middleware
+func (siw *ServerInterfaceWrapper) RadioRecent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioRecent(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioStation operation middleware
+func (siw *ServerInterfaceWrapper) RadioStation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "stationId" -------------
+	var stationId ViewStationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stationId", r.PathValue("stationId"), &stationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioStation(w, r, id, stationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioStations operation middleware
+func (siw *ServerInterfaceWrapper) RadioStations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioStations(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1520,16 +1965,23 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.DeleteItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.GetItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.UpdateItem)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/play", wrapper.PlayItem)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes", wrapper.ListEpisodes)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes/{episodeId}/play", wrapper.PlayEpisode)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished", wrapper.SetEpisodeFinished)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.DeleteMerge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/stations", wrapper.SearchBrowserStations)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/last-streams", wrapper.ListLastStreams)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/browser-stations/{stationId}/play", wrapper.PlayBrowserStation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/search", wrapper.SearchBrowserStations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio-browser-latest", wrapper.ListRadioBrowserLatest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio", wrapper.RadioRoot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/stations", wrapper.RadioStations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/podcasts", wrapper.RadioPodcasts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/category/{categoryId}", wrapper.RadioCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/podcast/{podcastId}", wrapper.RadioPodcast)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/station/{stationId}", wrapper.RadioStation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/episodes/{episodeId}", wrapper.RadioEpisode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/recent", wrapper.RadioRecent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser", wrapper.RadioBrowserOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}", wrapper.RadioBrowserMenu)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}/{term}", wrapper.RadioBrowserList)
 
 	return m
 }
