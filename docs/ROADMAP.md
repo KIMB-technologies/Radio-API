@@ -20,7 +20,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Consider changing the way of streaming, see https://github.com/KIMB-technologies/Radio-API/issues/78
 	- Do we need an audio library? Audio should be reserved for the large version compile
 	- Nextcloud (`nc`) stations are listed and answer 501 on play. Open: `getMusicById`, and `LEGACY_NEXTCLOUD` (`CONF_LEGACY_NEXTCLOUD` in the PHP app; the Go app does not read it yet)
-	- Streams are at `/api/radios/{id}/utils/stream/{streamId}` (done, see History). Stream links of the radios still carry the identity (`?mac=` or `?rid=`). Open: can the radios send it in a header, so that it leaves the URL?
+	- Streams are at `/api/radios/{id}/utils/stream/{streamId}` (done, see History). Stream links of the radios still carry the identity (`?mac=` or `?rid=`). Open: can the radios send it in a header, so that it leaves the URL? -> No, the radios cannot do this, we need to use an url param for auth
+		- Idea: Have short lived token in the url for the stream instead of the mac/ r_id
+		- All the other XML API paths: The radio will send the mac= no other auth supported
 	- `m3u.php` goes under the utilities too: `/api/radios/{id}/utils/`
 
 11. [ ] Implement own streams
@@ -31,6 +33,8 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Real tests and more radio-like test cases, to be defined in detail
 	- Radio emulator: a small tool that behaves like a radio and talks to the API (XML and JSON), e.g. as a terminal app
 		- Lives in the same repo as its own command (e.g. `cmd/radio-emulator/`), so it can reuse the internal packages
+	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
+		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
 
 13. [ ] Code quality
 	- Optimize code layout, structure and quality
