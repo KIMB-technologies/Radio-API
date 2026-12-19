@@ -6,9 +6,6 @@
 /radio-api.exe
 /dist/
 
-# Default LOG_DIR
-/logs/
-
 # Default DB_FILE
 /radio-api.db
 

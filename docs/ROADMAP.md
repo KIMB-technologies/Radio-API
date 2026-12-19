@@ -13,7 +13,7 @@ Steps run in order. Mark a step `[x]` when done.
 	- Route groups `/api/`, `/app/` and the Radio-API routes, placeholder handlers first
 	- Config from INI file and environment, keys without `CONF_` prefix (e.g. `ALLOWED_DOMAIN`, `CACHE_EXPIRE`)
 	- Network filter middleware for all web requests (`ALLOWED_DOMAIN`)
-	- Logging to a log directory (`LOG_DIR`)
+	- Logging to a log file (`LOG_FILE`)
 	- Without a config file, `radio-api.ini` is written on start with all keys at their defaults, admin user `gopher` and a random `ADMIN_PW` (file mode 0600, an existing file is never changed)
 	- Internal cache with expiry (`CACHE_EXPIRE`) replaces Redis and the file cache
 	- No cron job: the UnRead and RadioBrowser data from `legacy/utils/cron.php` is stored in SQLite instead of JSON dumps

@@ -30,7 +30,7 @@ func TestWriteDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ListenAddr != ":8080" || cfg.LogDir != "logs" || cfg.AllowedDomain != "all" ||
+	if cfg.ListenAddr != ":8080" || cfg.LogFile != "stdout" || cfg.AllowedDomain != "all" ||
 		cfg.CacheExpire != 1200*time.Second || cfg.TrustXIPProto || !cfg.AllowRegister || cfg.ProxyLocalRange ||
 		cfg.DBFile != "radio-api.db" || cfg.TokenExpire != 2*time.Hour {
 		t.Errorf("generated defaults differ from Load defaults: %+v", cfg)

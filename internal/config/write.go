@@ -16,13 +16,13 @@ import (
 const DefaultAdminUser = "gopher"
 
 // envKeys lists the setting names that Load also reads from the environment.
-var envKeys = []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
+var envKeys = []string{"LISTEN_ADDR", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
 
 // INI returns the config file text for c: every key with its value, in the format Load reads.
 func (c Config) INI() string {
 	entries := []struct{ comment, key, value string }{
 		{"Address the app listens on", "LISTEN_ADDR", c.ListenAddr},
-		{"Directory for requests.log", "LOG_DIR", c.LogDir},
+		{"# Log file for requests, or 'stdout'", "LOG_FILE", c.LogFile},
 		{"\"all\", or a comma-separated list of domains whose resolved IPs may use the app", "ALLOWED_DOMAIN", c.AllowedDomain},
 		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
 		{"Read the client IP from X-Real-IP and the scheme (http or https) from X-Forwarded-Proto (only behind a trusted reverse proxy)", "TRUST_X_IP_PROTO", strconv.FormatBool(c.TrustXIPProto)},

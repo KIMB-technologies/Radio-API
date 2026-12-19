@@ -14,7 +14,7 @@ import (
 // Config holds the app settings. Environment variables override INI values.
 type Config struct {
 	ListenAddr      string
-	LogDir          string
+	LogFile         string
 	AllowedDomain   string
 	CacheExpire     time.Duration
 	TrustXIPProto   bool
@@ -32,7 +32,7 @@ type Config struct {
 func Defaults() Config {
 	return Config{
 		ListenAddr:      ":8080",
-		LogDir:          "logs",
+		LogFile:         "stdout",
 		CacheExpire:     1200 * time.Second, // as in the legacy env.json
 		TrustXIPProto:   false,
 		AllowRegister:   true,
@@ -87,7 +87,7 @@ func Load(path string) (Config, error) {
 	def := Defaults()
 	cfg := Config{
 		ListenAddr:    str("LISTEN_ADDR", def.ListenAddr),
-		LogDir:        str("LOG_DIR", def.LogDir),
+		LogFile:       str("LOG_FILE", def.LogFile),
 		AllowedDomain: str("ALLOWED_DOMAIN", ""),
 		DBFile:        str("DB_FILE", def.DBFile),
 		AdminUser:     str("ADMIN_USER", ""),

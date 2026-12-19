@@ -2,9 +2,8 @@
 > [!NOTE]
 > This branch of the repository contains a rewrite of Radio-API in go. The idea is to provide a single binary
 > for all platforms with low resource requirements.
-> This code is to a large extend created by an LLM and made to comply with the older PHP implementation.  
-> At the moment there is not plan to deprecate or discontinue the PHP version! This is more a try that a real
-> project!
+> This code is to a large extend created by an LLM and made to comply with the older PHP implementation, in a much more modern way.
+> At the moment there is not plan to drop the PHP version! 
 
 # Radio-API (NG)
 
@@ -12,7 +11,6 @@
 
 see https://github.com/kimbtech/WiFi-RadioAPI for information about the (XML) API used by the radios  
 see https://hub.docker.com/r/kimbtechnologies/radio_api for the Docker Image
-
 
 
 &rarr; Always use the main version for setting up Radio-API: [here](https://github.com/KIMB-technologies/Radio-API)!
@@ -53,4 +51,4 @@ The routes and responses of the Radio-API follow the PHP version (`legacy/php`),
 - Nextcloud (`nc`) stations are listed but cannot be played yet (501). Own streams (step 11), `m3u.php`, `image.php`, the logo cache and `media/default.png` are not served yet.
 - Radio-Browser answers are cached in memory for `CACHE_EXPIRE`; the cache is not part of the JSON export.
 
-See [development.md](development.md) for building, testing and cross-compiling.
+See [Development.md](./docs/development.md) for building, testing and cross-compiling.

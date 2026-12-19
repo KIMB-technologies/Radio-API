@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_DIR", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -25,13 +25,13 @@ func writeINI(t *testing.T, content string) string {
 
 func TestLoadFromINI(t *testing.T) {
 	clearEnv(t)
-	path := writeINI(t, "ALLOWED_DOMAIN = all\nLOG_DIR = /tmp/radio-logs\nCACHE_EXPIRE = 20m\n")
+	path := writeINI(t, "ALLOWED_DOMAIN = all\nLOG_FILE = /tmp/radio-logs.log\nCACHE_EXPIRE = 20m\n")
 
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AllowedDomain != "all" || cfg.LogDir != "/tmp/radio-logs" || cfg.ListenAddr != ":8080" {
+	if cfg.AllowedDomain != "all" || cfg.LogFile != "/tmp/radio-logs.log" || cfg.ListenAddr != ":8080" {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 	if cfg.CacheExpire != 20*time.Minute {
