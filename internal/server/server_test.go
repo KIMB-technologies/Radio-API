@@ -1,10 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -84,4 +86,38 @@ func placeholder(name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, name+" is not implemented yet", http.StatusNotImplemented)
 	})
+}
+
+func TestFaviconIsServedFromTheBinary(t *testing.T) {
+	filter, err := access.New("all", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"), placeholder("web interface"), placeholder("Radio-API"))
+
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(method, "/favicon.ico", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want %d", method, rec.Code, http.StatusOK)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "image/x-icon" {
+			t.Errorf("%s: content type = %q", method, got)
+		}
+		if method == http.MethodGet && !bytes.Equal(rec.Body.Bytes(), faviconICO) {
+			t.Errorf("GET body differs from the embedded icon")
+		}
+		if method == http.MethodHead && rec.Body.Len() != 0 {
+			t.Errorf("HEAD body has %d bytes, want none", rec.Body.Len())
+		}
+	}
+
+	// The embedded copy must match the icon of the legacy app it was taken from.
+	legacy, err := os.ReadFile("../../legacy/php/favicon.ico")
+	if err != nil {
+		t.Skipf("legacy icon not available: %v", err)
+	}
+	if !bytes.Equal(legacy, faviconICO) {
+		t.Error("internal/server/favicon.ico differs from legacy/php/favicon.ico")
+	}
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	_ "embed"
 	"log"
 	"net"
 	"net/http"
@@ -13,8 +14,14 @@ import (
 // proxyHeaders are set by a reverse proxy: the client IP and the scheme the client used.
 var proxyHeaders = []string{"X-Real-IP", "X-Forwarded-Proto"}
 
+// faviconICO is the icon of the legacy PHP app, served at /favicon.ico.
+//
+//go:embed favicon.ico
+var faviconICO []byte
+
 // New returns the HTTP handler with the route groups, wrapped in request logging and the network filter.
 // jsonAPI serves /api/, webUI serves /app/, radio serves every other path (the Radio-API for radios).
+// /favicon.ico is answered here, so the radio route does not see it.
 // trustProxy (TRUST_X_IP_PROTO) makes the client IP come from X-Real-IP and the scheme from
 // X-Forwarded-Proto; enable it only behind a reverse proxy that sets both. Without it, both headers are
 // removed from every request, so no handler can read a spoofed value.
@@ -22,9 +29,19 @@ func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, we
 	mux := http.NewServeMux()
 	mux.Handle("/api/", jsonAPI)
 	mux.Handle("/app/", webUI)
+	mux.HandleFunc("/favicon.ico", serveFavicon)
 	mux.Handle("/", radio)
 
 	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
+}
+
+func serveFavicon(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/x-icon")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(faviconICO)
+	}
 }
 
 // stripProxyHeaders removes the proxy headers from the request unless trustProxy is set.

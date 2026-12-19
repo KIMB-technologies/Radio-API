@@ -35,7 +35,6 @@ paths:
         - $ref: '#/components/parameters/SearchType'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/Play'
-        - $ref: '#/components/parameters/ToggleUnRead'
         - $ref: '#/components/parameters/By'
         - $ref: '#/components/parameters/Term'
         - $ref: '#/components/parameters/Offset'
@@ -59,7 +58,6 @@ paths:
         - $ref: '#/components/parameters/SearchType'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/Play'
-        - $ref: '#/components/parameters/ToggleUnRead'
       responses:
         '200':
           $ref: '#/components/responses/Page'
@@ -142,12 +140,6 @@ components:
       in: query
       description: Presence only. Selects the item to play instead of only listing it.
       allowEmptyValue: true
-      schema:
-        type: string
-    ToggleUnRead:
-      name: toggleUnRead
-      in: query
-      description: Toggles an episode between read and unread, given as podcast ID, X and episode number, e.g. 3001X2.
       schema:
         type: string
     By:

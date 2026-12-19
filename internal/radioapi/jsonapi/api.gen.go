@@ -45,9 +45,6 @@ type Term = string
 // Tid defines model for Tid.
 type Tid = string
 
-// ToggleUnRead defines model for ToggleUnRead.
-type ToggleUnRead = string
-
 // Page defines model for Page.
 type Page struct {
 	// Content Present for lists; the items are in entries.
@@ -98,9 +95,6 @@ type RadioStartParams struct {
 	// Play Presence only. Selects the item to play instead of only listing it.
 	Play *Play `form:"play,omitempty" json:"play,omitempty"`
 
-	// ToggleUnRead Toggles an episode between read and unread, given as podcast ID, X and episode number, e.g. 3001X2.
-	ToggleUnRead *ToggleUnRead `form:"toggleUnRead,omitempty" json:"toggleUnRead,omitempty"`
-
 	// By Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
 	By *By `form:"by,omitempty" json:"by,omitempty"`
 
@@ -146,9 +140,6 @@ type RadioListParams struct {
 
 	// Play Presence only. Selects the item to play instead of only listing it.
 	Play *Play `form:"play,omitempty" json:"play,omitempty"`
-
-	// ToggleUnRead Toggles an episode between read and unread, given as podcast ID, X and episode number, e.g. 3001X2.
-	ToggleUnRead *ToggleUnRead `form:"toggleUnRead,omitempty" json:"toggleUnRead,omitempty"`
 }
 
 // RadioList200JSONResponseBodyId0 defines model for RadioList200JSONResponseBody.Id.0.
@@ -896,19 +887,6 @@ func (siw *ServerInterfaceWrapper) RadioStart(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// ------------- Optional query parameter "toggleUnRead" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "toggleUnRead", r.URL.Query(), &params.ToggleUnRead, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "toggleUnRead"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "toggleUnRead", Err: err})
-		}
-		return
-	}
-
 	// ------------- Optional query parameter "by" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -1055,19 +1033,6 @@ func (siw *ServerInterfaceWrapper) RadioList(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "play"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "play", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "toggleUnRead" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "toggleUnRead", r.URL.Query(), &params.ToggleUnRead, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "toggleUnRead"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "toggleUnRead", Err: err})
 		}
 		return
 	}

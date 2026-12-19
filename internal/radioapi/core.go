@@ -55,7 +55,6 @@ const (
 	routeRecent
 	routeSearch
 	routeBrowse
-	routeToggle
 )
 
 // dispatch chooses the handler in the order of the legacy router.
@@ -67,8 +66,6 @@ func dispatch(req Request) route {
 		return routeSearch
 	case req.Path == "/radio-browser" && !phpEmpty(q.Get("by")) && !phpEmpty(q.Get("term")):
 		return routeBrowse
-	case !phpEmpty(q.Get("toggleUnRead")):
-		return routeToggle
 	case req.Path == "/list":
 		return routeList
 	case req.Path == "/recent":
@@ -87,9 +84,8 @@ const (
 )
 
 var (
-	digitsPattern   = regexp.MustCompile(`^\d+$`)
-	episodeSearch   = regexp.MustCompile(`^(\d+)X(\d+)$`)
-	toggleEpisodeID = regexp.MustCompile(`^(\d+)X(\d+)$`)
+	digitsPattern = regexp.MustCompile(`^\d+$`)
+	episodeSearch = regexp.MustCompile(`^(\d+)X(\d+)$`)
 )
 
 // Serve answers one request of the radio rd. The returned Page is sorted and cut to MaxItems.
@@ -102,8 +98,6 @@ func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, er
 		err = c.search(ctx, rd, &p, q.Get("sSearchtype"), q.Get("Search"), q.Has("play"))
 	case routeBrowse:
 		err = c.browse(ctx, rd, &p, q.Get("by"), q.Get("term"), offsetOf(q.Get("offset")))
-	case routeToggle:
-		c.toggle(ctx, rd, &p, q.Get("toggleUnRead"))
 	case routeRecent:
 		err = c.recent(ctx, rd, &p)
 	case routeList:
@@ -435,26 +429,6 @@ func (c *Core) playBrowserStation(ctx context.Context, rd store.Radio, p *Page, 
 	}
 	p.add(legacyEntry(t, d.Entry, playStatus(play)))
 	return nil
-}
-
-// toggle switches an episode between read and unread and reports the result as a directory.
-func (c *Core) toggle(ctx context.Context, rd store.Radio, p *Page, id string) {
-	result := "error"
-	if m := toggleEpisodeID.FindStringSubmatch(id); m != nil {
-		pid, errP := strconv.Atoi(m[1])
-		eid, errE := strconv.Atoi(m[2])
-		if errP == nil && errE == nil {
-			err := c.svc.ToggleFinished(ctx, rd, pid, eid)
-			switch {
-			case err == nil:
-				result = "ok"
-			case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrInvalid):
-			default:
-				log.Printf("radioapi: toggle episode %q: %v", id, err)
-			}
-		}
-	}
-	p.add(Entry{Kind: KindDir, Name: "TOGGLE-UN-READ-" + result, Key: "dir==TOGGLE-UN-READ-" + result})
 }
 
 // browse answers a Radio-Browser request (legacy handleBrowse). The lists are the views of the service.

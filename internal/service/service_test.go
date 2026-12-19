@@ -272,12 +272,12 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	if err := f.svc.SetFinished(f.ctx, rd, show.ID, 2, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.ToggleFinished(f.ctx, rd, show.ID, 1); err != nil {
+	if err := f.svc.SetFinished(f.ctx, rd, show.ID, 1, true); err != nil {
 		t.Fatal(err)
 	}
 	finished, _ = f.svc.Finished(f.ctx, rd)
 	if finished[p.Feed.Episodes[1].URL] || !finished[p.Feed.Episodes[0].URL] {
-		t.Errorf("after set and toggle, finished = %v", finished)
+		t.Errorf("after set false and set true, finished = %v", finished)
 	}
 
 	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 9); !errors.Is(err, ErrNotFound) {

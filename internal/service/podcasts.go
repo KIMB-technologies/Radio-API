@@ -118,27 +118,6 @@ func (s *Service) SetFinished(ctx context.Context, rd store.Radio, id, n int, fi
 	return nil
 }
 
-// ToggleFinished flips the finished state of the episode n of the podcast id of rd.
-func (s *Service) ToggleFinished(ctx context.Context, rd store.Radio, id, n int) error {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return err
-	}
-	ep, err := s.episode(ctx, key, id, n)
-	if err != nil {
-		return err
-	}
-	finished, err := s.store.IsFinished(ctx, key, ep.URL)
-	if err != nil {
-		return err
-	}
-	if err := s.store.SetFinished(ctx, key, ep.URL, !finished); err != nil {
-		return err
-	}
-	s.tracker.Forget(key, id)
-	return nil
-}
-
 // episode returns the episode n of the podcast id of the state radio key.
 func (s *Service) episode(ctx context.Context, key, id, n int) (podcast.Episode, error) {
 	p, err := s.podcast(ctx, key, id)
