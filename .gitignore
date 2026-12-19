@@ -8,5 +8,6 @@
 
 # Default DB_FILE
 /radio-api.db
+/image-cache/
 
 .DS_Store

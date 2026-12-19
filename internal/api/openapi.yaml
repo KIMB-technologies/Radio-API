@@ -1653,7 +1653,7 @@ components:
           type: string
         logo:
           type: string
-          description: Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /media/default.png) or an outside URL; never empty
+          description: Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /logo-default.png) or an outside URL; never empty
     RadioEpisode:
       type: object
       description: "An episode. Showing it starts it: it is read from now on"

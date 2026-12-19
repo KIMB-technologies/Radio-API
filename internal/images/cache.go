@@ -26,7 +26,7 @@ import (
 )
 
 // DefaultPNG is the image of a radio without a logo, and of a logo that cannot be loaded. It is the
-// legacy media/default.png, embedded so that it is served without a file on disk.
+// legacy logo-default.png, embedded so that it is served without a file on disk.
 //
 //go:embed default.png
 var DefaultPNG []byte

@@ -19,7 +19,7 @@ HTTP 200 application/json
                 "url": "http://radio.example/?sSearchtype=3&Search=1005",
                 "images": [
                     {
-                        "url": "http://radio.example/media/default.png",
+                        "url": "http://radio.example/logo-default.png",
                         "size": [
                             150,
                             150

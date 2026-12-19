@@ -30,30 +30,24 @@ func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, we
 	mux := http.NewServeMux()
 	mux.Handle("/api/", jsonAPI)
 	mux.Handle("/app/", webUI)
-	mux.HandleFunc("/favicon.ico", serveFavicon)
-	mux.HandleFunc("/media/default.png", serveDefaultImage)
+	mux.HandleFunc("/favicon.ico", serveImage(faviconICO, "x-icon"))
+	mux.HandleFunc("/logo-default.png", serveImage(images.DefaultPNG, "png"))
 	mux.Handle("/", radio)
 
 	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
 }
 
-// serveDefaultImage answers the default logo, which the radio links use for an entry without one (the
-// legacy media/default.png). It is embedded, so it is served in every build.
-func serveDefaultImage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(images.DefaultPNG)
-	}
-}
-
-func serveFavicon(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "image/x-icon")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(faviconICO)
+// serveImages answers the default logo, which the radio links use for an entry without one (the
+// legacy logo-default.png). It is embedded, so it is served in every build. It also serves the
+// favicon.ico
+func serveImage(content []byte, image_type string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/"+image_type)
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(content)
+		}
 	}
 }
 

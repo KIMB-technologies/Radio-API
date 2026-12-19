@@ -94,5 +94,5 @@ func (t Text) Image(img service.Image) string {
 	case strings.HasPrefix(img.URL, "http"):
 		return img.URL
 	}
-	return t.URL("media/default.png")
+	return t.URL("logo-default.png")
 }

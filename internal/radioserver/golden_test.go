@@ -181,7 +181,7 @@ func TestLegacyOutputGolden(t *testing.T) {
 			if !images.Available {
 				// The minimal build has no image route: an entry without a logo gets the default image, as the
 				// legacy app gave it. The golden files hold the full build's links, where that entry links the route.
-				body = imageRoute.ReplaceAllString(body, "${1}/media/default.png")
+				body = imageRoute.ReplaceAllString(body, "${1}/logo-default.png")
 			}
 			got := fmt.Sprintf("HTTP %d %s\n%s", rec.Code, rec.Header().Get("Content-Type"), body)
 			checkGolden(t, filepath.Join("testdata", "golden", r.prefix+"-"+req.name+".txt"), got)
@@ -207,7 +207,7 @@ func checkGolden(t *testing.T, file, got string) {
 	}
 	expected := string(want)
 	if !images.Available {
-		expected = imageRoute.ReplaceAllString(expected, "${1}/media/default.png")
+		expected = imageRoute.ReplaceAllString(expected, "${1}/logo-default.png")
 	}
 	if expected != got {
 		t.Errorf("%s differs from the legacy output:\nwant: %.400s\n got: %.400s", file, expected, got)

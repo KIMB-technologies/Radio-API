@@ -9,7 +9,7 @@ import (
 )
 
 // imageURL is the logo of an entry as the JSON views give it: a path on this server, or the logo outside.
-// The default image is the path /media/default.png.
+// The default image is the path /logo-default.png.
 func imageURL(img service.Image) string {
 	switch {
 	case img.ImageID != "":
@@ -17,7 +17,7 @@ func imageURL(img service.Image) string {
 	case strings.HasPrefix(img.URL, "http"):
 		return img.URL
 	}
-	return "/media/default.png"
+	return "/logo-default.png"
 }
 
 // ImageItem answers the logo of the item imageId of radio id as a PNG: the image cache serves it, or the

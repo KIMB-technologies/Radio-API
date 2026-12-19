@@ -67,9 +67,9 @@ func TestImageURLs(t *testing.T) {
 		img  service.Image
 		want string
 	}{
-		{"no logo, no image route", service.Image{}, "http://host/media/default.png"},
+		{"no logo, no image route", service.Image{}, "http://host/logo-default.png"},
 		{"outside logo", service.Image{URL: "https://x/a.png"}, "https://x/a.png"},
-		{"outside logo that is not http", service.Image{URL: "ftp://x/a.png"}, "http://host/media/default.png"},
+		{"outside logo that is not http", service.Image{URL: "ftp://x/a.png"}, "http://host/logo-default.png"},
 		{"image route", service.Image{RadioID: 7, ImageID: "1001", URL: "https://x/a.png"}, "http://host/api/radios/7/utils/image/1001"},
 		{"image route of a Radio-Browser station", service.Image{RadioID: 7, ImageID: "0123456789abcdef0123456789abcdef"}, "http://host/api/radios/7/utils/image/0123456789abcdef0123456789abcdef"},
 	}

@@ -63,7 +63,7 @@ Every key can also be set as an environment variable with the same name. The var
 
 ### Logos
 
-Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without one gets the default image (`/media/default.png`). With `IMAGE_CACHE` set to a directory, every logo links to `/api/radios/{id}/utils/image/{imageId}`, and the app serves it as a 256×256 PNG with a white background: the image is downloaded once and kept in the directory. The radios need no login for it.
+Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without one gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo links to `/api/radios/{id}/utils/image/{imageId}`, and the app serves it as a 256×256 PNG with a white background: the image is downloaded once and kept in the directory. The radios need no login for it.
 
 Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loaded, and the favicons in ICO format that Radio-Browser often gives, show the default image.
 
@@ -90,7 +90,7 @@ In the Web UI, users claim a radio with its code (the MAC and RID are shown mask
 The routes and responses of the Radio-API follow the PHP version (`legacy/php`), except for these deliberate differences:
 
 - A request without a radio identity (no `mac`, no `Authorization`) redirects to `/app/`, not to `/gui/`.
-- An entry without a logo links to the image route `/api/radios/{id}/utils/image/{imageId}`, which answers the default image, instead of to `media/default.png`. With `IMAGE_CACHE` on, every logo links to the image route. The default image is also served at `/media/default.png`.
+- An entry without a logo links to the image route `/api/radios/{id}/utils/image/{imageId}`, which answers the default image, instead of to `media/default.png`. With `IMAGE_CACHE` on, every logo links to the image route. The default image is also served at `/logo-default.png`.
 - Stream errors use HTTP status codes (400 no or invalid ID, 401 no identity, 404 unknown item, 501 not playable, 502 upstream) with a JSON error body, as on the rest of `/api/`. The legacy `<Error>` bodies are not sent.
 - Streams have their own path, `/api/radios/{id}/utils/stream/{streamId}`, as all utilities of the radios do. `/stream.php` is removed, without a redirect: the radios take the new links from their API.
 - Station, podcast and episode IDs follow the new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy IDs `1000+i` and `3000+i` are not used.

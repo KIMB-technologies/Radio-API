@@ -340,7 +340,7 @@ type RadioStation struct {
 	Description string `json:"description"`
 	Id          string `json:"id"`
 
-	// Logo Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /media/default.png) or an outside URL; never empty
+	// Logo Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /logo-default.png) or an outside URL; never empty
 	Logo     string `json:"logo"`
 	Name     string `json:"name"`
 	Previous string `json:"previous"`
