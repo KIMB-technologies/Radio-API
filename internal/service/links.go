@@ -2,43 +2,30 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// radioParam is the identity parameter of the stream links of rd. An old radio gets mac, as the legacy
-// app sent it. A JSON radio has no MAC and sends no Authorization header to audio streams, so its links
-// carry rid. A radio without either gets nothing.
-func radioParam(rd store.Radio) string {
-	switch {
-	case rd.MAC != nil:
-		return "&mac=" + *rd.MAC
-	case rd.RID != nil:
-		return "&rid=" + *rd.RID
-	}
-	return ""
-}
-
-// stationLink is the link of a station of the content radio: stream.php for a proxied station, else the
-// URL of the station.
+// stationLink is the link of a station of the content radio: a stream of this server for a proxied station,
+// else the URL of the station. The stream belongs to rd, the radio the link is for.
 func stationLink(rd store.Radio, it store.Item) Link {
 	if it.Proxy {
-		return Link{Local: fmt.Sprintf("stream.php?id=%d%s", it.ID, radioParam(rd))}
+		return Link{RadioID: rd.ID, StreamID: strconv.Itoa(it.ID)}
 	}
 	return Link{URL: it.URL}
 }
 
-// episodeLink is the link of episode n of the podcast it (with ID pid). A proxied podcast goes through
-// stream.php. Otherwise the episode URL is used; with resolve, a podcast with a final URL is followed to
+// episodeLink is the link of episode n of the podcast it. A proxied podcast goes through a stream of this
+// server. Otherwise the episode URL is used; with resolve, a podcast with a final URL is followed to
 // the address its redirects end at (the play views do this, the lists do not). A failed resolve keeps
 // the stored URL.
 func (s *Service) episodeLink(ctx context.Context, rd store.Radio, it store.Item, n int, episodeURL string, resolve bool) Link {
 	if it.Proxy {
-		return Link{Local: fmt.Sprintf("stream.php?id=%d&eid=%d%s", it.ID, n, radioParam(rd))}
+		return Link{RadioID: rd.ID, StreamID: StreamID{Kind: StreamEpisode, ID: it.ID, Episode: n}.String()}
 	}
 	if resolve && it.FinalURL {
 		final, err := s.FinalURL(ctx, episodeURL)

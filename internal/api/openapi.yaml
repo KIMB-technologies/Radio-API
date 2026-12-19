@@ -21,6 +21,8 @@ tags:
     description: Users, radios, export and import (admins only)
   - name: radio
     description: The views of a radio, as a Radio-API shows them (GET only)
+  - name: utils
+    description: Utilities for all radios, such as the stream of an item. They accept a token or the identity of the radio
 
 paths:
   /api/register:
@@ -1048,12 +1050,73 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
+  /api/radios/{id}/utils/stream/{streamId}:
+    get:
+      operationId: streamItem
+      tags:
+        - utils
+      summary: "The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing"
+      description: |
+        Who may call it: the owner of the radio or an admin, with a token (`Authorization: Bearer`, or the login cookie
+        which audio elements send by themselves). Or the radio itself, with `mac` (old XML radios) or `rid` (JSON radios)
+        in the query; then no token is read, and the identity must belong to the radio `{id}`, otherwise the answer is 404.
+        A stream link of an XML or JSON radio carries its identity. Errors of this route are JSON, as on the rest of /api/.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+        - macAuth: []
+        - ridAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/StreamId'
+        - $ref: '#/components/parameters/RadioMac'
+        - $ref: '#/components/parameters/RadioRid'
+      responses:
+        '200':
+          description: The audio of a proxied item
+          content:
+            audio/*:
+              schema:
+                type: string
+                format: binary
+        '302':
+          description: A station or episode that is not proxied; Location is its address
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       description: Token from /api/login
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: radio_api_token
+      description: The token as the Web UI keeps it, set by /api/login
+    macAuth:
+      type: apiKey
+      in: query
+      name: mac
+      description: MAC of an old XML radio, its identity (with the radio's own stream links)
+    ridAuth:
+      type: apiKey
+      in: query
+      name: rid
+      description: R-ID of a JSON radio, its identity (with the radio's own stream links)
 
   parameters:
     Id:
@@ -1104,6 +1167,28 @@ components:
       schema:
         type: string
         pattern: '^([0-9]+|[0-9a-fA-F]{32})$'
+    StreamId:
+      name: streamId
+      in: path
+      required: true
+      description: "A station ID (e.g. 1000), an episode `<podcast ID>X<number>` (e.g. 1001X2), or the 32 hex digits of a Radio-Browser station"
+      schema:
+        type: string
+        pattern: '^([0-9]+|[0-9]+X[0-9]+|[0-9a-f]{32})$'
+    RadioMac:
+      name: mac
+      in: query
+      required: false
+      description: MAC of the XML radio, as the radio identifies itself (instead of a token)
+      schema:
+        type: string
+    RadioRid:
+      name: rid
+      in: query
+      required: false
+      description: R-ID of the JSON radio, as the radio identifies itself (instead of a token)
+      schema:
+        type: string
     RadioEpisodeId:
       name: episodeId
       in: path
@@ -1190,6 +1275,12 @@ components:
             $ref: '#/components/schemas/Error'
     BadGateway:
       description: The podcast source or the stream could not be reached, or answered with an error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotImplemented:
+      description: The item is listed but cannot be played yet (Nextcloud stations)
       content:
         application/json:
           schema:
@@ -1491,7 +1582,7 @@ components:
           type: string
         stream:
           type: string
-          description: Path on this server (stream.php, with mac or rid) or an outside URL
+          description: Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its identity), or an outside URL
         description:
           type: string
         logo:

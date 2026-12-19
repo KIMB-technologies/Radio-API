@@ -74,11 +74,13 @@ type Entry struct {
 	Key string
 }
 
-// Link is where a station or an episode plays. Local is a path on this server (a proxied stream, with
-// the identity of the radio), to which the adapter adds its own address; URL is an address outside.
+// Link is where a station or an episode plays. A stream of this server is named by its radio and its stream
+// ID; the adapter builds the path (/api/radios/{RadioID}/utils/stream/{StreamID}) and adds its own identity.
+// Otherwise URL is an address outside, and StreamID is empty.
 type Link struct {
-	Local string
-	URL   string
+	RadioID  int
+	StreamID string
+	URL      string
 }
 
 // Listing is a page of a radio: its entries, sorted by Key.

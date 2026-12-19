@@ -13,7 +13,7 @@ HTTP 200 text/plain;charset=UTF-8
     <ShowName>Two Show</ShowName>
     <Logo>http://radio.example/media/default.png</Logo>
     <ShowEpisodeName>*Episode A</ShowEpisodeName>
-    <ShowEpisodeURL>http://radio.example/stream.php?id=1003&eid=1&mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</ShowEpisodeURL>
+    <ShowEpisodeURL>http://radio.example/api/radios/1/utils/stream/1003X1?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</ShowEpisodeURL>
     <BookmarkShow></BookmarkShow>
     <ShowDesc></ShowDesc>
     <ShowFormat>Podcast</ShowFormat>
@@ -27,7 +27,7 @@ HTTP 200 text/plain;charset=UTF-8
     <ShowName>Two Show</ShowName>
     <Logo>http://radio.example/media/default.png</Logo>
     <ShowEpisodeName>*Episode B</ShowEpisodeName>
-    <ShowEpisodeURL>http://radio.example/stream.php?id=1003&eid=2&mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</ShowEpisodeURL>
+    <ShowEpisodeURL>http://radio.example/api/radios/1/utils/stream/1003X2?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</ShowEpisodeURL>
     <BookmarkShow></BookmarkShow>
     <ShowDesc></ShowDesc>
     <ShowFormat>Podcast</ShowFormat>

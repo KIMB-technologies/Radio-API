@@ -6,7 +6,7 @@ HTTP 200 application/json
         "1008X2"
     ],
     "title": "Play Episode",
-    "url": "http://radio.example/stream.php?id=1008&eid=2&rid=NAJJG59PI2T0K1L7L5Y8",
+    "url": "http://radio.example/api/radios/2/utils/stream/1008X2?rid=NAJJG59PI2T0K1L7L5Y8",
     "codec": {
         "name": "MP3",
         "bitrate": 64

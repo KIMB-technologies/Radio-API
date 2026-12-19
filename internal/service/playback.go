@@ -46,38 +46,3 @@ func (s *Service) recordPlayed(ctx context.Context, key, itemID int) {
 		log.Printf("service: last stream of item %d of state %d: %v", itemID, key, err)
 	}
 }
-
-// ProxyStation returns the stream of the station id of rd for the server to proxy. It is the stream route
-// of the legacy app (stream.php): it does not count as a request of the radio, so the listening state is
-// left alone. A Nextcloud station is ErrUnsupported.
-func (s *Service) ProxyStation(ctx context.Context, rd store.Radio, id int) (Stream, error) {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return Stream{}, err
-	}
-	it, err := s.store.GetItem(ctx, key, id)
-	if err != nil {
-		return Stream{}, err
-	}
-	if it.Kind != store.KindStation {
-		return Stream{}, fail(ErrInvalid, "item is not a station", nil)
-	}
-	if it.Type == NextcloudType {
-		return Stream{}, fail(ErrUnsupported, "playing Nextcloud stations is not supported yet", nil)
-	}
-	return Stream{URL: it.URL, Proxy: true}, nil
-}
-
-// ProxyEpisode returns the stream of the episode n of the podcast id of rd for the server to proxy, as the
-// stream route of the legacy app does. Like ProxyStation it leaves the listening state alone.
-func (s *Service) ProxyEpisode(ctx context.Context, rd store.Radio, id, n int) (Stream, error) {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return Stream{}, err
-	}
-	ep, err := s.episode(ctx, key, id, n)
-	if err != nil {
-		return Stream{}, err
-	}
-	return Stream{URL: ep.URL, Proxy: true}, nil
-}

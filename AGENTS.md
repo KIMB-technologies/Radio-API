@@ -77,6 +77,8 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- Logic needed by more than one adapter belongs in the service, never copied into an adapter
 	- Radio views: the service returns the views of a radio (directories, lists, station and episode details) as typed values without URLs. `/api/radios/{id}/radio/...` is their main JSON form; the Radio XML and JSON adapters map the same views to their own paths and formats (see docs/Radio-Views.md)
 	
+- Utilities for all radios live under `/api/radios/{id}/utils/` (tag `utils`), not in the Radio-API paths. The stream route `/api/radios/{id}/utils/stream/{streamId}` is the first one; `image.php` and `m3u.php` will follow. They accept a token (Bearer or cookie) of the owner or an admin, or the radio's own identity as `mac` or `rid` in the query, which must be the radio `{id}`. The Radio-API adds its identity to the links it gives. The stream links have no `stream.php` name any more: the radios just follow the URL they get
+
 ## Development plan
 - See docs/ROADMAP.md
 - Mark finished steps there and list open questions until they are answered. Keep the roadmap to one status line per finished step; record what was built and decided in docs/History.md

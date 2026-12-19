@@ -131,3 +131,14 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
 
 - `docs/` restructured: `DisplayTree.md` became `Radio-Tree.md`, `api_optim.md` became `Radio-Views.md`, and `step8-plan.md` was split into [Architecture.md](Architecture.md), [Legacy-Comparison.md](Legacy-Comparison.md) and this file.
 - The README is for users; the roadmap has one line per finished step; the rules stay in AGENTS.md.
+
+## Utilities: the stream route (after step 8)
+
+- The stream path was `/stream.php`, from the PHP proxy. The radios only follow the URL they get, so the name was dropped. Streams are now `/api/radios/{id}/utils/stream/{streamId}`, the first route of the utilities of all radios (tag `utils`). `image.php` and `m3u.php` will go there too.
+- `streamId` is a station ID, an episode `<podcast ID>X<n>`, or a Radio-Browser UUID. Only proxied stations and episodes link to the route; other items keep their direct URLs, as before. The route still answers for all three forms: a proxied item is streamed, an item with a final URL is followed, and any other item is redirected.
+- Auth: a token (Bearer or the login cookie) of the owner or an admin, for the web UI and the JSON API; or the radio's own identity, `mac` or `rid` in the query, for the Radio-API links. A radio identity is only looked up, never registered (a test checks that the radio count is unchanged). A `mac` or `rid` of another radio is 404.
+- The Radio-API adds `?mac=` or `?rid=` to its stream links. The JSON views give the path without identity, so the logged in client plays it with its cookie. The Radio-API's `?rid=` query on the radio routes is gone: it only existed for the old stream links, and JSON radios send their RID in the header.
+- The decision is in the service (`StreamOf`), with `ParseStreamID` for the ID forms. A `Link` is typed (radio, stream ID, URL) and each adapter builds its URL. The Radio-API's `keepTypedID` string rewrite is gone: a zero-padded episode ID is built with its padding.
+- `/stream.php` is removed without a redirect. A radio that still has an old stream URL gets the XML start page (with a MAC) or a redirect to `/app/`; it fetches the list again on its next play.
+- Errors of the route are JSON, as on the rest of `/api/`.
+- Checks: API tests for the three auth paths, the identity rules, the status codes, the redirects and the side effects; service tests for the ID forms; the golden files changed only in their stream URLs (six `stream.php` lines out, six `utils/stream` lines in, nothing else); a live run against a scratch server with a local audio host: the XML radio followed its own station link and got `200 audio/mpeg` with the bytes of the file, a wrong radio ID gave 404, an unknown or malformed MAC gave 401 and created no radio, a JSON radio's `rid` link gave 200, and the cookie alone played the link of a view, while no cookie gave 401.

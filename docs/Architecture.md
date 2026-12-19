@@ -8,7 +8,7 @@ Every external route is an adapter. An adapter only authenticates, parses the re
 
 ```
 internal/api          JSON API (/api/): OpenAPI, handlers; radio_views.go maps the views to JSON
-internal/radioserver  Radio-API routes: radio identity, stream.php, the XML login stub
+internal/radioserver  Radio-API routes: radio identity, the XML login stub
 internal/radioapi     Radio-API core: the legacy pages, previous pages and messages; no wire format
   xmlapi, jsonapi     the two Radio-API formats: spec, generated code, writer
 internal/web          Web UI (/app/): templates and static files; it only calls the JSON API
@@ -36,11 +36,22 @@ The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: 
 ## Radio identity and stream links
 
 - A radio has one identifier: a MAC (an XML radio) or a RID (a JSON radio). A new radio gets the identifier it was registered with, and the other one stays `NULL`. Legacy radios may have both. `store.RegisterRadio` takes exactly one.
-- An XML radio sends `?mac=`. A JSON radio sends its RID in the `Authorization` header. Its stream links carry `&rid=`, because JSON radios do not send headers to audio streams. `stream.php` accepts `mac` and `rid` as parameters besides the header.
-- An unknown MAC on `/` registers the radio on first contact, as the legacy app does.
-- A request without identity redirects to `/app/`. `stream.php` without identity answers 401.
-- A station stream is `stream.php?id=<id>`, with the identifier added when the station is proxied; otherwise the stored URL is used. An episode stream is `stream.php?id=<podcast ID>&eid=<n>`. An episode of a non-proxied podcast uses its final URL when the podcast says so.
-- Open: the identifier in the stream link is visible to the browser. Headers or cookies are planned (roadmap step 10).
+- An XML radio sends `?mac=`. A JSON radio sends its RID in the `Authorization` header. Radio routes read that identity; the stream route reads `mac` or `rid` from the query, because JSON radios do not send headers to audio streams.
+- An unknown MAC on `/` registers the radio on first contact, as the legacy app does. An identity on the stream route is only looked up, never registered.
+- A request without identity redirects to `/app/`.
+- The stream route is `/api/radios/{id}/utils/stream/{streamId}` (see below). The Radio-API adds its identity to the stream links of a proxied station or episode: `?mac=` for an XML radio, `?rid=` for a JSON radio. The JSON views do not add it: the logged in client plays the link with its cookie.
+- Open: the identity is in the stream link, which the radio then calls. Headers or cookies for the radios are planned (roadmap step 10).
+
+## Stream route (utilities)
+
+`/api/radios/{id}/utils/stream/{streamId}` (tag `utils`) plays an item of the radio `{id}`:
+
+- `streamId` is a station (its ID, from 1000), an episode `<podcast ID>X<n>`, or the 32 hex digits of a Radio-Browser station.
+- Authentication: a token (`Authorization: Bearer`, or the login cookie), of the owner of the radio or of an admin; or the identity of the radio itself, `mac` or `rid` in the query, which must be radio `{id}`. A radio identity skips the token. An identity that is unknown or malformed is 401 and creates nothing; the identity of another radio is 404.
+- The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`playback.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is 501.
+- Fetching a stream changes nothing: no Recent entry, no listening state, no Radio-Browser click.
+- Errors are JSON, as on the rest of `/api/`. An upstream that cannot be reached is 502 (nothing is sent before that).
+- The utilities of all radios live under `/api/radios/{id}/utils/`; `image.php` and `m3u.php` will go there too (roadmap steps 9 and 10).
 
 ## IDs
 
@@ -87,7 +98,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 
 - Passwords are hashed with PBKDF2 (`crypto/pbkdf2`). Tests lower the work factor with `auth.SetTestIterations`.
 - A login returns a random token with a lifetime (`TOKEN_EXPIRE`). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
-- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header. The play endpoints accept the cookie, because audio elements cannot send a Bearer header.
+- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's own identity (`mac` or `rid`).
 - The Radio-API does not use tokens. It uses the MAC, the RID and the code, as above.
 - Caveats: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.
 
@@ -101,7 +112,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 ## Feeds, streams and i18n
 
 - `internal/podcast` loads RSS, Atom and Nextcloud feeds. Atom is new compared with the PHP app.
-- `internal/proxy` proxies streams and final URLs for proxied items. `stream.php` is the stream path of the Radio-API; `proxy.php` is not served.
+- `internal/proxy` proxies streams and final URLs for proxied items, through the stream route. `stream.php` and `proxy.php` are not served.
 - Nextcloud (`nc`) stations are listed. Playing them answers 501.
 - Texts: one INI file per language in `internal/i18n/locales/` (`en.ini` is the reference), read through the i18n function. The Radio-API picks its language from `Accept-Language` (`de` or `en`).
 - Config: `internal/config` reads the INI file and the environment with the same key names, and writes the default file on first start. The key list is in [../README.md](../README.md).

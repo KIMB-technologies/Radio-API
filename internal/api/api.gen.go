@@ -339,7 +339,7 @@ type RadioStation struct {
 	Name     string `json:"name"`
 	Previous string `json:"previous"`
 
-	// Stream Path on this server (stream.php, with mac or rid) or an outside URL
+	// Stream Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its identity), or an outside URL
 	Stream string           `json:"stream"`
 	Type   RadioStationType `json:"type"`
 }
@@ -398,6 +398,15 @@ type PodcastId = int
 // RadioEpisodeId defines model for RadioEpisodeId.
 type RadioEpisodeId = string
 
+// RadioMac defines model for RadioMac.
+type RadioMac = string
+
+// RadioRid defines model for RadioRid.
+type RadioRid = string
+
+// StreamId defines model for StreamId.
+type StreamId = string
+
 // Term defines model for Term.
 type Term = string
 
@@ -421,6 +430,9 @@ type Forbidden = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
+
+// NotImplemented defines model for NotImplemented.
+type NotImplemented = Error
 
 // TooLarge defines model for TooLarge.
 type TooLarge = Error
@@ -462,6 +474,15 @@ type RadioBrowserMenuParams struct {
 type RadioBrowserListParams struct {
 	// Offset Offset of the page (50 results per page)
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// StreamItemParams defines parameters for StreamItem.
+type StreamItemParams struct {
+	// Mac MAC of the XML radio, as the radio identifies itself (instead of a token)
+	Mac *RadioMac `form:"mac,omitempty" json:"mac,omitempty"`
+
+	// Rid R-ID of the JSON radio, as the radio identifies itself (instead of a token)
+	Rid *RadioRid `form:"rid,omitempty" json:"rid,omitempty"`
 }
 
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
@@ -634,6 +655,9 @@ type ServerInterface interface {
 	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
 	// (POST /api/radios/{id}/unclaim)
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// StreamItem The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing
+	// (GET /api/radios/{id}/utils/stream/{streamId})
+	StreamItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params StreamItemParams)
 	// Register Create a user account; the account is not an admin
 	// (POST /api/register)
 	Register(w http.ResponseWriter, r *http.Request)
@@ -1805,6 +1829,70 @@ func (siw *ServerInterfaceWrapper) UnclaimRadio(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// StreamItem operation middleware
+func (siw *ServerInterfaceWrapper) StreamItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", r.PathValue("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "streamId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StreamItemParams
+
+	// ------------- Optional query parameter "mac" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mac", r.URL.Query(), &params.Mac, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mac"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mac", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rid", r.URL.Query(), &params.Rid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rid"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamItem(w, r, id, streamId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Register operation middleware
 func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
 
@@ -1982,6 +2070,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser", wrapper.RadioBrowserOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}", wrapper.RadioBrowserMenu)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}/{term}", wrapper.RadioBrowserList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/stream/{streamId}", wrapper.StreamItem)
 
 	return m
 }

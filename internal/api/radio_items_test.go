@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -217,7 +216,7 @@ func TestPodcastsAndPlay(t *testing.T) {
 		Kind: "podcast", Name: "Show", Url: srv.URL + "/feed.xml", Type: "rss", Proxy: boolPtr(true),
 	}), http.StatusOK)
 	ep = expectJSON[RadioEpisode](f, f.do("GET", episode(plain, 1), aliceToken, nil), http.StatusOK)
-	if !strings.HasPrefix(ep.Stream, "/stream.php?") || !strings.Contains(ep.Stream, "eid=1") {
+	if want := fmt.Sprintf("/api/radios/%d/utils/stream/%dX1", radio.Id, plain.Id); ep.Stream != want {
 		t.Errorf("proxied stream = %q", ep.Stream)
 	}
 

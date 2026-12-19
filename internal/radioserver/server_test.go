@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -128,7 +127,6 @@ func newFixture(t *testing.T) *fixture {
 	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
 	svc := service.New(service.Options{
 		Store:       st,
-		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
 		Tracker:     playback.NewTracker(st, now),
@@ -144,7 +142,6 @@ func newFixture(t *testing.T) *fixture {
 		Service: svc,
 		XML:     xmlapi.NewHandler(core),
 		JSON:    jsonapi.NewHandler(core),
-		Client:  client,
 	})
 
 	mac := testMAC
@@ -220,8 +217,9 @@ func TestUnknownRadioIsSentToWebUI(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Unauthorized") {
 		t.Fatalf("yesStay: %d %q, want the plain text answer", rec.Code, rec.Body.String())
 	}
-	if rec := f.do("/stream.php?id=1000", nil); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("stream without radio: %d, want 401", rec.Code)
+	// streams are not served here any more: the old stream path is an unknown request without identity
+	if rec := f.do("/stream.php?id=1000", nil); rec.Code != http.StatusSeeOther {
+		t.Fatalf("old stream path without radio: %d, want 303 to the web UI", rec.Code)
 	}
 }
 
@@ -237,74 +235,34 @@ func TestOtherPathsAnswerTheStartPage(t *testing.T) {
 // /recent is a route of its own, not the start page: an empty radio says it has no recent streams.
 func TestRecentIsARoute(t *testing.T) {
 	f := newFixture(t)
-	for _, path := range []string{"/recent?mac=" + testMAC, "/recent?rid=" + testRID} {
-		rec := f.do(path, nil)
+	for _, c := range []struct {
+		path   string
+		header map[string]string
+	}{
+		{"/recent?mac=" + testMAC, nil},
+		{"/recent", jsonAuth(testRID)},
+	} {
+		rec := f.do(c.path, c.header)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "You do not have recent streams.") {
-			t.Errorf("%s: status %d, body %q; want the empty recent page", path, rec.Code, rec.Body.String())
+			t.Errorf("%s: status %d, body %q; want the empty recent page", c.path, rec.Code, rec.Body.String())
 		}
 	}
 }
 
-func TestStreamProxiesStationAndEpisode(t *testing.T) {
+// A zero-padded episode ID keeps its padding in the stream link, as the legacy app does.
+func TestZeroPaddedEpisodeKeepsItsIDInTheStreamLink(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	station, err := f.st.CreateItem(ctx, f.radio.ID, store.ItemInput{
-		Kind: store.KindStation, Type: "radio", Name: "Radio", URL: f.host.URL + "/station.mp3", Proxy: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	show, err := f.st.CreateItem(ctx, f.radio.ID, store.ItemInput{
-		Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: f.host.URL + "/feed.xml",
+		Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: f.host.URL + "/feed.xml", Proxy: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	rec := f.do("/stream.php?id="+strconv.Itoa(station.ID)+"&mac="+testMAC, nil)
-	if rec.Code != http.StatusOK || rec.Body.String() != audio {
-		t.Errorf("station stream = %d %q, want the audio", rec.Code, rec.Body.String())
-	}
-	rec = f.do("/stream.php?id="+strconv.Itoa(show.ID)+"&eid=1&mac="+testMAC, nil)
-	if rec.Code != http.StatusOK || rec.Body.String() != audio {
-		t.Errorf("episode stream = %d %q, want the audio", rec.Code, rec.Body.String())
-	}
-
-	if rec := f.do("/stream.php?id=999999&mac="+testMAC, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("unknown station: %d, want 404", rec.Code)
-	}
-	if rec := f.do("/stream.php?id=abc&mac="+testMAC, nil); rec.Code != http.StatusBadRequest {
-		t.Errorf("invalid id: %d, want 400", rec.Code)
-	}
-	if rec := f.do("/stream.php?id="+strconv.Itoa(show.ID)+"&mac="+testMAC, nil); rec.Code != http.StatusBadRequest {
-		t.Errorf("podcast without episode: %d, want 400", rec.Code)
-	}
-	if rec := f.do("/stream.php?id="+strconv.Itoa(show.ID)+"&eid=7&mac="+testMAC, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("unknown episode: %d, want 404", rec.Code)
-	}
-}
-
-// A JSON radio sends no Authorization header to audio streams: its stream links carry rid instead.
-func TestJSONRadioStreamsWithRIDParameter(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-	rid := "NAJJG59PI2T0K1L7L5Y8"
-	rd, err := f.st.RegisterRadio(ctx, nil, &rid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	station, err := f.st.CreateItem(ctx, rd.ID, store.ItemInput{
-		Kind: store.KindStation, Type: "radio", Name: "Radio", URL: f.host.URL + "/station.mp3", Proxy: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rec := f.do("/stream.php?id="+strconv.Itoa(station.ID)+"&rid="+rid, nil)
-	if rec.Code != http.StatusOK || rec.Body.String() != audio {
-		t.Fatalf("stream with rid: status %d, body %d bytes; want the proxied audio", rec.Code, rec.Body.Len())
-	}
-	if rec := f.do("/stream.php?id="+strconv.Itoa(station.ID), nil); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("stream without identity: status %d, want 401", rec.Code)
+	padded := fmt.Sprintf("00%dX1", show.ID)
+	rec := f.do("/?mac="+testMAC+"&sSearchtype=5&Search="+padded+"&play", nil)
+	want := fmt.Sprintf("/api/radios/%d/utils/stream/%s?mac=%s", f.radio.ID, padded, testMAC)
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("padded episode: body does not contain %q:\n%s", want, rec.Body.String())
 	}
 }

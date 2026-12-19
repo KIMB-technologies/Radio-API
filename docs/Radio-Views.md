@@ -8,7 +8,7 @@ The views of a radio: the menu a radio shows, and the way to reach each part of 
 - The user must own the radio, or be an admin, who may view every radio. A merged radio shows the content of its merge target.
 - Authentication: cookie or `Authorization: Bearer`, as the other `/api/` routes. The language comes from `Accept-Language` (`de` or `en`).
 - All responses are JSON. Errors use the same JSON error format as the rest of `/api/`.
-- Nextcloud (`nc`) stations are listed and their detail answers 200. Their stream is not supported yet: `stream.php` answers 501.
+- Nextcloud (`nc`) stations are listed and their detail answers 200. Their stream is not supported yet: the stream route answers 501.
 
 ## Paths
 
@@ -125,9 +125,9 @@ The full view of an episode:
 
 `stream` is the link the Radio-API gives this radio, built by the same code:
 
-- A station: `stream.php?id=<stationId>`, plus `&mac=<MAC>` or `&rid=<RID>` if the station is proxied. Otherwise the station's stored URL, Radio-Browser stations too.
-- An episode (full view): `stream.php?id=<podcastId>&eid=<n>`, plus the radio identifier if the podcast is proxied. Otherwise the episode URL, resolved to its final URL when the podcast says so, as the legacy episode view does. If the target cannot be reached, the stored URL is given.
-- The radio identifier is exposed to the browser for now. Headers or cookies are planned (roadmap step 10).
+- A proxied station: `/api/radios/{id}/utils/stream/{stationId}`. Otherwise the station's stored URL, Radio-Browser stations too.
+- A proxied episode (full view): `/api/radios/{id}/utils/stream/{podcastId}X{n}`. Otherwise the episode URL, resolved to its final URL when the podcast says so, as the legacy episode view does. If the target cannot be reached, the stored URL is given.
+- The path is the stream route of [the utilities](Architecture.md#stream-route-utilities). It carries no identity here: the logged in client plays it with its login cookie (the web UI does), or with its token. The Radio-API adds `?mac=` or `?rid=` to the same links for its radio (see Architecture).
 
 ## Side effects
 
@@ -138,7 +138,7 @@ There is no POST. Recent and the unread state change only in these cases:
 - `GET .../radio/podcast/{podcastId}` sets the started episode of that podcast back to unread, if its window is still open, as the legacy episode list does.
 - The window is 2 minutes (`playback.Window`). It is kept in memory, so a restart ends all windows.
 - The web app changes the unread state with `PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished`, where `episodeId` is the episode number `n`. Last streams cannot be edited.
-- Fetching a stream (`stream.php` or a direct URL) changes nothing.
+- Fetching a stream (the stream route or a direct URL) changes nothing.
 
 ## IDs
 

@@ -72,10 +72,11 @@ func stationID(p service.Place) string {
 	return strconv.Itoa(p.ID)
 }
 
-// streamURL is the stream of a station or episode for the client: a path on this server, or an outside URL.
+// streamURL is the stream of a station or episode for the client: the stream route of this server, which
+// the logged in client plays with its login cookie, or an outside URL. The route adds no identity here.
 func streamURL(l service.Link) string {
-	if l.Local != "" {
-		return "/" + l.Local
+	if l.StreamID != "" {
+		return fmt.Sprintf("/api/radios/%d/utils/stream/%s", l.RadioID, l.StreamID)
 	}
 	return l.URL
 }

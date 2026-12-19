@@ -17,6 +17,8 @@ type Text struct {
 	Msgs   i18n.Messages // texts of the response language, from the i18n bundle
 	Secure bool          // the request came in over HTTPS
 	Base   string        // radio base URL with trailing slash, e.g. http://host:8080/
+	// Identity is the query that identifies the radio in its stream links, e.g. "mac=…"; empty if none.
+	Identity string
 }
 
 // NewText returns the texts for a response in lang ("de" or "en"). An unknown

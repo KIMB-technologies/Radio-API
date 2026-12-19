@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
@@ -90,6 +89,7 @@ var (
 
 // Serve answers one request of the radio rd. The returned Page is sorted and cut to MaxItems.
 func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, error) {
+	req.Text.Identity = identityQuery(rd)
 	p := newPage(req.Text)
 	q := req.Query
 	var err error
@@ -166,13 +166,29 @@ func kindOf(tid *int) string {
 	return store.KindStation
 }
 
-// streamURL is the URL a station or an episode plays: a path on this server with the identity of the radio,
-// or an outside URL.
+// streamURL is the URL a station or an episode plays: a stream of this server with the identity of the radio
+// (the stream route of /api/radios/{id}/utils), or an outside URL.
 func streamURL(t Text, l service.Link) string {
-	if l.Local != "" {
-		return t.URL(l.Local)
+	if l.StreamID == "" {
+		return l.URL
 	}
-	return l.URL
+	u := t.URL("api/radios/" + strconv.Itoa(l.RadioID) + "/utils/stream/" + l.StreamID)
+	if t.Identity != "" {
+		u += "?" + t.Identity
+	}
+	return u
+}
+
+// identityQuery is the query that tells the stream route who the radio is: mac for an old XML radio, rid for
+// a JSON radio, which sends no header to audio streams. A radio without either gets nothing.
+func identityQuery(rd store.Radio) string {
+	switch {
+	case rd.MAC != nil:
+		return "mac=" + url.QueryEscape(*rd.MAC)
+	case rd.RID != nil:
+		return "rid=" + url.QueryEscape(*rd.RID)
+	}
+	return ""
 }
 
 // stationID is the ID of a station place: its item ID, or the 32 hex ID of a Radio-Browser station.
@@ -386,19 +402,14 @@ func (c *Core) playEpisode(ctx context.Context, rd store.Radio, p *Page, pidText
 	case err != nil:
 		return err
 	}
+	if pidText != strconv.Itoa(id) && d.Entry.Stream.StreamID != "" {
+		// the stream keeps the podcast ID as the request gave it, as the legacy app does
+		d.Entry.Stream.StreamID = pidText + "X" + strconv.Itoa(eid)
+	}
 	en := legacyEntry(t, d.Entry, playStatus(play))
 	en.PodcastID = pidText
-	if pidText != strconv.Itoa(id) {
-		en.URL = keepTypedID(en.URL, id, pidText)
-	}
 	p.add(en)
 	return nil
-}
-
-// keepTypedID writes the podcast ID as the request gave it into the stream URL of an episode (a proxied
-// episode links to stream.php?id=<podcast ID>&eid=...).
-func keepTypedID(u string, id int, typed string) string {
-	return strings.Replace(u, "stream.php?id="+strconv.Itoa(id)+"&eid=", "stream.php?id="+typed+"&eid=", 1)
 }
 
 // playBrowserStation plays a Radio-Browser station by its station ID and records it as played. Its previous

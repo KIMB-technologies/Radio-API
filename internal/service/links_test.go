@@ -6,18 +6,55 @@ import (
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// Stream links carry the identity of the radio: mac for old radios, as the legacy app sent it, and rid for
-// JSON radios, which have no MAC and send no Authorization header to audio streams.
-func TestRadioParamOfStreamLinks(t *testing.T) {
-	mac := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	rid := "NAJJG59PI2T0K1L7L5Y8"
-	if got := radioParam(store.Radio{MAC: &mac}); got != "&mac="+mac {
-		t.Errorf("old radio: radioParam = %q, want mac", got)
+// A proxied station links to a stream of its radio, without identity: the adapters add that.
+func TestStationLinkIsAStreamOfTheRadio(t *testing.T) {
+	rd := store.Radio{ID: 7}
+	got := stationLink(rd, store.Item{ID: 1001, URL: "https://example.com/a", Proxy: true})
+	if got != (Link{RadioID: 7, StreamID: "1001"}) {
+		t.Errorf("proxied station: link = %+v, want the stream 1001 of radio 7", got)
 	}
-	if got := radioParam(store.Radio{RID: &rid}); got != "&rid="+rid {
-		t.Errorf("JSON radio: radioParam = %q, want rid", got)
+	got = stationLink(rd, store.Item{ID: 1002, URL: "https://example.com/b"})
+	if got != (Link{URL: "https://example.com/b"}) {
+		t.Errorf("station not proxied: link = %+v, want its URL", got)
 	}
-	if got := radioParam(store.Radio{}); got != "" {
-		t.Errorf("radio without identifiers: radioParam = %q, want empty", got)
+}
+
+func TestParseStreamID(t *testing.T) {
+	uuid := "0123456789abcdef0123456789abcdef"
+	for _, c := range []struct {
+		text string
+		want StreamID
+	}{
+		{"1000", StreamID{Kind: StreamStation, ID: 1000}},
+		{"0001001", StreamID{Kind: StreamStation, ID: 1001}}, // leading zeros, as the legacy app took them
+		{"1001X2", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
+		{"0001001X02", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
+		{uuid, StreamID{Kind: StreamBrowser, UUID: uuid}},
+	} {
+		got, err := ParseStreamID(c.text)
+		if err != nil || got != c.want {
+			t.Errorf("ParseStreamID(%q) = %+v, %v; want %+v", c.text, got, err, c.want)
+		}
+	}
+	for _, text := range []string{"", "abc", "1001X", "X1", "1001X2X3", "1001x2", "0123456789ABCDEF0123456789ABCDEF", "-1"} {
+		if _, err := ParseStreamID(text); err == nil {
+			t.Errorf("ParseStreamID(%q): no error, want ErrInvalid", text)
+		}
+	}
+	// String is the form in a path: the same ID again, for the forms without leading zeros
+	for _, text := range []string{"1000", "1001X2", uuid} {
+		id, _ := ParseStreamID(text)
+		if id.String() != text {
+			t.Errorf("String of %q = %q", text, id.String())
+		}
+	}
+}
+
+func TestValidIdentity(t *testing.T) {
+	if !ValidMAC("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") || ValidMAC("xyz") || ValidMAC("") {
+		t.Error("ValidMAC: wrong answer")
+	}
+	if !ValidRID("NAJJG59PI2T0K1L7L5Y8") || ValidRID("najjg59pi2") || ValidRID("") {
+		t.Error("ValidRID: wrong answer")
 	}
 }

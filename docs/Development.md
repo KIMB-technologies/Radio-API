@@ -98,10 +98,10 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 
 - `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies
 - `internal/service/`: all radio tasks (views, items, categories, podcasts, playback, Radio-Browser), without HTTP
-- `internal/api/`: JSON API adapter, OpenAPI spec, generated code and Swagger UI
+- `internal/api/`: JSON API adapter, OpenAPI spec, generated code, Swagger UI, and the utilities of the radios (`utils.go`: the stream route)
 - `internal/radioapi/`: the Radio-API protocol core (pages, texts, legacy messages)
 - `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API formats (spec, generated code, writer)
-- `internal/radioserver/`: the Radio-API routes: login stub, radio identity, `stream.php`, golden tests
+- `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
 - `internal/web/`: Web UI under `/app/`
 - `internal/i18n/`: UI texts, one INI file per language in `locales/`
 - `internal/auth/`: password hashing (PBKDF2) and tokens

@@ -24,7 +24,8 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Consider changing the way of streaming, see https://github.com/KIMB-technologies/Radio-API/issues/78
 	- Do we need an audio library? Audio should be reserved for the large version compile
 	- Nextcloud (`nc`) stations are listed and answer 501 on play. Open: `getMusicById`, and `LEGACY_NEXTCLOUD` (`CONF_LEGACY_NEXTCLOUD` in the PHP app; the Go app does not read it yet)
-	- Stream links carry the MAC or RID of the radio (`stream.php?...&mac=` or `&rid=`). Open: move this into headers or cookies
+	- Streams are at `/api/radios/{id}/utils/stream/{streamId}` (done, see History). Stream links of the radios still carry the identity (`?mac=` or `?rid=`). Open: can the radios send it in a header, so that it leaves the URL?
+	- `m3u.php` goes under the utilities too: `/api/radios/{id}/utils/`
 
 11. [ ] Implement own streams
 	- See the heading "### Own Streams" in `legacy/Setup.md`. The streams are global for the server, and their URLs are defined in the config

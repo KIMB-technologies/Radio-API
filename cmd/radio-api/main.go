@@ -122,7 +122,6 @@ func run(cfgPath string) error {
 		Service: svc,
 		XML:     xmlapi.NewHandler(core),
 		JSON:    jsonapi.NewHandler(core),
-		Client:  client,
 	})
 	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXIPProto, jsonAPI, webUI, radio)
 	srv := &http.Server{

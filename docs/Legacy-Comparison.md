@@ -67,10 +67,11 @@ Other checks from step 8:
 - The login stub `/setupapp/1/asp/BrowseXML/loginXML.asp` gives the same body.
 - An unknown MAC on `/` gives the same XML start page; the radio is registered on first contact, as in the legacy app.
 - A request without identity: the legacy app answers 303 to `/gui/view.php?redirFromIndex`, the Go app 303 to `/app/` (intended).
-- `stream.php` without an identity answers 200 with the legacy text in the legacy app and 401 in the Go app (intended).
-- `stream.php` without `id` or with an unknown or non-numeric `id`: the legacy app answers 200 with an `<Error>` body; the Go app answers 400 with plain text (intended).
+- The stream path (step 8, before the utilities change): `stream.php` without an identity answers 200 with the legacy text in the legacy app and 401 in the Go app.
+- The stream path (before the utilities change): `stream.php` without `id` or with an unknown or non-numeric `id` answers 200 with an `<Error>` body in the legacy app, and 400 with plain text in the Go app.
+- Since the utilities change, the Go app has no `stream.php`: `/stream.php` answers the XML start page with a MAC and a redirect to `/app/` without identity. Streams are `/api/radios/{id}/utils/stream/{streamId}`, with the errors as JSON (intended).
 - Stream proxy, station: both return `200 audio/mpeg` (the stream never ends, so curl stops at its timeout).
-- Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `id=3000&eid=1`, the Go request `id=1001&eid=1`.
+- Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `/stream.php?id=3000&eid=1`, the Go request `/api/radios/1/utils/stream/1001X1?mac=…` (after the utilities change; before it, `/stream.php?id=1001&eid=1`).
 - Stream proxy, upstream unreachable: the Go app answers `502 Bad Gateway` with `stream could not be loaded`, and sends no `200` first.
 
 ## Expected differences
@@ -80,7 +81,8 @@ These are deliberate and are not to be "fixed" to match the legacy output:
 - The podcast ID: `1001` in Go (the new ID scheme) and `3000` in the legacy app.
 - The Recent directory on the start page and the `/recent` route. The legacy `/recent` answered the start page.
 - "My Last" is dropped from the Radio-Browser overview.
-- Stream errors use HTTP status codes; the legacy `<Error>` bodies are not sent.
+- Stream errors use HTTP status codes with a JSON body; the legacy `<Error>` bodies are not sent.
+- Stream links point to `/api/radios/{id}/utils/stream/{streamId}` with `?mac=` or `?rid=`, not to `/stream.php?id=&eid=`.
 - A request without identity redirects to `/app/`, not to `/gui/`.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.
