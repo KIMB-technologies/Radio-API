@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -124,37 +126,98 @@ func run(cfgPath string) error {
 		JSON:    jsonapi.NewHandler(core),
 	})
 	handler := server.New(filter, log.New(logFile, "", 0), cfg.TrustXIPProto, jsonAPI, webUI, radio)
-	srv := &http.Server{
-		Addr:    cfg.ListenAddr,
-		Handler: handler,
-		// No WriteTimeout: proxied radio streams run for hours.
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+	// Everything that can fail is done before the first listener serves: the certificate files and
+	// the addresses. Each listener is bound here, so "address in use" is returned and nothing is started.
+	var tlsConfig *tls.Config
+	if cfg.TLSEnabled() {
+		tlsConfig, err = server.TLSConfig(cfg.CertFile, cfg.KeyFile)
+		if err != nil {
+			return err
+		}
+		if cfg.CertFile == config.SelfSigned {
+			log.Print("HTTPS: generated a self-signed certificate in memory; it changes on each start")
+		}
+	}
+	endpoints, err := listen(handler, cfg, tlsConfig)
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	serveErr := make(chan error, 1)
-	go func() {
-		log.Printf("radio-api listening on %s", cfg.ListenAddr)
-		serveErr <- srv.ListenAndServe()
-	}()
+	// One result per server; each server returns exactly once, after its Serve call ends.
+	serveErr := make(chan error, len(endpoints))
+	for _, ep := range endpoints {
+		go func(ep endpoint) {
+			log.Printf("radio-api listening on %s (%s)", ep.ln.Addr(), ep.scheme)
+			if ep.scheme == "https" {
+				serveErr <- ep.srv.ServeTLS(ep.ln, "", "")
+			} else {
+				serveErr <- ep.srv.Serve(ep.ln)
+			}
+		}(ep)
+	}
 
+	var runErr error
+	pending := len(endpoints)
 	select {
 	case err := <-serveErr:
-		return err // e.g. the address is in use; ListenAndServe never returns nil
+		// A server failed (Serve never returns nil); the others are stopped below.
+		pending--
+		runErr = err
 	case <-ctx.Done():
 	}
 	log.Print("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		// requests still running after the timeout (streams) are cut off
-		srv.Close()
+	for _, ep := range endpoints {
+		if err := ep.srv.Shutdown(shutdownCtx); err != nil {
+			// requests still running after the timeout (streams) are cut off
+			ep.srv.Close()
+		}
 	}
-	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
-		return err
+	for ; pending > 0; pending-- {
+		if err := <-serveErr; runErr == nil && !errors.Is(err, http.ErrServerClosed) {
+			runErr = err
+		}
 	}
-	return nil
+	return runErr
+}
+
+// endpoint is one listening server: plain HTTP or HTTPS, with its own listener.
+type endpoint struct {
+	scheme string
+	srv    *http.Server
+	ln     net.Listener
+}
+
+// listen binds LISTEN_ADDR for HTTP and, when tlsConfig is set, LISTEN_ADDR_TLS for HTTPS. Both serve the same
+// handler. If an address cannot be bound, the listeners already bound are closed and the error is returned.
+func listen(handler http.Handler, cfg config.Config, tlsConfig *tls.Config) ([]endpoint, error) {
+	plain, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		return nil, err
+	}
+	endpoints := []endpoint{{"http", newServer(handler, nil), plain}}
+	if tlsConfig != nil {
+		secure, err := net.Listen("tcp", cfg.ListenAddrTLS)
+		if err != nil {
+			plain.Close()
+			return nil, err
+		}
+		endpoints = append(endpoints, endpoint{"https", newServer(handler, tlsConfig), secure})
+	}
+	return endpoints, nil
+}
+
+// newServer returns an HTTP server for handler. tlsConfig is nil for plain HTTP.
+func newServer(handler http.Handler, tlsConfig *tls.Config) *http.Server {
+	return &http.Server{
+		Handler:   handler,
+		TLSConfig: tlsConfig,
+		// No WriteTimeout: proxied radio streams run for hours.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
 }

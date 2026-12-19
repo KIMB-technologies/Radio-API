@@ -40,7 +40,9 @@ Every key can also be set as an environment variable with the same name. The var
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `ALLOWED_DOMAIN` | required | `all`, or a comma-separated list of domains whose resolved IP addresses may use the server |
-| `LISTEN_ADDR` | `:8080` | address to listen on |
+| `LISTEN_ADDR` | `:8080` | address to listen on for HTTP |
+| `LISTEN_ADDR_TLS` | `off` | address to listen on for HTTPS, e.g. `:8443`; `off` turns HTTPS off (see below) |
+| `CERT_FILE`, `KEY_FILE` | `self` | certificate and key file (PEM) for HTTPS; `self` for both generates a self-signed certificate in memory |
 | `LOG_FILE` | `stdout` | request log: a file path, `stdout` or `stderr` |
 | `DB_FILE` | `radio-api.db` | SQLite database file |
 | `ADMIN_USER`, `ADMIN_PW` | empty | initial admin, see below |
@@ -50,12 +52,20 @@ Every key can also be set as an environment variable with the same name. The var
 | `PROXY_LOCAL_RANGE` | `false` | `true` allows proxying streams and feeds from local addresses |
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 
+### HTTPS
+
+Set `LISTEN_ADDR_TLS` (e.g. `:8443`) to serve the same routes over HTTPS on a second port, next to the HTTP port. With `CERT_FILE` and `KEY_FILE` both `self`, the app generates a self-signed certificate in memory on each start. It is not saved, so it changes on every restart and browsers warn about it. Radios with HTTPS do not check certificates, so this is what they need. To use your own certificate, set both keys to PEM files instead. The files are read on start, and a wrong path stops the app before it listens.
+
+Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy.
+
+The HTTPS port uses TLS 1.2 or newer with Go's default cipher suites. Old TLS stacks that only offer RSA key exchange (e.g. `TLS_RSA_WITH_AES_128_CBC_SHA`) cannot connect; the XML radios use plain HTTP anyway.
+
 The admin user is created on start if it does not exist. If it exists, its password is reset to `ADMIN_PW`. If `ADMIN_USER` and `ADMIN_PW` are both empty, an existing user in the database is used. If both are empty and there is no user, the app does not start.
 
 ## Using the app
 
 - **JSON API** at `/api/`. The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`). Log in with `POST /api/login` and send the token as `Authorization: Bearer <token>`.
-- **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over plain HTTP only to `localhost`, so use HTTPS (e.g. a reverse proxy) for remote access.
+- **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over plain HTTP only to `localhost`, so use HTTPS (`LISTEN_ADDR_TLS`, or a reverse proxy) for remote access.
 - **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header. The streams of the radios are at `/api/radios/{id}/utils/stream/{streamId}` (a station, an episode such as `1001X2`, or a Radio-Browser station); the radios get the links from their own API, with their identity. A request without a radio identity redirects to `/app/`.
 
 In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage stations, podcasts, episodes, categories and merges, and search Radio-Browser. The preview shows the radio's menu as the radio shows it. Admins see all radios and users, and export and import the database as JSON.

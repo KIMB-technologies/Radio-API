@@ -94,6 +94,8 @@ It stores its data in `legacy/php/data/`, which changes when you use it, so git 
 
 The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to another port, e.g. `:8081`.
 
+HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and use `curl -k https://localhost:8443/`: the self-signed certificate is new on each start, so `-k` is needed.
+
 ## Layout
 
 - `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"gopkg.in/ini.v1"
@@ -14,6 +16,9 @@ import (
 // Config holds the app settings. Environment variables override INI values.
 type Config struct {
 	ListenAddr      string
+	ListenAddrTLS   string // "off", or the address of the HTTPS listener
+	CertFile        string // "self", or the certificate file of the HTTPS listener
+	KeyFile         string // "self", or the key file of the HTTPS listener
 	LogFile         string
 	AllowedDomain   string
 	CacheExpire     time.Duration
@@ -26,12 +31,21 @@ type Config struct {
 	TokenExpire     time.Duration
 }
 
+// TLSOff is the LISTEN_ADDR_TLS value that turns the HTTPS listener off.
+const TLSOff = "off"
+
+// SelfSigned is the CERT_FILE and KEY_FILE value that makes the app generate its own certificate in memory.
+const SelfSigned = "self"
+
 // Defaults returns the settings used when a key is set neither in the INI file nor in the environment.
 // ALLOWED_DOMAIN and ADMIN_USER have no default here: Load requires the first, and the admin is optional.
 // WriteDefault takes these values for a new config file.
 func Defaults() Config {
 	return Config{
 		ListenAddr:      ":8080",
+		ListenAddrTLS:   TLSOff,
+		CertFile:        SelfSigned,
+		KeyFile:         SelfSigned,
 		LogFile:         "stdout",
 		CacheExpire:     1200 * time.Second, // as in the legacy env.json
 		TrustXIPProto:   false,
@@ -87,6 +101,9 @@ func Load(path string) (Config, error) {
 	def := Defaults()
 	cfg := Config{
 		ListenAddr:    str("LISTEN_ADDR", def.ListenAddr),
+		ListenAddrTLS: str("LISTEN_ADDR_TLS", def.ListenAddrTLS),
+		CertFile:      str("CERT_FILE", def.CertFile),
+		KeyFile:       str("KEY_FILE", def.KeyFile),
 		LogFile:       str("LOG_FILE", def.LogFile),
 		AllowedDomain: str("ALLOWED_DOMAIN", ""),
 		DBFile:        str("DB_FILE", def.DBFile),
@@ -117,7 +134,34 @@ func Load(path string) (Config, error) {
 	if cfg.TokenExpire == 0 {
 		return Config{}, errors.New("TOKEN_EXPIRE: must be greater than zero")
 	}
+	if err := checkTLS(cfg); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// TLSEnabled reports whether the HTTPS listener is on (LISTEN_ADDR_TLS is not "off").
+func (c Config) TLSEnabled() bool {
+	return !strings.EqualFold(c.ListenAddrTLS, TLSOff)
+}
+
+// checkTLS validates the HTTPS settings: LISTEN_ADDR_TLS is off or a host:port address that is not the plain
+// listener, and CERT_FILE and KEY_FILE are both "self" or both a file. The files are read when the app starts.
+func checkTLS(cfg Config) error {
+	if !cfg.TLSEnabled() {
+		return nil
+	}
+	_, port, err := net.SplitHostPort(cfg.ListenAddrTLS)
+	if n, convErr := strconv.Atoi(port); err != nil || convErr != nil || n < 1 || n > 65535 {
+		return fmt.Errorf("LISTEN_ADDR_TLS: %q is not off or an address like :8443 or 127.0.0.1:8443", cfg.ListenAddrTLS)
+	}
+	if _, httpPort, err := net.SplitHostPort(cfg.ListenAddr); err == nil && httpPort == port {
+		return errors.New("LISTEN_ADDR_TLS and LISTEN_ADDR must use different ports")
+	}
+	if (cfg.CertFile == SelfSigned) != (cfg.KeyFile == SelfSigned) {
+		return errors.New("CERT_FILE and KEY_FILE must both be \"self\", or both be files")
+	}
+	return nil
 }
 
 func readINI(path string) (*ini.File, error) {

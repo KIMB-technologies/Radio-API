@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -165,5 +165,60 @@ func TestParseDuration(t *testing.T) {
 		if _, err := parseDuration(bad); err == nil {
 			t.Errorf("parseDuration(%q): expected error", bad)
 		}
+	}
+}
+
+func TestTLSSettings(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+
+	cfg, err := Load(path)
+	if err != nil || cfg.TLSEnabled() || cfg.CertFile != SelfSigned || cfg.KeyFile != SelfSigned {
+		t.Fatalf("defaults = %+v, err = %v; want HTTPS off with self certificates", cfg, err)
+	}
+
+	// The example config quotes its values; the quotes must not end up in the value.
+	cfg, err = Load(writeINI(t, "ALLOWED_DOMAIN = all\nLISTEN_ADDR_TLS = \":8443\"\nCERT_FILE = \"self\"\nKEY_FILE = \"self\"\n"))
+	if err != nil || cfg.ListenAddrTLS != ":8443" || !cfg.TLSEnabled() {
+		t.Errorf("quoted LISTEN_ADDR_TLS = %q, err = %v; want :8443", cfg.ListenAddrTLS, err)
+	}
+	cfg, err = Load(writeINI(t, "ALLOWED_DOMAIN = all\nLISTEN_ADDR_TLS = \"OFF\"\n"))
+	if err != nil || cfg.TLSEnabled() {
+		t.Errorf("LISTEN_ADDR_TLS = OFF: TLSEnabled = %v, err = %v; want off", cfg.TLSEnabled(), err)
+	}
+
+	t.Setenv("LISTEN_ADDR_TLS", "127.0.0.1:8443")
+	t.Setenv("CERT_FILE", "/etc/radio-api/cert.pem")
+	t.Setenv("KEY_FILE", "/etc/radio-api/key.pem")
+	cfg, err = Load(path)
+	if err != nil || cfg.ListenAddrTLS != "127.0.0.1:8443" || cfg.CertFile != "/etc/radio-api/cert.pem" || cfg.KeyFile != "/etc/radio-api/key.pem" {
+		t.Errorf("environment TLS settings = %+v, err = %v", cfg, err)
+	}
+}
+
+func TestTLSSettingsRejected(t *testing.T) {
+	clearEnv(t)
+	cases := map[string]string{
+		"bare port":           "LISTEN_ADDR_TLS = 8443\n",
+		"non-numeric port":    "LISTEN_ADDR_TLS = :https\n",
+		"port out of range":   "LISTEN_ADDR_TLS = :70000\n",
+		"same port as HTTP":   "LISTEN_ADDR_TLS = :8080\n",
+		"certificate, no key": "LISTEN_ADDR_TLS = :8443\nCERT_FILE = /etc/radio-api/cert.pem\n",
+		"key, no certificate": "LISTEN_ADDR_TLS = :8443\nKEY_FILE = /etc/radio-api/key.pem\n",
+	}
+	for name, extra := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\n"+extra)); err == nil {
+				t.Errorf("%q accepted", extra)
+			}
+		})
+	}
+}
+
+func TestTLSIgnoresBadFilesWhileOff(t *testing.T) {
+	clearEnv(t)
+	// With HTTPS off, the certificate settings are not used and are not checked.
+	if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\nCERT_FILE = /etc/radio-api/cert.pem\n")); err != nil {
+		t.Errorf("CERT_FILE alone with HTTPS off: %v", err)
 	}
 }

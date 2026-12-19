@@ -57,6 +57,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Update check: look on GitHub whether a newer release exists and show a note in `/app/` (admins only, or all visitors via config value). Needs the release tags of this step
 		- How often to check (every three days?). Cache the result in memory: the first check after a day of running, so frequent restarts do not cause many requests. A config key turns it off, so the server does not contact GitHub
 		- Make sure this does not break the update check of the older PHP version, which uses the GitHub tags
+	- Open: test the HTTPS listener (`LISTEN_ADDR_TLS`, see History) with a real JSON radio. Go's default cipher suites do not offer RSA key exchange, so a radio whose TLS stack needs it cannot connect. Decide, with the radio's result, whether to offer it (a security trade-off), and check that the radio accepts the self-signed certificate
 
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server

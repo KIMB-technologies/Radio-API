@@ -91,6 +91,9 @@ func TestINIRoundTrip(t *testing.T) {
 	want.CacheExpire = 20 * time.Minute
 	want.TokenExpire = 90 * time.Minute
 	want.TrustXIPProto = true
+	want.ListenAddrTLS = ":8443"
+	want.CertFile = "/etc/radio-api/cert.pem"
+	want.KeyFile = "/etc/radio-api/key.pem"
 
 	got, err := Load(writeINI(t, want.INI()))
 	if err != nil {

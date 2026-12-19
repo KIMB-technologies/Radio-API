@@ -51,7 +51,8 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - We still want the network filter as in ALLOWED_DOMAIN for all web request
 	- `ALLOWED_DOMAIN` (required): `all`, or a comma-separated list of domains whose resolved IPs are allowed
 	- `TRUST_X_IP_PROTO` (default `false`): if `true`, the client IP is read from the `X-Real-IP` header and the scheme (http or https) from `X-Forwarded-Proto`, both set by a reverse proxy. If `false`, both headers are removed from every request: only the TCP peer address and the TLS state of the connection count, so a client cannot spoof them
-- `LISTEN_ADDR` (default `:8080`): address the app listens on
+- `LISTEN_ADDR` (default `:8080`): address the app listens on for HTTP
+- `LISTEN_ADDR_TLS` (default `off`): address for HTTPS (e.g. `:8443`), serving the same routes; `off` turns it off. With HTTPS on, `CERT_FILE` and `KEY_FILE` (both default `self`) either are both `self` (a self-signed certificate is generated in memory on each start, never written to disk) or both PEM file paths; a mix is an error
 - `LOG_FILE` (default `stdout`): request log, a file path, `stdout` or `stderr`
 - `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache
 - Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, Secure, SameSite=Strict cookie instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump

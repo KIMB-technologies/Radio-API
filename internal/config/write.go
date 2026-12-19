@@ -16,13 +16,16 @@ import (
 const DefaultAdminUser = "gopher"
 
 // envKeys lists the setting names that Load also reads from the environment.
-var envKeys = []string{"LISTEN_ADDR", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
+var envKeys = []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
 
 // INI returns the config file text for c: every key with its value, in the format Load reads.
 func (c Config) INI() string {
 	entries := []struct{ comment, key, value string }{
-		{"Address the app listens on", "LISTEN_ADDR", c.ListenAddr},
-		{"# Log file for requests, or 'stdout'", "LOG_FILE", c.LogFile},
+		{"Address the app listens on for HTTP", "LISTEN_ADDR", c.ListenAddr},
+		{"Address for HTTPS, e.g. :8443, or 'off' (use a reverse proxy for TLS instead)", "LISTEN_ADDR_TLS", c.ListenAddrTLS},
+		{"Certificate file for HTTPS, or 'self' for a self-signed certificate generated in memory on each start", "CERT_FILE", c.CertFile},
+		{"Key file for HTTPS, or 'self' (must be 'self' together with CERT_FILE)", "KEY_FILE", c.KeyFile},
+		{"Log file for requests: a path, 'stdout' or 'stderr'", "LOG_FILE", c.LogFile},
 		{"\"all\", or a comma-separated list of domains whose resolved IPs may use the app", "ALLOWED_DOMAIN", c.AllowedDomain},
 		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
 		{"Read the client IP from X-Real-IP and the scheme (http or https) from X-Forwarded-Proto (only behind a trusted reverse proxy)", "TRUST_X_IP_PROTO", strconv.FormatBool(c.TrustXIPProto)},
