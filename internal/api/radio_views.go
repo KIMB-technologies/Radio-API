@@ -223,7 +223,7 @@ func (s *Server) RadioStation(w http.ResponseWriter, r *http.Request, id Id, sta
 		Name:        d.Entry.Name,
 		Stream:      streamURL(d.Entry.Stream),
 		Description: d.Entry.Desc,
-		Logo:        d.Entry.Logo,
+		Logo:        imageURL(d.Entry.Logo),
 	})
 }
 
@@ -258,7 +258,7 @@ func (s *Server) RadioEpisode(w http.ResponseWriter, r *http.Request, id Id, epi
 		Unread:      d.Entry.Unread,
 		Stream:      streamURL(d.Entry.Stream),
 		Description: d.Entry.Desc,
-		Logo:        d.Entry.Logo,
+		Logo:        imageURL(d.Entry.Logo),
 	})
 }
 

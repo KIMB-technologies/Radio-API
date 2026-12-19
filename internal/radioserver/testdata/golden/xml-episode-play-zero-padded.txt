@@ -11,7 +11,7 @@ HTTP 200 text/plain;charset=UTF-8
     <ItemType>ShowEpisode</ItemType>
     <ShowEpisodeID>01002X1</ShowEpisodeID>
     <ShowName>Two Show</ShowName>
-    <Logo>http://radio.example/media/default.png</Logo>
+    <Logo>http://radio.example/api/radios/1/utils/image/1002</Logo>
     <ShowEpisodeName>Episode A</ShowEpisodeName>
     <ShowEpisodeURL>http://host.test/a.mp3</ShowEpisodeURL>
     <BookmarkShow></BookmarkShow>

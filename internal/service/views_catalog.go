@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -234,7 +235,7 @@ func (s *Service) PodcastView(ctx context.Context, rd store.Radio, id int) (List
 		n := i + 1
 		entry := episodeEntry(pod.Feed.Title, Place{Kind: PlaceEpisode, ID: id, Episode: n}, ep.Title, !finished[ep.URL],
 			s.episodeLink(ctx, rd, pod.Item, n, ep.URL, false))
-		entry.Desc, entry.Logo = ep.Description, pod.Feed.Logo
+		entry.Desc, entry.Logo = ep.Description, s.logo(rd.ID, strconv.Itoa(id), pod.Feed.Logo)
 		l.add(entry)
 	}
 	sortEntries(l.Entries)

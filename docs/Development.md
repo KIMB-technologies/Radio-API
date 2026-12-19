@@ -44,7 +44,12 @@ go vet ./...
 gofmt -l .
 ```
 
-`gofmt -l .` must print nothing.
+`gofmt -l .` must print nothing. The minimal build (tag `minimal`, see [../README.md](../README.md)) has its own tests, which run the image code only when it is part of the build. Run them too:
+
+```sh
+go test -count=1 -tags minimal ./...
+go vet -tags minimal ./...
+```
 
 The golden files in `internal/radioserver/testdata/golden` hold the output of the legacy PHP app. Rewrite them only for an intended change of that output:
 
@@ -60,7 +65,7 @@ To compare the Go app with the PHP app request by request, see [Legacy-Compariso
 sh scripts/build.sh
 ```
 
-This writes binaries to `dist/` for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64. The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms. For a single target:
+This writes two variants for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without it). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/images"
 )
 
 // proxyHeaders are set by a reverse proxy: the client IP and the scheme the client used.
@@ -30,9 +31,21 @@ func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, we
 	mux.Handle("/api/", jsonAPI)
 	mux.Handle("/app/", webUI)
 	mux.HandleFunc("/favicon.ico", serveFavicon)
+	mux.HandleFunc("/media/default.png", serveDefaultImage)
 	mux.Handle("/", radio)
 
 	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
+}
+
+// serveDefaultImage answers the default logo, which the radio links use for an entry without one (the
+// legacy media/default.png). It is embedded, so it is served in every build.
+func serveDefaultImage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(images.DefaultPNG)
+	}
 }
 
 func serveFavicon(w http.ResponseWriter, r *http.Request) {

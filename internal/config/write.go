@@ -16,7 +16,7 @@ import (
 const DefaultAdminUser = "gopher"
 
 // envKeys lists the setting names that Load also reads from the environment.
-var envKeys = []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
+var envKeys = []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
 
 // INI returns the config file text for c: every key with its value, in the format Load reads.
 func (c Config) INI() string {
@@ -34,6 +34,7 @@ func (c Config) INI() string {
 		{"SQLite database file", "DB_FILE", c.DBFile},
 		{"Initial admin account; it is created on start, or its password is reset to ADMIN_PW", "ADMIN_USER", c.AdminUser},
 		{"Password of the initial admin account", "ADMIN_PW", c.AdminPW},
+		{"Logo cache: 'off', or a directory where logos are downloaded once and served as 256x256 PNG (full build only)", "IMAGE_CACHE", c.ImageCache},
 		{"Lifetime of login tokens as a Go duration (e.g. 2h)", "TOKEN_EXPIRE", formatDuration(c.TokenExpire)},
 	}
 	var b strings.Builder

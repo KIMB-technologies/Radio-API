@@ -1,10 +1,13 @@
 #!/bin/sh
-# Cross-compiles radio-api into dist/ for the target platforms (pure Go, no cgo).
+# Cross-compiles radio-api into dist/ for the target platforms (pure Go, no cgo), in two variants:
+#   full:    with image processing (logo conversion and the logo cache)
+#   minimal: without it (build tag minimal); the image route answers 501, logos link to the outside
+# OUT_DIR overrides the output directory.
 set -eu
 
 cd "$(dirname "$0")/.."
 
-out="dist"
+out="${OUT_DIR:-dist}"
 rm -rf "$out"
 mkdir -p "$out"
 
@@ -16,16 +19,26 @@ darwin/arm64
 windows/amd64
 "
 
-for target in $targets; do
-	goos=$(echo "$target" | cut -d/ -f1)
-	goarch=$(echo "$target" | cut -d/ -f2)
-	goarm=$(echo "$target" | cut -d/ -f3)
+for variant in full minimal; do
+	tags=""
+	[ "$variant" = "minimal" ] && tags="minimal"
 
-	name="radio-api-${goos}-${goarch}"
-	[ -n "$goarm" ] && name="${name}v${goarm}"
-	[ "$goos" = "windows" ] && name="${name}.exe"
+	for target in $targets; do
+		goos=$(echo "$target" | cut -d/ -f1)
+		goarch=$(echo "$target" | cut -d/ -f2)
+		goarm=$(echo "$target" | cut -d/ -f3)
 
-	echo "building $name"
-	CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
-		go build -trimpath -ldflags="-s -w" -o "$out/$name" ./cmd/radio-api
+		name="radio-api-${variant}-${goos}-${goarch}"
+		[ -n "$goarm" ] && name="${name}v${goarm}"
+		[ "$goos" = "windows" ] && name="${name}.exe"
+
+		echo "building $name"
+		if [ -n "$tags" ]; then
+			CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
+				go build -trimpath -tags "$tags" -ldflags="-s -w" -o "$out/$name" ./cmd/radio-api
+		else
+			CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
+				go build -trimpath -ldflags="-s -w" -o "$out/$name" ./cmd/radio-api
+		fi
+	done
 done

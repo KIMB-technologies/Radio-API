@@ -1,10 +1,12 @@
 package radioapi
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 // maxText is the longest text a radio shows (legacy cleanText).
@@ -83,11 +85,14 @@ func phpEmpty(s string) bool {
 	return s == "" || s == "0"
 }
 
-// Logo returns the logo URL of a radio (legacy RadioLogo::logoUrl without the
-// logo cache): a logo that is not an http URL is replaced by the default logo.
-func (t Text) Logo(logo string) string {
-	if !strings.HasPrefix(logo, "http") {
-		return t.URL("media/default.png")
+// Image returns the URL of a logo: the image route of this server, the logo outside, or the default image
+// for an entry without one. The image route needs no identity, so the radio's links carry none.
+func (t Text) Image(img service.Image) string {
+	switch {
+	case img.ImageID != "":
+		return t.URL(fmt.Sprintf("api/radios/%d/utils/image/%s", img.RadioID, img.ImageID))
+	case strings.HasPrefix(img.URL, "http"):
+		return img.URL
 	}
-	return logo
+	return t.URL("media/default.png")
 }

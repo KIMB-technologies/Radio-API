@@ -20,7 +20,7 @@ HTTP 200 application/json
                 "description": "",
                 "images": [
                     {
-                        "url": "http://radio.example/media/default.png",
+                        "url": "http://radio.example/api/radios/2/utils/image/1007",
                         "size": [
                             150,
                             150
@@ -50,7 +50,7 @@ HTTP 200 application/json
                 "description": "",
                 "images": [
                     {
-                        "url": "http://radio.example/media/default.png",
+                        "url": "http://radio.example/api/radios/2/utils/image/1007",
                         "size": [
                             150,
                             150

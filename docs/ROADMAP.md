@@ -12,14 +12,10 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 6. [x] Web interface (`/app/`), user and admin views: Go templates, German and English, login in an HttpOnly cookie.
 7. [x] Radio parts in the JSON API and the Web UI: stations, podcasts, categories, merges, Radio-Browser, proxying, edit page.
 8. [x] Radio-API compatibility (`/` routes, XML and JSON): service layer, radio views at `/api/radios/{id}/radio/...`, preview at `/app/radios/{id}/preview`, comparison with the PHP app. See [Radio-Views.md](Radio-Views.md), [Radio-Tree.md](Radio-Tree.md) and [Legacy-Comparison.md](Legacy-Comparison.md).
+9. [x] Image route `/api/radios/{id}/utils/image/{imageId}` (`image.php`): 256x256 PNG logos, the `IMAGE_CACHE` directory and its admin clear, the default image embedded. Full build (image processing) and minimal build (tag `minimal`). See [History.md](History.md).
+
 
 ## Open
-
-9. [ ] Implement the image proxy: `image.php`
-	- To decide: Go image processing library (convert and resize JPG, PNG, SVG)
-	- Is it possible to build it so that image processing is not always part of the compiled binary, i.e. a small and a large version?
-	- Also here: the logo cache, and `media/default.png` as fallback image (embedded with go embed; the URL may change)
-
 10. [ ] Implement the audio files as streams: `m3u.php` (enables Nextcloud radio stations)
 	- Consider changing the way of streaming, see https://github.com/KIMB-technologies/Radio-API/issues/78
 	- Do we need an audio library? Audio should be reserved for the large version compile
@@ -71,5 +67,6 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- To decide: config keys for the server IP, the upstream resolver and the window length
 
 18. [ ] More features
+	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
 	- Update the `r_id` parsing and the docs at https://github.com/kimbtech/WiFi-RadioAPI

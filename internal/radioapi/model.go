@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"kimb-technologies.eu/radio-api/internal/natural"
+	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 // MaxItems is the most entries of one page. More entries make the radio crash.
@@ -44,7 +45,7 @@ type Entry struct {
 	Title   string // episode title
 	URL     string
 	Desc    string
-	Logo    string
+	Logo    service.Image
 	Top     bool   // episode is unread
 	Last    bool   // directory is the last entry
 	Service string // index entries only: "radio" or "feed"

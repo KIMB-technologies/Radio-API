@@ -39,6 +39,13 @@
 			</div>
 		</form>
 	</section>
+	{{if .ImageCache}}
+	<section>
+		<h2>{{.Tr "admin.images"}}</h2>
+		<p class="hint">{{.Tr "admin.images.hint"}}</p>
+		<p><button type="button" id="clear-images">{{.Tr "button.clear_images"}}</button></p>
+	</section>
+	{{end}}
 	<section>
 		<h2>{{.Tr "admin.dump"}}</h2>
 		<p class="hint">{{.Tr "admin.dump.hint"}}</p>

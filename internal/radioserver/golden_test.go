@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
+	"kimb-technologies.eu/radio-api/internal/images"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
+
+// imageRoute matches the image route of a radio, as the golden files of the full build name it.
+var imageRoute = regexp.MustCompile(`(http://[^/"<\s]+)/api/radios/[0-9]+/utils/image/[^"<\s]+`)
 
 // update rewrites the golden files from the current output. Run it only when a change of the legacy output is
 // intended: go test ./internal/radioserver -run Golden -update
@@ -173,6 +178,11 @@ func TestLegacyOutputGolden(t *testing.T) {
 			// The fake host has a random port and a radio a random GUI-Code: the golden files name them fixed.
 			body := strings.ReplaceAll(rec.Body.String(), f.host.URL, "http://host.test")
 			body = strings.ReplaceAll(body, r.rd.Code, "GUI-CODE")
+			if !images.Available {
+				// The minimal build has no image route: an entry without a logo gets the default image, as the
+				// legacy app gave it. The golden files hold the full build's links, where that entry links the route.
+				body = imageRoute.ReplaceAllString(body, "${1}/media/default.png")
+			}
 			got := fmt.Sprintf("HTTP %d %s\n%s", rec.Code, rec.Header().Get("Content-Type"), body)
 			checkGolden(t, filepath.Join("testdata", "golden", r.prefix+"-"+req.name+".txt"), got)
 		}
@@ -195,7 +205,11 @@ func checkGolden(t *testing.T, file, got string) {
 	if err != nil {
 		t.Fatalf("golden file %s: %v (run with -update to write it)", file, err)
 	}
-	if string(want) != got {
-		t.Errorf("%s differs from the legacy output:\nwant: %.400s\n got: %.400s", file, want, got)
+	expected := string(want)
+	if !images.Available {
+		expected = imageRoute.ReplaceAllString(expected, "${1}/media/default.png")
+	}
+	if expected != got {
+		t.Errorf("%s differs from the legacy output:\nwant: %.400s\n got: %.400s", file, expected, got)
 	}
 }

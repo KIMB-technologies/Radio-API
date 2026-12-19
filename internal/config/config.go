@@ -25,6 +25,7 @@ type Config struct {
 	TrustXIPProto   bool
 	AllowRegister   bool
 	ProxyLocalRange bool
+	ImageCache      string // "off", or the directory of the logo cache
 	DBFile          string
 	AdminUser       string
 	AdminPW         string
@@ -51,6 +52,7 @@ func Defaults() Config {
 		TrustXIPProto:   false,
 		AllowRegister:   true,
 		ProxyLocalRange: false,
+		ImageCache:      "off",
 		DBFile:          "radio-api.db",
 		TokenExpire:     2 * time.Hour,
 	}
@@ -125,6 +127,7 @@ func Load(path string) (Config, error) {
 	if cfg.AllowRegister, err = boolean("ALLOW_REGISTER", def.AllowRegister); err != nil {
 		return Config{}, err
 	}
+	cfg.ImageCache = str("IMAGE_CACHE", def.ImageCache)
 	if cfg.ProxyLocalRange, err = boolean("PROXY_LOCAL_RANGE", def.ProxyLocalRange); err != nil {
 		return Config{}, err
 	}

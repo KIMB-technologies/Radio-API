@@ -654,6 +654,16 @@
 		}
 	}
 
+	async function clearImages() {
+		if (!confirm(t('admin.images.confirm'))) return;
+		try {
+			const res = await api('DELETE', '/admin/image-cache');
+			show(`${t('admin.images.done')} (${res.removed})`);
+		} catch (err) {
+			fail(err);
+		}
+	}
+
 	function initAdmin() {
 		$('#admin').hidden = false;
 		$('#user-form').addEventListener('submit', saveUser);
@@ -661,6 +671,7 @@
 		$('#radio-form').addEventListener('submit', saveRadio);
 		$('#radio-reset').addEventListener('click', resetRadioForm);
 		$('#import-form').addEventListener('submit', importDump);
+		if ($('#clear-images')) $('#clear-images').addEventListener('click', clearImages);
 		return Promise.all([loadUsers(), loadAdminRadios()]);
 	}
 

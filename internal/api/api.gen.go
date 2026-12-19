@@ -189,6 +189,12 @@ type Error struct {
 	Error string `json:"error"`
 }
 
+// ImageCacheCleared defines model for ImageCacheCleared.
+type ImageCacheCleared struct {
+	// Removed Number of cached logos deleted
+	Removed int `json:"removed"`
+}
+
 // Item defines model for Item.
 type Item struct {
 	CategoryId  *int   `json:"category_id"`
@@ -334,7 +340,7 @@ type RadioStation struct {
 	Description string `json:"description"`
 	Id          string `json:"id"`
 
-	// Logo Logo URL, empty if none
+	// Logo Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /media/default.png) or an outside URL; never empty
 	Logo     string `json:"logo"`
 	Name     string `json:"name"`
 	Previous string `json:"previous"`
@@ -385,6 +391,9 @@ type EpisodeId = int
 
 // Id defines model for Id.
 type Id = int
+
+// ImageId defines model for ImageId.
+type ImageId = string
 
 // ItemId defines model for ItemId.
 type ItemId = int
@@ -532,6 +541,9 @@ type ServerInterface interface {
 	// AdminExport Export all data as a JSON document (admin); tokens are not included
 	// (GET /api/admin/export)
 	AdminExport(w http.ResponseWriter, r *http.Request)
+	// AdminClearImageCache Delete all cached logos (admin); the next request of a logo downloads it again. Only with IMAGE_CACHE set to a directory and the full build
+	// (DELETE /api/admin/image-cache)
+	AdminClearImageCache(w http.ResponseWriter, r *http.Request)
 	// AdminImport Replace all data with a JSON export (admin). All tokens are revoked, the importing admin has to log in again
 	// (POST /api/admin/import)
 	AdminImport(w http.ResponseWriter, r *http.Request)
@@ -655,6 +667,9 @@ type ServerInterface interface {
 	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
 	// (POST /api/radios/{id}/unclaim)
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// ImageItem The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG
+	// (GET /api/radios/{id}/utils/image/{imageId})
+	ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId)
 	// StreamItem The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing
 	// (GET /api/radios/{id}/utils/stream/{streamId})
 	StreamItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params StreamItemParams)
@@ -677,6 +692,20 @@ func (siw *ServerInterfaceWrapper) AdminExport(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminExport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminClearImageCache operation middleware
+func (siw *ServerInterfaceWrapper) AdminClearImageCache(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminClearImageCache(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1829,6 +1858,41 @@ func (siw *ServerInterfaceWrapper) UnclaimRadio(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ImageItem operation middleware
+func (siw *ServerInterfaceWrapper) ImageItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "imageId" -------------
+	var imageId ImageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "imageId", r.PathValue("imageId"), &imageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "imageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImageItem(w, r, id, imageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StreamItem operation middleware
 func (siw *ServerInterfaceWrapper) StreamItem(w http.ResponseWriter, r *http.Request) {
 
@@ -2042,6 +2106,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/radios", wrapper.AdminListRadios)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/radios", wrapper.AdminCreateRadio)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/radios/{id}", wrapper.AdminUpdateRadio)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/admin/image-cache", wrapper.AdminClearImageCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/export", wrapper.AdminExport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/import", wrapper.AdminImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/categories", wrapper.ListCategories)
@@ -2071,6 +2136,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}", wrapper.RadioBrowserMenu)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}/{term}", wrapper.RadioBrowserList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/stream/{streamId}", wrapper.StreamItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/image/{imageId}", wrapper.ImageItem)
 
 	return m
 }

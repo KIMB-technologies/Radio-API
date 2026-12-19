@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
 // browserLastMax is how many last streams a radio keeps in all: Radio-Browser stations and its own
@@ -166,4 +167,18 @@ func (s *Store) ListLastStreams(ctx context.Context, radioID int) ([]RecentStrea
 			rs.Browser = &b
 			return rs, nil
 		}, radioID)
+}
+
+// GetBrowserStation returns the cached Radio-Browser station with the UUID uuid, or ErrNotFound. Only
+// stations the app has seen are cached, so this never asks Radio-Browser.
+func (s *Store) GetBrowserStation(ctx context.Context, uuid string) (BrowserStation, error) {
+	var b BrowserStation
+	err := s.db.QueryRowContext(ctx,
+		`SELECT uuid, COALESCE(name, ''), COALESCE(url, ''), COALESCE(logo, ''), COALESCE(description, ''), fetched_at
+		 FROM radio_browser_known WHERE uuid = ?`, uuid).
+		Scan(&b.UUID, &b.Name, &b.URL, &b.Logo, &b.Description, &b.FetchedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return BrowserStation{}, ErrNotFound
+	}
+	return b, err
 }

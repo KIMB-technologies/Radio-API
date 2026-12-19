@@ -59,7 +59,7 @@ type Entry struct {
 	Name  string // directory, station or podcast name; for an episode the name of its podcast
 	Title string // episode title
 	Desc  string
-	Logo  string
+	Logo  Image
 	// Place is where the entry leads: a directory, a podcast, the details of a station or an episode.
 	Place Place
 	// Stream is how a station or an episode plays. In a Listing it is not resolved, in a Detail it is.

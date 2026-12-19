@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 func loadBundle(t *testing.T) *i18n.Bundle {
@@ -59,12 +60,22 @@ func TestCleanLimitsLength(t *testing.T) {
 	}
 }
 
-func TestLogoFallsBackToDefault(t *testing.T) {
+func TestImageURLs(t *testing.T) {
 	tx := Text{Base: "http://host/"}
-	if got := tx.Logo(""); got != "http://host/media/default.png" {
-		t.Errorf("empty logo = %q", got)
+	tests := []struct {
+		name string
+		img  service.Image
+		want string
+	}{
+		{"no logo, no image route", service.Image{}, "http://host/media/default.png"},
+		{"outside logo", service.Image{URL: "https://x/a.png"}, "https://x/a.png"},
+		{"outside logo that is not http", service.Image{URL: "ftp://x/a.png"}, "http://host/media/default.png"},
+		{"image route", service.Image{RadioID: 7, ImageID: "1001", URL: "https://x/a.png"}, "http://host/api/radios/7/utils/image/1001"},
+		{"image route of a Radio-Browser station", service.Image{RadioID: 7, ImageID: "0123456789abcdef0123456789abcdef"}, "http://host/api/radios/7/utils/image/0123456789abcdef0123456789abcdef"},
 	}
-	if got := tx.Logo("https://x/a.png"); got != "https://x/a.png" {
-		t.Errorf("http logo = %q", got)
+	for _, tt := range tests {
+		if got := tx.Image(tt.img); got != tt.want {
+			t.Errorf("%s: Image = %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

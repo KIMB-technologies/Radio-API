@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -32,7 +33,7 @@ func (s *Service) Station(ctx context.Context, rd store.Radio, id int, record bo
 	}
 	fav := cg.favorite[found.category]
 	e := stationEntry(found.item.Name, Place{Kind: PlaceStation, ID: id}, stationLink(rd, found.item), "", fav)
-	e.Desc, e.Logo = found.item.Description, found.item.Logo
+	e.Desc, e.Logo = found.item.Description, s.logo(rd.ID, strconv.Itoa(found.item.ID), found.item.Logo)
 	return Detail{Prev: prev, Entry: e}, nil
 }
 
@@ -51,7 +52,7 @@ func (s *Service) Episode(ctx context.Context, rd store.Radio, id, n int) (Detai
 	}
 	e := episodeEntry(playing.Podcast.Feed.Title, Place{Kind: PlaceEpisode, ID: id, Episode: n}, playing.Episode.Title, false,
 		s.episodeLink(ctx, rd, playing.Podcast.Item, n, playing.Episode.URL, true))
-	e.Desc, e.Logo = playing.Episode.Description, playing.Podcast.Feed.Logo
+	e.Desc, e.Logo = playing.Episode.Description, s.logo(rd.ID, strconv.Itoa(id), playing.Podcast.Feed.Logo)
 	return Detail{Prev: prev, Entry: e}, nil
 }
 
@@ -66,6 +67,6 @@ func (s *Service) RadioBrowserStation(ctx context.Context, rd store.Radio, uuid 
 	}
 	e := stationEntry(st.Name, Place{Kind: PlaceStation, UUID: browser.StationID(st.StationUUID)}, Link{URL: st.URL}, "", false)
 	e.Desc = st.Tags + " - " + st.Country
-	e.Logo = st.Favicon
+	e.Logo = s.logo(rd.ID, st.StationUUID, st.Favicon)
 	return Detail{Prev: prev, Entry: e}, nil
 }

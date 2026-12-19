@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/radioapi"
+	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 // object is a JSON object that keeps the order of its keys, as PHP arrays do.
@@ -192,9 +193,9 @@ func episodePart(t radioapi.Text, e radioapi.Entry) part {
 }
 
 // images is the cover of an item; a missing logo gives the default image.
-func images(t radioapi.Text, logo string) []any {
+func images(t radioapi.Text, logo service.Image) []any {
 	return []any{object{
-		{"url", t.CleanURL(t.Logo(logo), true)},
+		{"url", t.CleanURL(t.Image(logo), true)},
 		{"size", []any{150, 150}},
 		{"type", "cover"},
 	}}

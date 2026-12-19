@@ -383,6 +383,28 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/admin/image-cache:
+    delete:
+      operationId: adminClearImageCache
+      tags:
+        - app_admin
+      summary: Delete all cached logos (admin); the next request of a logo downloads it again. Only with IMAGE_CACHE set to a directory and the full build
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The cache was cleared
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageCacheCleared'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+
   /api/admin/export:
     get:
       operationId: adminExport
@@ -1096,6 +1118,42 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
+  /api/radios/{id}/utils/image/{imageId}:
+    get:
+      operationId: imageItem
+      tags:
+        - utils
+      summary: "The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG"
+      description: |
+        No login: the radios fetch it without one. The image is downloaded once and kept in the image cache (IMAGE_CACHE),
+        which is shared by all radios. An item without a logo, a logo that cannot be loaded, and an unknown item all give
+        the default image (media/default.png), also when the cache is off. With the cache off, a logo outside is redirected to.
+        Only available in the full build; the minimal build answers 501.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/ImageId'
+      responses:
+        '200':
+          description: The logo as PNG, or the default image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '303':
+          description: The logo outside, when IMAGE_CACHE is off; Location is its address
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1167,6 +1225,14 @@ components:
       schema:
         type: string
         pattern: '^([0-9]+|[0-9a-fA-F]{32})$'
+    ImageId:
+      name: imageId
+      in: path
+      required: true
+      description: "A station ID (e.g. 1000), a podcast ID (its episodes share its logo), or the 32 hex digits of a Radio-Browser station. Episode IDs are not accepted"
+      schema:
+        type: string
+        pattern: '^([0-9]+|[0-9a-f]{32})$'
     StreamId:
       name: streamId
       in: path
@@ -1587,7 +1653,7 @@ components:
           type: string
         logo:
           type: string
-          description: Logo URL, empty if none
+          description: Logo, a path on this server (/api/radios/{id}/utils/image/{imageId}, or /media/default.png) or an outside URL; never empty
     RadioEpisode:
       type: object
       description: "An episode. Showing it starts it: it is read from now on"
@@ -1614,6 +1680,13 @@ components:
           type: string
         logo:
           type: string
+    ImageCacheCleared:
+      type: object
+      required: [removed]
+      properties:
+        removed:
+          type: integer
+          description: Number of cached logos deleted
     BrowserStation:
       type: object
       required: [id, name, url, logo, description]

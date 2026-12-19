@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/config"
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/images"
 	"kimb-technologies.eu/radio-api/internal/outbound"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
@@ -93,12 +95,28 @@ func run(cfgPath string) error {
 
 	// The shared dependencies are created once here, so all adapters share their caches and listening state.
 	client := outbound.NewClient(cfg.ProxyLocalRange)
+	imageDir := cfg.ImageCache
+	if strings.EqualFold(imageDir, "off") || imageDir == "" {
+		imageDir = ""
+	}
+	if imageDir != "" && !images.Available {
+		log.Printf("IMAGE_CACHE %q is ignored: this is the minimal build, which has no image processing", imageDir)
+		imageDir = ""
+	}
+	imageCache, err := images.New(imageDir, client, cfg.CacheExpire)
+	if err != nil {
+		return err
+	}
+	if imageCache.Enabled() {
+		log.Printf("logo cache in %s", imageDir)
+	}
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, cfg.CacheExpire),
 		Browser:     browser.New(client),
 		Tracker:     playback.NewTracker(st, time.Now),
+		Images:      imageCache,
 		CacheExpire: cfg.CacheExpire,
 	})
 	texts, err := i18n.Load()
@@ -115,7 +133,7 @@ func run(cfgPath string) error {
 			"radio-json.yaml": jsonapi.Spec,
 		},
 	})
-	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister})
+	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister, ImageCache: imageCache.Enabled()})
 	if err != nil {
 		return err
 	}

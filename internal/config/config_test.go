@@ -9,7 +9,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -220,5 +220,20 @@ func TestTLSIgnoresBadFilesWhileOff(t *testing.T) {
 	// With HTTPS off, the certificate settings are not used and are not checked.
 	if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\nCERT_FILE = /etc/radio-api/cert.pem\n")); err != nil {
 		t.Errorf("CERT_FILE alone with HTTPS off: %v", err)
+	}
+}
+
+func TestImageCache(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+
+	cfg, err := Load(path)
+	if err != nil || cfg.ImageCache != "off" {
+		t.Fatalf("default ImageCache = %q, err = %v; want off", cfg.ImageCache, err)
+	}
+	t.Setenv("IMAGE_CACHE", "/srv/logos")
+	cfg, err = Load(path)
+	if err != nil || cfg.ImageCache != "/srv/logos" {
+		t.Errorf("ImageCache = %q, err = %v; want /srv/logos from environment", cfg.ImageCache, err)
 	}
 }
