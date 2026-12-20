@@ -117,7 +117,7 @@ func checkListing(t Target, ex Exchange, l Listing, perr error) []Finding {
 		}
 		fs = append(fs, checkItem(t, it, listRequired)...)
 	}
-	return fs
+	return append(fs, hostWarnings(t, l.Items)...)
 }
 
 // checkSearch checks the answer to a Search request for an item of type want (Station or ShowEpisode).
@@ -143,6 +143,7 @@ func checkSearch(t Target, ex Exchange, l Listing, perr error, want string) []Fi
 		return append(fs, errf("the search answer is of type %q, the radio expects %s", it.Type, want))
 	}
 	fs = append(fs, checkItem(t, it, nil)...)
+	fs = append(fs, hostWarnings(t, []Item{it})...)
 	var missing []string
 	for _, name := range searchRequired[want] {
 		if !it.Has(name) {
@@ -155,8 +156,8 @@ func checkSearch(t Target, ex Exchange, l Listing, perr error, want string) []Fi
 	return fs
 }
 
-// checkItem checks one item: its required fields (from required, when not nil), that its URLs are http,
-// and that its navigation URLs point to the host the radio asked.
+// checkItem checks one item: its required fields (from required, when not nil) and that its URLs are
+// http. The hosts of its navigation URLs are checked by hostWarnings, once for all items.
 func checkItem(t Target, it Item, required map[string][]string) []Finding {
 	var fs []Finding
 	title := it.Title()
@@ -176,23 +177,47 @@ func checkItem(t Target, it Item, required map[string][]string) []Finding {
 		if strings.HasPrefix(strings.ToLower(v), "https://") {
 			fs = append(fs, errf("%s of %q is https (%s); the XML radio does not support HTTPS", name, title, v))
 		}
-		if isNavigation(name) {
-			u, err := url.Parse(v)
-			if err == nil && u.Host != "" && !strings.EqualFold(u.Host, t.Host) {
-				fs = append(fs, warnf("%s of %q points to %s, but the radio asked %s; the radio will request %s", name, title, u.Host, t.Host, u.Host))
-			}
-		}
 	}
 	return fs
 }
 
-func isNavigation(name string) bool {
-	for _, n := range navigationFields {
-		if n == name {
-			return true
+// hostWarnings warns once for each host that navigation URLs of the items point to, when it is not the
+// host the radio asked. It counts the items, so a list of many items gives one line per host, not one per item.
+func hostWarnings(t Target, items []Item) []Finding {
+	type foreign struct {
+		items   int
+		example string
+	}
+	found := map[string]*foreign{}
+	var order []string
+	for _, it := range items {
+		seen := map[string]bool{}
+		for _, name := range navigationFields {
+			v, ok := it.Get(name)
+			if !ok || v == "" {
+				continue
+			}
+			u, err := url.Parse(v)
+			if err != nil || u.Host == "" || strings.EqualFold(u.Host, t.Host) || seen[u.Host] {
+				continue
+			}
+			seen[u.Host] = true
+			f := found[u.Host]
+			if f == nil {
+				f = &foreign{example: fmt.Sprintf("%s of %q", name, it.Title())}
+				found[u.Host] = f
+				order = append(order, u.Host)
+			}
+			f.items++
 		}
 	}
-	return false
+	var fs []Finding
+	for _, host := range order {
+		f := found[host]
+		fs = append(fs, warnf("%d item(s) point to %s, but the radio asked %s; the radio will request %s (e.g. %s)",
+			f.items, host, t.Host, host, f.example))
+	}
+	return fs
 }
 
 func knownType(t string) bool {

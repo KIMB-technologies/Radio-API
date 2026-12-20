@@ -153,12 +153,12 @@ func (m Model) key(k string) (tea.Model, tea.Cmd) {
 		m.scrollBy(-10)
 	case "pgdown":
 		m.scrollBy(10)
-	case "[":
+	case "[", "p":
 		if m.exch > 0 {
 			m.exch--
 			m.scroll = 0
 		}
-	case "]":
+	case "]", "n":
 		if m.exch < len(m.view.Exchanges)-1 {
 			m.exch++
 			m.scroll = 0

@@ -130,6 +130,28 @@ func TestDetailBackReturnsToListing(t *testing.T) {
 	}
 }
 
+// TestViewKeepsItsSizeWithOddText: tabs, wide characters, control characters and a long host must not
+// make the screen taller or wider than the terminal.
+func TestViewKeepsItsSizeWithOddText(t *testing.T) {
+	v := listingView()
+	v.Exchanges[0].Host = strings.Repeat("h", 120) + ".example"
+	v.Exchanges[0].Body = "<?xml version=\"1.0\"?>\n<ListOfItems>\n\t<Item>\r\n\t\t<Title>Podcast\u00e9 \u4e2d\u6587 \U0001F3B5 \x1b[31mred</Title>\n\t</Item>\n</ListOfItems>"
+	v.Items[0].Fields[0].Value = "\tTab\tTitle \u4e2d\u6587\u4e2d\u6587\u4e2d\u6587\u4e2d\u6587\u4e2d\u6587\u4e2d\u6587"
+	for _, size := range [][2]int{{100, 30}, {40, 12}, {20, 8}} {
+		m := model(t, v)
+		m.width, m.height = size[0], size[1]
+		lines := strings.Split(m.View(), "\n")
+		if len(lines) != m.height {
+			t.Errorf("%dx%d: %d lines, want %d", m.width, m.height, len(lines), m.height)
+		}
+		for i, l := range lines {
+			if w := lipgloss.Width(l); w > m.width {
+				t.Errorf("%dx%d: line %d is %d wide", m.width, m.height, i, w)
+			}
+		}
+	}
+}
+
 func TestViewDrawsTheScreen(t *testing.T) {
 	m := model(t, listingView())
 	out := m.View()

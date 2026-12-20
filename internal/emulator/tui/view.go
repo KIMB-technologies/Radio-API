@@ -6,8 +6,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"kimb-technologies.eu/radio-api/internal/emulator"
 )
@@ -33,11 +35,16 @@ func (m Model) View() string {
 		return "the terminal is too small for the emulator (at least 20 x 8)"
 	}
 	paneH := m.height - 3
+	// the left pane gets two fifths, each pane at least 10 columns (the minimum width is 20)
 	lw := m.width * 2 / 5
-	if lw < 20 {
-		lw = 20
+	if lw < 10 {
+		lw = 10
 	}
 	rw := m.width - lw
+	if rw < 10 {
+		rw = 10
+		lw = m.width - rw
+	}
 	innerH := paneH - 2
 
 	left, sel := m.leftLines(lw - 2)
@@ -69,7 +76,7 @@ func (m Model) footer() string {
 	if m.busy {
 		status = "working: " + status
 	}
-	keys := "up/down move  enter open  bksp back  tab pane  [ ] request  pgup/pgdn scroll  r refresh  q quit"
+	keys := "up/down move  enter open  bksp back  tab pane  n/p request  pgup/pgdn scroll  r refresh  q quit"
 	return clip(status, m.width) + "\n" + styleMute.Render(clip(keys, m.width))
 }
 
@@ -134,7 +141,7 @@ func (m Model) rightLines(w int) []string {
 	if n == 0 {
 		return append(lines, styleMute.Render("no request"))
 	}
-	lines = append(lines, styleBold.Render(fmt.Sprintf("Request %d of %d  ([ ] to change)", m.exch+1, n)))
+	lines = append(lines, styleBold.Render(clip(fmt.Sprintf("Request %d of %d  (n/p to change)", m.exch+1, n), w)))
 	return append(lines, exchangeLines(m.view.Exchanges[m.exch], w)...)
 }
 
@@ -158,17 +165,20 @@ func exchangeLines(ex emulator.Exchange, w int) []string {
 	for _, l := range wrapText(ex.Method+" "+ex.URL, w-2) {
 		lines = append(lines, styleBold.Render("> "+l))
 	}
-	lines = append(lines, "  Host: "+ex.Host)
+	lines = append(lines, wrapText("  Host: "+ex.Host, w)...)
 	dialed := ex.Dialed
 	if dialed == "" {
 		dialed = "(not connected)"
 	}
-	lines = append(lines, "  connected to: "+dialed)
+	lines = append(lines, wrapText("  connected to: "+dialed, w)...)
 	for _, k := range sortedKeys(ex.Sent) {
 		lines = append(lines, wrapText("  sent "+k+": "+strings.Join(ex.Sent[k], ", "), w)...)
 	}
 	if ex.Err != nil {
-		return append(lines, styleErr.Render("  error: "+ex.Err.Error()))
+		for _, l := range wrapText("  error: "+ex.Err.Error(), w) {
+			lines = append(lines, styleErr.Render(l))
+		}
+		return lines
 	}
 	if ex.Status == 0 {
 		lines = append(lines, styleErr.Render("< no answer"))
@@ -240,7 +250,11 @@ func pane(lines []string, w, h int, focused bool) string {
 		if i < len(lines) {
 			line = lines[i]
 		}
-		rows[i] = lipgloss.NewStyle().Width(inner).MaxWidth(inner).Render(line)
+		// a row is one terminal line: a longer one is cut, never wrapped into more lines
+		if i < len(lines) {
+			line = ansi.Truncate(lines[i], inner, "")
+		}
+		rows[i] = lipgloss.NewStyle().Width(inner).Render(line)
 	}
 	color := lipgloss.Color("8")
 	if focused {
@@ -273,36 +287,71 @@ func offsetFor(sel, h int) int {
 	return sel - h + 1
 }
 
-// clip cuts s to w runes, with an ellipsis when it is cut. It is for plain text, before styling.
+// plain makes text from the radio or the server safe to draw: a tab becomes spaces, and carriage returns
+// and other control characters (such as the escape that starts a terminal sequence) are dropped.
+func plain(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteString("    ")
+		case r == '\r' || unicode.IsControl(r):
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// clip cuts s to w terminal columns, with an ellipsis when it is cut. Wide characters count as two columns.
+// It is for plain text, before styling.
 func clip(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	r := []rune(s)
-	if len(r) <= w {
+	s = plain(s)
+	if lipgloss.Width(s) <= w {
 		return s
 	}
 	if w == 1 {
 		return "…"
 	}
-	return string(r[:w-1]) + "…"
+	var b strings.Builder
+	used := 0
+	for _, r := range s {
+		cw := lipgloss.Width(string(r))
+		if used+cw > w-1 {
+			break
+		}
+		b.WriteRune(r)
+		used += cw
+	}
+	return b.String() + "…"
 }
 
-// wrapText splits s into lines of w runes. It is for plain text.
+// wrapText splits s into lines of at most w terminal columns. It is for plain text.
 func wrapText(s string, w int) []string {
 	if w < 8 {
 		w = 8
 	}
-	r := []rune(s)
-	if len(r) == 0 {
+	s = plain(s)
+	if s == "" {
 		return []string{""}
 	}
 	var out []string
-	for len(r) > w {
-		out = append(out, string(r[:w]))
-		r = r[w:]
+	var cur strings.Builder
+	used := 0
+	for _, r := range s {
+		cw := lipgloss.Width(string(r))
+		if used+cw > w && used > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+			used = 0
+		}
+		cur.WriteRune(r)
+		used += cw
 	}
-	return append(out, string(r))
+	return append(out, cur.String())
 }
 
 // sortedKeys returns the header names in order, so the view does not change between redraws.

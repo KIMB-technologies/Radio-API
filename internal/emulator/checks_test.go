@@ -1,6 +1,9 @@
 package emulator
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCheckStreamType(t *testing.T) {
 	tests := []struct {
@@ -72,8 +75,31 @@ func TestCheckListingForeignHost(t *testing.T) {
 		{Type: "Dir", Fields: []Field{{Name: "Title", Value: "A"}, {Name: "UrlDir", Value: "http://radio.example.net/list?tid=1"}}},
 	}}
 	fs := checkListing(tgt, ok, l, nil)
-	if !containsText(findingTexts(fs), "points to radio.example.net") {
+	if !containsText(findingTexts(fs), "point to radio.example.net") {
 		t.Errorf("want a foreign host warning, got %v", findingTexts(fs))
+	}
+}
+
+func TestForeignHostIsWarnedOncePerList(t *testing.T) {
+	tgt := Target{Host: XMLHost}
+	ok := Exchange{Status: 200, StatusText: "200 OK", Received: headers("Content-Length", "10")}
+	var items []Item
+	for i := 0; i < 6; i++ {
+		items = append(items, Item{Type: "Dir", Fields: []Field{
+			{Name: "Title", Value: "Podcast"}, {Name: "UrlDir", Value: "http://radio.example.net/list"}}})
+	}
+	fs := checkListing(tgt, ok, Listing{Count: "6", Items: items}, nil)
+	var warns []string
+	for _, f := range fs {
+		if strings.Contains(f.Text, "radio.example.net") {
+			warns = append(warns, f.Text)
+		}
+	}
+	if len(warns) != 1 {
+		t.Fatalf("want one warning for six items, got %d: %v", len(warns), warns)
+	}
+	if !strings.Contains(warns[0], "6 item(s)") {
+		t.Errorf("want the count of items in %q", warns[0])
 	}
 }
 
