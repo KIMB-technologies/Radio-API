@@ -1,0 +1,9 @@
+# The XML radio: a proxied podcast. Its episodes play through the Radio-API's own stream route.
+start
+open "Podcast"
+open "Proxied"
+expect listing
+open "*Episode B"
+expect detail
+expect stream "audio/mpeg"
+expect no errors

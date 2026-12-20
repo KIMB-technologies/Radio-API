@@ -7,11 +7,14 @@ import (
 	"time"
 )
 
-// Limits of the default run, so it stays short on big lists (Radio-Browser has thousands of stations).
+// Limits of the walk, so it stays short on big lists (Radio-Browser has thousands of stations).
 const (
 	defaultMaxDirs  = 10 // directories of the start page that are opened
 	defaultPlays    = 2  // stations or episodes played in each listing
-	defaultSubPlays = 1  // stations or episodes played in the first sub-directory of a directory
+	defaultSubPlays = 1  // stations or episodes played in the sub-directory that is played
+	// defaultMaxSubDirs is how many sub-directories of a directory are tried, in order, until one has
+	// something to play (a new radio has empty podcast and station lists before its own streams)
+	defaultMaxSubDirs = 6
 )
 
 // reporter writes one line per step and the warnings and errors of the step.
@@ -75,9 +78,14 @@ func (r *reporter) step(name string, fs []Finding) {
 	}
 }
 
-// view reports a view: its findings, and those of the stream and logo of a detail view.
+// view reports a view: its requests (with -v), then its findings.
 func (r *reporter) view(name string, v View) {
 	r.exchanges(v.Exchanges)
+	r.step(name, viewFindings(v))
+}
+
+// viewFindings are the findings of a view, and those of the stream and logo of a detail view.
+func viewFindings(v View) []Finding {
 	fs := append([]Finding{}, v.Findings...)
 	if v.Kind == KindDetail && v.Detail != nil {
 		if v.Detail.Stream != nil {
@@ -87,17 +95,14 @@ func (r *reporter) view(name string, v View) {
 			fs = append(fs, v.Detail.Logo.Findings...)
 		}
 	}
-	r.step(name, fs)
+	return fs
 }
 
-// RunDefault walks the server like the default script of -run-test: the start page, the first directories
-// of it with their first stations and episodes played, one sub-directory of each, and back. Every step is
-// written to w. It returns the number of failed checks; a server with any cannot serve the radio correctly.
-func RunDefault(ctx context.Context, s *Session, w io.Writer, verbose bool) int {
-	r := &reporter{w: w, verbose: verbose}
-	fmt.Fprintf(w, "radio-emulator: %s radio, %s %s\n", s.target.Radio, s.target.Mode, s.target.Input)
-	fmt.Fprintf(w, "identity: mac %s, rid %s\n\n", s.id.MAC, s.id.RID)
-
+// walk does what the radio does with the server, as the walk of a script runs it: the start page, the
+// directories on it (up to defaultMaxDirs), in each the first stations or episodes played, and in each
+// directory the first sub-directory (of up to defaultMaxSubDirs) that has something to play, which is
+// played, and back. It returns the start page. Every step is reported to r.
+func walk(ctx context.Context, s *Session, r *reporter) View {
 	start := s.Start(ctx)
 	r.view("start page", start)
 
@@ -118,34 +123,43 @@ func RunDefault(ctx context.Context, s *Session, w io.Writer, verbose bool) int 
 		r.view(fmt.Sprintf("directory %q", it.Title()), dv)
 		playFirst(ctx, s, r, dv, defaultPlays)
 
-		sub := firstIndex(dv, "Dir")
-		if sub < 0 {
-			continue
+		tried := 0
+		for j, sit := range dv.Items {
+			if sit.Type != "Dir" {
+				continue
+			}
+			if tried == defaultMaxSubDirs {
+				break
+			}
+			tried++
+			sv, err := s.Open(ctx, dv, j)
+			if err != nil {
+				r.step(fmt.Sprintf("open sub-directory %q", sit.Title()), []Finding{errf("%v", err)})
+				break
+			}
+			r.view(fmt.Sprintf("  sub-directory %q", sit.Title()), sv)
+			played := hasType(sv, "Station", "ShowEpisode")
+			if played {
+				playFirst(ctx, s, r, sv, defaultSubPlays)
+			}
+			if sv.Previous == "" {
+				break // no way back; the missing Previous item is already reported for this list
+			}
+			bv, err := s.Back(ctx, sv)
+			if err != nil {
+				r.step("back", []Finding{errf("%v", err)})
+				break
+			}
+			r.view(fmt.Sprintf("  back to %q", dv.Title), bv) // every back is reported: its checks and request
+			if played {
+				break
+			}
 		}
-		sv, err := s.Open(ctx, dv, sub)
-		if err != nil {
-			r.step("open sub-directory", []Finding{errf("%v", err)})
-			continue
-		}
-		r.view(fmt.Sprintf("  sub-directory %q", dv.Items[sub].Title()), sv)
-		playFirst(ctx, s, r, sv, defaultSubPlays)
-
-		if sv.Previous == "" {
-			continue // the missing Previous item is already reported for this list
-		}
-		bv, err := s.Back(ctx, sv)
-		if err != nil {
-			r.step("back", []Finding{errf("%v", err)})
-			continue
-		}
-		r.view(fmt.Sprintf("  back to %q", dv.Title), bv)
 	}
-
-	fmt.Fprintf(w, "\n%d failed check(s), %d warning(s)\n", r.failed, r.warnings)
-	return r.failed
+	return start
 }
 
-// playFirst plays the first n stations or episodes of a listing, as the radio does when the user selects them.
+// playFirst opens the first n stations or episodes of a view.
 func playFirst(ctx context.Context, s *Session, r *reporter, v View, n int) {
 	done := 0
 	for i, it := range v.Items {
@@ -165,18 +179,18 @@ func playFirst(ctx context.Context, s *Session, r *reporter, v View, n int) {
 	}
 }
 
-// firstIndex returns the index of the first item of type t, or -1.
-func firstIndex(v View, t string) int {
-	for i, it := range v.Items {
-		if it.Type == t {
-			return i
+// hasType reports whether the view has an item of one of the types.
+func hasType(v View, types ...string) bool {
+	for _, it := range v.Items {
+		if contains(types, it.Type) {
+			return true
 		}
 	}
-	return -1
+	return false
 }
 
-// PrintStart fetches the start page once and writes its items and all findings to w. It returns 1 if a
-// check failed, else 0.
+// PrintStart writes the start page as a list, for a stdout that is not a terminal. It returns 1 if the
+// start page has an error.
 func PrintStart(ctx context.Context, s *Session, w io.Writer, verbose bool) int {
 	v := s.Start(ctx)
 	if verbose {

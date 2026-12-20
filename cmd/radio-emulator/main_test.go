@@ -21,7 +21,6 @@ func TestRunUsageErrors(t *testing.T) {
 		{"neither URL nor IP", []string{"my-radio.com", "-identity", id}, "neither an API URL"},
 		{"bad language", []string{"http://127.0.0.1:8080", "-lang", "fr", "-identity", id}, "-lang must be en or de"},
 		{"bad MAC", []string{"http://127.0.0.1:8080", "-mac", "ABC", "-identity", id}, "-mac"},
-		{"JSON radio not built yet", []string{"https://127.0.0.1:8443", "-identity", id}, "JSON radio is not built"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -44,7 +43,7 @@ func TestHelpListsFlags(t *testing.T) {
 			t.Fatalf("%v: exit code %d, want 0", args, code)
 		}
 		help := errOut.String()
-		for _, want := range []string{"-lang", "-radio", "-mac", "-rid", "-identity", "-run-test", "-v", defaultIdentityPath()} {
+		for _, want := range []string{"-lang", "-radio", "-mac", "-rid", "-identity", "-run-test", "-script", "-v", defaultIdentityPath()} {
 			if !strings.Contains(help, want) {
 				t.Errorf("%v: help lacks %q", args, want)
 			}

@@ -1,0 +1,19 @@
+# The XML radio: a podcast, its episodes, and an episode played.
+start
+open "Podcast"
+expect listing
+expect item "Show"
+expect item "Proxied"
+
+open "Show"
+expect listing
+expect item "*Episode A"
+expect item "*Episode B"
+expect no errors
+
+open "*Episode A"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+back
+expect item "*Episode B"

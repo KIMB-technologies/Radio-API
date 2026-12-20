@@ -1,0 +1,12 @@
+# The JSON radio: a podcast is a directory of the list, its episodes are the feed, and an episode plays.
+start
+open "Podcast"
+open "Podcast"
+expect item "Show"
+open "Show"
+expect listing
+expect item "*Episode A"
+open first episode
+expect detail
+expect stream "audio/mpeg"
+expect no errors

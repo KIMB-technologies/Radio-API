@@ -1,0 +1,13 @@
+# The JSON fake radio: a podcast is a directory of the list, its episodes are the feed.
+start
+open "Radio"
+open "Podcast"
+open "Test Podcast"
+expect listing
+expect item "Episode One"
+expect no errors
+
+open first episode
+expect detail
+expect stream "audio/mpeg"
+expect no errors

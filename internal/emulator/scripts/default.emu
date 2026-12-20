@@ -1,0 +1,3 @@
+# The default run of radio-emulator (-run-test). It walks the server as the radio does: the start page,
+# the directories on it with their first stations or episodes played, and back.
+walk

@@ -46,6 +46,7 @@ type View struct {
 	Exchanges []Exchange // the requests made for this view, in order
 	Items     []Item     // KindListing
 	Previous  string     // the URL Back goes to (from the Previous item), "" if none
+	History   []string   // JSON radio: the URLs of the listings above this view, the nearest last
 	Detail    *Detail    // KindDetail
 	Findings  []Finding
 }
@@ -61,22 +62,26 @@ type Detail struct {
 // Session is one run of the emulator against a server. It keeps the identity, the language and the
 // client, and does what the radio does for each user action.
 type Session struct {
-	target Target
-	id     Identity
-	dlang  string
-	client *Client
+	target     Target
+	id         Identity
+	dlang      string // XML radio: the dlang parameter (eng or ger)
+	acceptLang string // JSON radio: the Accept-Language header (en-US or de-DE)
+	client     *Client
 }
+
+// errors of the views, shared by the XML and the JSON radio
+var (
+	errorNoPrevious = errors.New("this view has no previous page")
+	errorNotListing = errors.New("only a listing is refreshed")
+)
 
 // NewSession returns a session for target. lang is "en" or "de".
 func NewSession(target Target, id Identity, lang string) (*Session, error) {
-	if target.Radio != RadioXML {
-		return nil, errors.New("the JSON radio is not built yet; use an http:// URL or a DNS server for the XML radio")
-	}
-	dlang := "eng"
+	dlang, acceptLang := "eng", "en-US"
 	if lang == "de" {
-		dlang = "ger"
+		dlang, acceptLang = "ger", "de-DE"
 	}
-	return &Session{target: target, id: id, dlang: dlang, client: NewClient(target)}, nil
+	return &Session{target: target, id: id, dlang: dlang, acceptLang: acceptLang, client: NewClient(target)}, nil
 }
 
 // Target returns the target of the session.
@@ -101,6 +106,9 @@ func (s *Session) withParams(raw string) string {
 // Start does what the radio does on power up: the login check, then the start page. The login check is
 // a GET of loginXML.asp?token=0 without parameters, which must answer with EncryptedToken.
 func (s *Session) Start(ctx context.Context) View {
+	if s.target.Radio == RadioJSON {
+		return s.jsonStart(ctx)
+	}
 	login := s.client.Do(ctx, "GET", s.target.Base+xmlLoginPath+"?token=0", nil, true)
 	var fs []Finding
 	switch {
@@ -117,6 +125,9 @@ func (s *Session) Start(ctx context.Context) View {
 // Open does what the radio does when a user selects an item: a directory or a podcast is fetched, a
 // station or an episode is looked up with a Search request and its stream and logo are checked.
 func (s *Session) Open(ctx context.Context, v View, i int) (View, error) {
+	if s.target.Radio == RadioJSON {
+		return s.jsonOpen(ctx, v, i)
+	}
 	if v.Kind != KindListing || i < 0 || i >= len(v.Items) {
 		return v, fmt.Errorf("no item %d in this view", i)
 	}
@@ -142,16 +153,22 @@ func (s *Session) Open(ctx context.Context, v View, i int) (View, error) {
 
 // Back does what the radio does with the back button: it fetches the URL of the Previous item of the view.
 func (s *Session) Back(ctx context.Context, v View) (View, error) {
+	if s.target.Radio == RadioJSON {
+		return s.jsonBack(ctx, v)
+	}
 	if v.Previous == "" {
-		return v, errors.New("this view has no previous page")
+		return v, errorNoPrevious
 	}
 	return s.listing(ctx, s.withParams(v.Previous), "Previous page", false, nil, nil), nil
 }
 
 // Refresh fetches a listing again. A detail view is only played again by opening its item again.
 func (s *Session) Refresh(ctx context.Context, v View) (View, error) {
+	if s.target.Radio == RadioJSON {
+		return s.jsonRefresh(ctx, v)
+	}
 	if v.Kind != KindListing {
-		return v, errors.New("only a listing is refreshed")
+		return v, errorNotListing
 	}
 	return s.listing(ctx, v.URL, v.Title, v.Root, nil, nil), nil
 }

@@ -1,0 +1,20 @@
+# The XML fake radio: the start page, the Radio directory with its station, the station, and back.
+start
+expect title "Start"
+expect no errors
+expect item "Radio"
+
+open "Radio"
+expect listing
+expect item "Test FM"
+expect no errors
+
+open "Test FM"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+
+# back leaves the station for its listing, without a request
+back
+expect listing
+expect item "Test FM"

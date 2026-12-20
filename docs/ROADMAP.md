@@ -26,7 +26,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Real tests and more radio-like test cases, to be defined in detail
 	- Radio emulator: a small tool that behaves like a radio and talks to the API (XML and JSON), e.g. as a terminal app
 		- Lives in the same repo as its own command (e.g. `cmd/radio-emulator/`), so it can reuse the internal packages
-	- Status: the XML part of the emulator is built (`cmd/radio-emulator`, the terminal view with Bubble Tea, `-run-test`, the checks). Open: the scripts, the JSON radio, a run in a real terminal and on Windows. See [History.md](History.md).
+	- Status: the emulator is built for the XML and the JSON radio, with the terminal view, the checks, scripts (`-script`, `-run-test`) and tests against the Radio-API as a whole (`internal/radioserver/emulator_test.go`). A run in a real terminal is done. Windows is not checked (no Windows machine; problems will come in as issues). See [History.md](History.md).
 	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
 		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
 
@@ -51,7 +51,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Update check: look on GitHub whether a newer release exists and show a note in `/app/` (admins only, or all visitors via config value). Needs the release tags of this step
 		- How often to check (every three days?). Cache the result in memory: the first check after a day of running, so frequent restarts do not cause many requests. A config key turns it off, so the server does not contact GitHub
 		- Make sure this does not break the update check of the older PHP version, which uses the GitHub tags
-	- Open: test the HTTPS listener (`LISTEN_ADDR_TLS`, see History) with a real JSON radio. Go's default cipher suites do not offer RSA key exchange, so a radio whose TLS stack needs it cannot connect. Decide, with the radio's result, whether to offer it (a security trade-off), and check that the radio accepts the self-signed certificate
+	- Done: a real JSON radio connects to the HTTPS listener (`LISTEN_ADDR_TLS`) with Go's default cipher suites, reported by the user. So RSA key exchange is not offered: a radio whose TLS stack needs it does not connect (a security trade-off, not taken). The radio does not check certificates (`legacy/docs/MajorityAPI.md`), so the self-signed certificate is accepted.
 
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server

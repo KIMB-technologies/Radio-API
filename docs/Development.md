@@ -42,10 +42,40 @@ The request log goes to `LOG_FILE`: a file path, `stdout` or `stderr`. The SQLit
 
 ```sh
 go run ./cmd/radio-emulator http://127.0.0.1:8080 -run-test -v
+go run ./cmd/radio-emulator https://127.0.0.1:8443 -run-test   # the JSON radio, certificates are not checked
 go run ./cmd/radio-emulator 192.168.1.1 -run-test
 ```
 
-The first argument is the server (`http://` for the XML radio, a bare IP for a DNS server). The flags can come before or after it (`-h` lists them). In a terminal the interactive view opens; `-run-test` prints the walk as text instead. The identity of the emulator is kept in the user config directory. See [History.md](History.md) for the checks and [Architecture.md](Architecture.md#radio-emulator) for its layers.
+The first argument is the server: `http://` for the XML radio, `https://` for the JSON radio, or a bare IP for a DNS server (with `-radio xml|json`, XML by default). The flags can come before or after it (`-h` lists them). In a terminal the interactive view opens; `-run-test` prints the walk as text instead. The identity of the emulator is kept in the user config directory. See [History.md](History.md) for the checks and [Architecture.md](Architecture.md#radio-emulator) for its layers.
+
+### Emulator scripts
+
+A script is a text file with one command per line. It drives the emulator the way a user does and checks what the radio shows. `-run-test` runs the built-in default script (`internal/emulator/scripts/default.emu`, a `walk`); `-script file` runs your own:
+
+```sh
+go run ./cmd/radio-emulator https://127.0.0.1:8443 -script my-test.emu
+```
+
+```
+# comments start with #
+start                       the start page (walk starts by itself)
+walk                        the default walk
+open "Radio"                the item with this title in the current view
+open 3                      the third item (from 1)
+open first station          the first dir, station, episode or play (station or episode)
+back                        from a station to its list (no request), else to the previous list
+refresh                     the current list again
+expect no errors            no error in the view, its stream or its logo
+expect no warnings         no error and no warning
+expect listing | detail
+expect title "Start"
+expect item "Radio"
+expect items 3
+expect previous | expect no previous
+expect stream "audio/mpeg"
+```
+
+The script names items by title or position, never by URL, so the same script runs for the XML and the JSON radio. Titles of unread episodes start with `*` (`open "*Episode A"`). A script with a wrong line does not run: the error names the lines. A failed step skips the checks after it until the next step. Examples are in `internal/emulator/testdata` (fake radios) and `internal/radioserver/testdata/emulator` (the Radio-API as a whole, run by `go test`).
 
 ## Test, vet and format
 

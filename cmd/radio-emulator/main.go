@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	radio-emulator api-url|dns-server [-lang en|de] [-radio xml|json] [-mac mac] [-rid rid] [-run-test]
+//	radio-emulator api-url|dns-server [-lang en|de] [-radio xml|json] [-mac mac] [-rid rid] [-run-test] [-script file]
 //
 // The server argument and the flags can be given in any order. An http:// or https:// URL names the server
 // (http is an XML radio, https a JSON radio). A bare IP address is a DNS server, through which the radio
@@ -51,6 +51,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	rid := fs.String("rid", "", "R-ID of the JSON radio (default: the stored identity)")
 	identity := fs.String("identity", "", "file that keeps the emulator's identity (default: "+defaultIdentityPath()+")")
 	runTest := fs.Bool("run-test", false, "walk the server with the default script and report the failed checks")
+	script := fs.String("script", "", "run the script in this file instead of the default one (implies -run-test)")
 	verbose := fs.Bool("v", false, "show every request with its Host and address, and the answer's headers")
 
 	// the server argument and the flags may come in any order: parse, take one argument, parse the rest
@@ -121,8 +122,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	if *runTest {
-		if failed := emulator.RunDefault(ctx, sess, stdout, *verbose); failed > 0 {
+	if *runTest || *script != "" {
+		src := emulator.DefaultScript()
+		if *script != "" {
+			b, err := os.ReadFile(*script)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 2
+			}
+			src = string(b)
+		}
+		failed, err := emulator.RunText(ctx, sess, src, stdout, *verbose)
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", *script, err)
+			return 2
+		}
+		if failed > 0 {
 			return 1
 		}
 		return 0

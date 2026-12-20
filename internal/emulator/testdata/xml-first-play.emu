@@ -1,0 +1,9 @@
+# Positions instead of titles: the first station of the Radio directory, and back to its listing.
+start
+open 1
+expect listing
+open first play
+expect detail
+expect stream "audio/mpeg"
+back
+expect title "Radio"

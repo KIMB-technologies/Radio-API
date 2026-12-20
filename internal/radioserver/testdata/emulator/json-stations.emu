@@ -1,0 +1,27 @@
+# The JSON radio of the Radio-API: the airable index, the start page of the Radio service, a category with its
+# station played, and back up the history.
+start
+expect title "Index"
+expect no previous
+expect item "Podcast"
+expect item "Radio"
+expect no errors
+
+open "Radio"
+expect item "Jazz"
+
+open "Jazz"
+expect item "Jazz Item"
+
+open "Jazz Item"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+
+back
+expect item "Jazz Item"
+back
+expect title "List"
+back
+expect title "Index"
+expect no previous

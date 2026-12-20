@@ -1,0 +1,29 @@
+# The JSON fake radio: the airable index, the start page of the Radio service, a station, and back.
+start
+expect title "Index"
+expect no previous
+expect item "Podcast"
+expect item "Radio"
+expect no errors
+
+open "Radio"
+expect listing
+expect item "Radiosender"
+
+open "Radiosender"
+expect item "Test FM"
+
+open "Test FM"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+
+back
+expect item "Test FM"
+
+# back from the stations goes up the history: the start page of the Radio service, then the index
+back
+expect title "Liste"
+back
+expect title "Index"
+expect no previous

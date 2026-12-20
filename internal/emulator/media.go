@@ -95,7 +95,11 @@ func (s *Session) media(ctx context.Context, raw string, kind mediaKind, mime st
 	if kind == mediaLogo {
 		m.Findings = append(m.Findings, checkLogoType(ct)...)
 	} else {
-		m.Findings = append(m.Findings, checkStreamType(ct, mime)...)
+		fs := checkStreamType(ct, mime)
+		if s.target.Radio == RadioJSON && contains(playlistTypes, ct) {
+			fs = []Finding{errf("stream is a playlist (%s); the JSON radio does not support HLS or M3U", ct)}
+		}
+		m.Findings = append(m.Findings, fs...)
 	}
 	return m
 }
