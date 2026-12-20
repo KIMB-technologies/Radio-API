@@ -38,10 +38,16 @@ The minimal build does not convert or cache logos: its image route answers 501, 
 On the first start without a config file, the app writes `radio-api.ini` with every key at its default, the admin user `gopher` and a random admin password. The file is readable by its owner only. Set `ALLOWED_DOMAIN` in it (it is written as `all`), then start with it:
 
 ```sh
-./radio-api -config radio-api.ini
+./radio-api -config config.ini  
 ```
 
 Every key can also be set as an environment variable with the same name. The variable wins over the file. If any setting is given in the environment, no file is written, since the environment is then the config. A set `ADMIN_PW` replaces the generated password.
+
+### Just run
+
+```sh
+go run cmd/radio-api/main.go -config config.ini  
+```
 
 ## Configuration
 
