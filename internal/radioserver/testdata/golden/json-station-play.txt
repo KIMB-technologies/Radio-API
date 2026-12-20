@@ -17,7 +17,7 @@ HTTP 200 application/json
         "description": "",
         "images": [
             {
-                "url": "http://radio.example/api/radios/2/utils/image/1005",
+                "url": "http://radio.example/api/radios/2/utils/image/1005?radio_token=RADIO-TOKEN",
                 "size": [
                     150,
                     150

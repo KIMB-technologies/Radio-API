@@ -6,7 +6,7 @@ HTTP 200 application/json
         "1008X2"
     ],
     "title": "Play Episode",
-    "url": "http://radio.example/api/radios/2/utils/stream/1008X2?rid=NAJJG59PI2T0K1L7L5Y8",
+    "url": "http://radio.example/api/radios/2/utils/stream/1008X2?radio_token=RADIO-TOKEN",
     "codec": {
         "name": "MP3",
         "bitrate": 64
@@ -17,7 +17,7 @@ HTTP 200 application/json
         "description": "",
         "images": [
             {
-                "url": "http://radio.example/api/radios/2/utils/image/1008",
+                "url": "http://radio.example/api/radios/2/utils/image/1008?radio_token=RADIO-TOKEN",
                 "size": [
                     150,
                     150
