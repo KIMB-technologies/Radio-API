@@ -20,6 +20,9 @@ import (
 // episodeKey parses an episode ID: the podcast ID and the episode number, joined with X.
 var episodeKey = regexp.MustCompile(`^([0-9]+)X([0-9]+)$`)
 
+// ownStreamKey parses the ID of an own stream (1 to 999). An own stream that is not live is an episode with this ID.
+var ownStreamKey = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+
 // viewPath returns the path of a place of the radio tree of the radio id.
 func viewPath(id int, p service.Place) string {
 	base := fmt.Sprintf("/api/radios/%d/radio", id)
@@ -48,6 +51,8 @@ func viewPath(id int, p service.Place) string {
 		return fmt.Sprintf("%s/episodes/%dX%d", base, p.ID, p.Episode)
 	case service.PlaceRecent:
 		return base + "/recent"
+	case service.PlaceOwnStreams:
+		return base + "/own-streams"
 	case service.PlaceBrowse:
 		link := base + "/radio-browser"
 		if p.By != "" {
@@ -62,6 +67,15 @@ func viewPath(id int, p service.Place) string {
 		return link
 	}
 	return ""
+}
+
+// episodeID is the ID of an episode place: <podcast ID>X<number>. An own stream that is not live is an episode
+// without a number, so its ID is the stream ID alone.
+func episodeID(p service.Place) string {
+	if p.Episode == 0 {
+		return strconv.Itoa(p.ID)
+	}
+	return fmt.Sprintf("%dX%d", p.ID, p.Episode)
 }
 
 // stationID is the ID of a station place: its item ID, or the Radio-Browser station ID.
@@ -103,7 +117,7 @@ func radioEntry(id int, msgs i18n.Messages, e service.Entry) RadioEntry {
 	case service.EntryEpisode:
 		out.Type = RadioEntryTypeEpisode
 		out.Name = e.Title
-		eid := fmt.Sprintf("%dX%d", e.Place.ID, e.Place.Episode)
+		eid := episodeID(e.Place)
 		out.Id = &eid
 		unread := e.Unread
 		out.Unread = &unread
@@ -195,8 +209,19 @@ func (s *Server) RadioPodcast(w http.ResponseWriter, r *http.Request, id Id, pod
 	s.writeListing(w, r, id, l, err)
 }
 
+// RadioOwnStreams answers the own streams of the server.
+func (s *Server) RadioOwnStreams(w http.ResponseWriter, r *http.Request, id Id) {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
+		return
+	}
+	l, err := s.svc.OwnStreams(r.Context(), rd)
+	s.writeListing(w, r, id, l, err)
+}
+
 // RadioStation answers the details of a station: a number is a station of the radio, 32 hex digits a
-// Radio-Browser station. The station is put in Recent, as the service describes.
+// Radio-Browser station. The station is put in Recent, as the service describes. A number below 1000 is an own
+// stream, which is not put in Recent; one that is not live is answered as an episode.
 func (s *Server) RadioStation(w http.ResponseWriter, r *http.Request, id Id, stationId ViewStationId) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
@@ -220,6 +245,26 @@ func (s *Server) RadioStation(w http.ResponseWriter, r *http.Request, id Id, sta
 		writeStoreError(w, err)
 		return
 	}
+	writeDetail(w, id, d)
+}
+
+// writeDetail answers the detail of a station, an own stream or an episode: an episode is the RadioEpisode
+// JSON, anything else the RadioStation JSON. An own stream is answered as the kind it is (see the service).
+func writeDetail(w http.ResponseWriter, id Id, d service.Detail) {
+	if d.Entry.Kind == service.EntryEpisode {
+		writeJSON(w, http.StatusOK, RadioEpisode{
+			Previous:    viewPath(id, d.Prev),
+			Type:        "episode",
+			Id:          episodeID(d.Entry.Place),
+			PodcastName: d.Entry.Name,
+			EpisodeName: d.Entry.Title,
+			Unread:      d.Entry.Unread,
+			Stream:      streamURL(d.Entry.Stream),
+			Description: d.Entry.Desc,
+			Logo:        imageURL(d.Entry.Logo),
+		})
+		return
+	}
 	writeJSON(w, http.StatusOK, RadioStation{
 		Previous:    viewPath(id, d.Prev),
 		Type:        "station",
@@ -231,39 +276,39 @@ func (s *Server) RadioStation(w http.ResponseWriter, r *http.Request, id Id, sta
 	})
 }
 
-// RadioEpisode answers the details of an episode, and starts it.
+// RadioEpisode answers the details of an episode, and starts it. An own stream ID (1 to 999) is answered the
+// same way as the station route answers it: a live stream as a station, one that is not live as an episode.
 func (s *Server) RadioEpisode(w http.ResponseWriter, r *http.Request, id Id, episodeId RadioEpisodeId) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
 		return
 	}
-	m := episodeKey.FindStringSubmatch(episodeId)
-	if m == nil {
-		writeError(w, http.StatusBadRequest, "invalid episode id")
-		return
+	var (
+		d   service.Detail
+		err error
+	)
+	if ownStreamKey.MatchString(episodeId) {
+		n, _ := strconv.Atoi(episodeId)
+		d, err = s.svc.Station(r.Context(), rd, n, true)
+	} else {
+		m := episodeKey.FindStringSubmatch(episodeId)
+		if m == nil {
+			writeError(w, http.StatusBadRequest, "invalid episode id")
+			return
+		}
+		pid, errP := strconv.Atoi(m[1])
+		n, errN := strconv.Atoi(m[2])
+		if errP != nil || errN != nil || n < 1 {
+			writeError(w, http.StatusBadRequest, "invalid episode id")
+			return
+		}
+		d, err = s.svc.Episode(r.Context(), rd, pid, n)
 	}
-	pid, errP := strconv.Atoi(m[1])
-	n, errN := strconv.Atoi(m[2])
-	if errP != nil || errN != nil || n < 1 {
-		writeError(w, http.StatusBadRequest, "invalid episode id")
-		return
-	}
-	d, err := s.svc.Episode(r.Context(), rd, pid, n)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, RadioEpisode{
-		Previous:    viewPath(id, d.Prev),
-		Type:        "episode",
-		Id:          episodeId,
-		PodcastName: d.Entry.Name,
-		EpisodeName: d.Entry.Title,
-		Unread:      d.Entry.Unread,
-		Stream:      streamURL(d.Entry.Stream),
-		Description: d.Entry.Desc,
-		Logo:        imageURL(d.Entry.Logo),
-	})
+	writeDetail(w, id, d)
 }
 
 // RadioRecent answers the last streams of a radio, newest first.

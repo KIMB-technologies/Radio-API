@@ -224,3 +224,37 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
   - Not tried with a real Nextcloud server: the code uses the WebDAV listing with `getcontentlength`, as Nextcloud sends it for files of a public share; the tests use a fake listing.
   - The stream is about 2 GB long, which is roughly 14 to 35 hours of audio at 320 to 128 kbit/s. A radio that reads the length stops there; one that reconnects before that gets its bytes from its own byte count. The end itself is not tested.
   - The request log holds the `radio_token` (the caveat of step 9a) for this route too.
+
+## Own streams (step 11)
+
+- Built: `STREAM_JSON` (`off`, or the URL of a JSON list of audio URLs). Its entries are the own streams of the server, shared by all radios, with the IDs 1 to 999. A live entry is a station; an entry that is not live is an episode with no number. `proxy` plays it through the stream route, `logo` goes through the logo cache when it is on. The start page has a `Stream` directory (`list?tid=2` in the Radio-API, `/api/radios/{id}/radio/own-streams` in the JSON views). The legacy app keeps its own streams at 2000 to 2999 (2000 plus the place in its list); this step does not change it.
+- Code: `internal/ownstreams` (parsing, the loader with the cache), `internal/service/own_streams.go` (views, play decisions, detail, logo), the stream and image routes take IDs below 1000 as own streams (`ParseStreamID`), `internal/radioapi/core.go` (`list?tid=2`, play by number), the writers (an episode with no number is its stream ID alone), `internal/api/radio_views.go` and the OpenAPI spec (`/radio/own-streams`, the station route answers an episode for a stream that is not live), `internal/web/static/app.js` (the preview plays such an episode without the finished mark). `docs/Architecture.md#own-streams` describes the design; the README has the format.
+- Decisions:
+  - The key is `STREAM_JSON`, without `CONF_`, as all keys. `off`, `false` and empty turn it off, as the PHP `false` did. A value that is not an http or https URL is an error at start.
+  - The list is read with a client that allows local addresses, because the admin sets it and a list on the LAN is likely. The streams in it still follow `PROXY_LOCAL_RANGE` when they are played.
+  - The list is cached for `CACHE_EXPIRE`, as in PHP. A failed fetch keeps the last list read and is cached too, so an unreachable list is not fetched on every request. PHP asks again on the next request.
+  - A wrong type in an entry gives its default, as in PHP (a string `live` is `true`). An invalid `url` keeps its entry, named `(url invalid!)` with no URL, so the IDs of the entries after it do not move. Go accepts only http and https; PHP also accepts `ftp://`. This is written in the README and the comparison.
+  - The IDs are the list positions plus one, so an entry keeps its ID when another one changes. Entries past the 999th are not read.
+  - A non-live stream is an episode with no number (`epZ==<id>==` in PHP, the same sort key here). It is sorted by ID among the episodes; stations sort by name after them, as PHP sorts them.
+  - Own streams are not recorded in Recent, as in PHP (`listPlayItem` records nothing).
+  - In the JSON views the station route answers a non-live stream as an `episode`, so the detail matches the list entry. The spec says so with a `oneOf`.
+  - The preview plays such an episode as a button without the finished mark, since there is no podcast to mark.
+  - The generator is oapi-codegen v2.9.0. It reproduces the three committed `api.gen.go` files byte for byte before any change, then it generated the new ones. The sandbox refused Go's TLS check against the module proxy, so the module was fetched through a local relay that uses curl's trust store; no verification was turned off.
+- Checks:
+  - `go vet` and `gofmt` for the full and the minimal build. `go test ./...` passes for both builds.
+  - `internal/config`: the default, the off values, a URL, the refused values, the INI writer.
+  - `internal/ownstreams`: the entry fields and their defaults, wrong types, invalid URLs keep their slot, the cut at 999, the refused forms, the loader's cache, its refetch after the lifetime, the last list kept after a failure, a failure without a list.
+  - `internal/service`: the Stream directory only with the list on, the list order and the fields of each entry, the play decisions (proxied, direct, unknown, invalid), the detail (not recorded in Recent), the logo source, a failed list.
+  - `internal/radioapi` and the writers: the Stream directory, `list?tid=2`, play by number for both `sSearchtype` values, the unknown number, the empty list message, the off case, the episode without a number in XML and JSON.
+  - `internal/api` (HTTP): the views, the station detail, the stream route (redirect, 404 for 0, 3, 999), the image route (303 to the outside logo), off.
+  - End to end, with a scratch Radio-API and a local list and audio files: the XML start page and list, play by number, proxied bytes for a live and a file stream, the redirect of a direct stream, 404 for the invalid and unknown ids, 401 without a token, the image route, the JSON views with an admin login, the JSON radio with an R-ID. The PHP app on the same list: its list before the change was at 2000 to 2003, after it at 1 to 4 with the same order (2, 4, 3, 1) as the Go app; its play by number and its `stream.php` proxy give the same bytes. (That PHP check ran with a PHP change that was reverted afterwards; see After review.)
+- Open:
+  - A real radio has not been tried. The mixed list (live and not live) is the known issue in `legacy/Setup.md`; it is not reproduced here.
+  - Whether a radio plays a non-live episode with no number, and how it fast forwards it, needs a test on a radio.
+  - Own stream logos are fetched like other logos; the logo cache is not tested with a real logo server beyond the tests.
+- After review:
+  - The episode route `/radio/episodes/{n}` takes an own stream ID as the station route does (a live stream is a station, one that is not live an episode). A radio plays the ID it sees in the list, `sSearchtype=5&Search={n}`, so the plain ID is the episode ID; the `<n>X1` form suggested in review was not used.
+  - The episode route pattern is `^([0-9]+X[0-9]+|[1-9][0-9]{0,2})$`. The handlers share one writer for station and episode details.
+  - The OpenAPI spec lists `cookieAuth` next to `bearerAuth` on every protected operation. The server already accepted the login cookie without an Authorization header (`requestToken`); the spec did not say so. `TestCookieAuthOnAPI` checks `/api/me` with the cookie alone.
+  - The web preview shows the finished mark for IDs of the form `<podcast ID>X<number>` only, which is the ID grammar: own streams never contain an X.
+  - The legacy app change was reverted: it keeps its own streams at 2000 to 2999, and the legacy code is unchanged. Checked again with its committed code: the two non-live streams are episodes 2001 and 2003 in the same order as the Go list (episodes, then stations); `sSearchtype=5&Search=2001` plays the first, and `Search=2` and `Search=1` are "No item found". The Go app is the reverse: 1 to 999 play, 2000 is "No item found".

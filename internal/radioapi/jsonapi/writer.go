@@ -169,7 +169,7 @@ func stationPart(t radioapi.Text, e radioapi.Entry) part {
 // episodePart returns an episode: listed as a feed item (Info), or as the
 // episode (Full) or a redirect to the audio (Play).
 func episodePart(t radioapi.Text, e radioapi.Entry) part {
-	fullID := fmt.Sprintf("%sX%d", e.PodcastID, e.EpisodeID)
+	fullID := e.EpisodeKey()
 	query := "?sSearchtype=5&Search=" + fullID
 	content := object{
 		{"title", t.Clean(e.Title, true)},

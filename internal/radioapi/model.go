@@ -2,6 +2,7 @@ package radioapi
 
 import (
 	"sort"
+	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/natural"
 	"kimb-technologies.eu/radio-api/internal/service"
@@ -49,6 +50,15 @@ type Entry struct {
 	Top     bool   // episode is unread
 	Last    bool   // directory is the last entry
 	Service string // index entries only: "radio" or "feed"
+}
+
+// EpisodeKey is the ID of an episode: the podcast ID and the episode number, joined with X (1001X2). An own
+// stream that is not live is an episode without a number, so its ID is the stream ID alone, as in the legacy app.
+func (e Entry) EpisodeKey() string {
+	if e.EpisodeID == 0 {
+		return e.PodcastID
+	}
+	return e.PodcastID + "X" + strconv.Itoa(e.EpisodeID)
 }
 
 // Page is the answer to one request, before a format writer turns it into

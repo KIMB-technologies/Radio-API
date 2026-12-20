@@ -23,10 +23,15 @@ const (
 	StreamEpisode
 	// StreamBrowser is a Radio-Browser station (its 32 hex digit UUID).
 	StreamBrowser
+	// StreamOwn is an own stream of the server (ID 1 to 999, see own_streams.go).
+	StreamOwn
 )
 
-// StreamID names the item of a stream route: "1001" (a station or podcast ID), "1001X2" (episode 2 of
-// podcast 1001) or the 32 hex digits of a Radio-Browser station.
+// firstStationID is the lowest ID of a station or podcast of the database. The IDs below it are own streams.
+const firstStationID = 1000
+
+// StreamID names the item of a stream route: "1001" (a station or podcast ID), "5" (own stream 5), "1001X2"
+// (episode 2 of podcast 1001) or the 32 hex digits of a Radio-Browser station.
 type StreamID struct {
 	Kind    StreamKind
 	ID      int    // station ID, or podcast ID of an episode
@@ -48,6 +53,9 @@ func ParseStreamID(text string) (StreamID, error) {
 		id, err := strconv.Atoi(text)
 		if err != nil {
 			return StreamID{}, fail(ErrInvalid, "invalid stream id", err)
+		}
+		if id < firstStationID {
+			return StreamID{Kind: StreamOwn, ID: id}, nil
 		}
 		return StreamID{Kind: StreamStation, ID: id}, nil
 	case streamEpisode.MatchString(text):
@@ -86,6 +94,9 @@ func (id StreamID) String() string {
 func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (playback.Stream, error) {
 	if id.Kind == StreamBrowser {
 		return s.browserStream(ctx, id.UUID)
+	}
+	if id.Kind == StreamOwn {
+		return s.ownStreamOf(ctx, id.ID)
 	}
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {

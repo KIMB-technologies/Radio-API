@@ -47,7 +47,7 @@ The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: 
 
 `/api/radios/{id}/utils/stream/{streamId}` (tag `utils`) plays an item of the radio `{id}`:
 
-- `streamId` is a station (its ID, from 1000), an episode `<podcast ID>X<n>`, or the 32 hex digits of a Radio-Browser station.
+- `streamId` is a station (its ID, from 1000), an own stream (its ID, 1 to 999, see [Own streams](#own-streams)), an episode `<podcast ID>X<n>`, or the 32 hex digits of a Radio-Browser station.
 - Authentication: the `radio_token` of the radio, in the query, which must belong to radio `{id}`; with it no other token is read. Or a token (`Authorization: Bearer`, or the login cookie) of the owner of the radio or of an admin. A token that is unknown or malformed is 401 and creates nothing; the token of another radio is 404. Other query parameters, such as the `mac` an XML radio adds, are ignored.
 - The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`playback.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is redirected to its own route (see [Nextcloud stations](#nextcloud-stations)).
 - Fetching a stream changes nothing: no Recent entry, no listening state, no Radio-Browser click.
@@ -71,6 +71,17 @@ The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: 
 - Formats: MP3 (MPEG-1, 2 and 2.5 Layer III) and AAC in ADTS frames (`.aac`) are joined the same way, as every frame starts with a sync word. Ogg, FLAC, M4A and WAV need a container and are not played.
 - Libraries: the standard library only (`internal/music`), so the route is part of the minimal build too. Nothing is converted: files with another sample rate or channel count are joined as they are.
 
+## Own streams
+
+The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JSON` (see the [README](../README.md#own-streams)). They are the same for all radios. Code: `internal/ownstreams` (the list), `internal/service/own_streams.go` (the views and the play decisions).
+
+- The entry at place `n` of the list has the ID `n+1`, so the IDs are 1 to 999; entries past 999 are not read. The list is read as the legacy app reads `CONF_STREAM_JSON`: a wrong type gives the default (`live` true, `proxy` false, no logo), and an invalid `url` (not an absolute http or https URL) keeps its entry, named `(url invalid!)…` with no URL, so the IDs of the other entries do not move.
+- The list is fetched through its own client, which allows local addresses, because the admin sets the URL. The streams in it follow `PROXY_LOCAL_RANGE` when they are played. The list is kept in memory for `CACHE_EXPIRE`. A failed fetch (or a list that is not an array) keeps the last list that was read, and is not retried before the lifetime ends; the legacy app asks again on the next request.
+- Views: with `STREAM_JSON` set, the start page has a `Stream` directory, which is `list?tid=2` in the Radio-API and `/api/radios/{id}/radio/own-streams` in the JSON views (`PlaceOwnStreams`). A live stream is a station. A stream that is not live is an episode with no number (its ID is the stream ID alone), so that a radio can fast forward it. The order is the legacy one: the episodes by ID, then the stations by name.
+- The detail of an own stream (`/radio/station/{n}`) is answered as an episode when it is not live. The episode route `/radio/episodes/{n}` answers an own stream ID the same way, so a radio can play a non-live stream by the ID it sees in the list. Own streams are not recorded in Recent, and fetching one changes nothing.
+- Play: the stream route `/api/radios/{id}/utils/stream/{n}` streams a proxied stream through the server and redirects any other to its URL. The image route `/api/radios/{id}/utils/image/{n}` serves the logo like the other logos (the cache when `IMAGE_CACHE` is on, else the outside logo). The Radio-API adds the `radio_token` of the radio to these links, as it does for the stations.
+- Not supported: Nextcloud shares and podcast feeds. Every entry is a stream address (mp3 or similar).
+
 ## Logos and the image cache
 
 - The image route is `/api/radios/{id}/utils/image/{imageId}` (tag `utils`). It takes the same authentication as the streams: the `radio_token` of the radio, or the token of its owner or an admin. A logo outside may carry a secret link (for example a Nextcloud share), so the redirect below is for these callers only. `imageId` is a station ID, a podcast ID (all its episodes share its logo), or the UUID of a Radio-Browser station. An episode ID is 400. The route answers a PNG, or 303 to the logo outside when the cache is off. An unknown item, an empty logo and a logo that cannot be loaded answer the default image (`Cache-Control: no-cache`, so it is not kept). The authentication is checked before the item. A missing or unknown token is 401; an unknown radio or another radio's token is 404. In the minimal build the route is 501.
@@ -85,7 +96,7 @@ The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: 
 
 | ID | Meaning |
 | --- | --- |
-| `1` to `999` | own streams (roadmap step 11); cached in memory, not in SQL, not yet supported |
+| `1` to `999` | own streams of the server (`STREAM_JSON`), the same for all radios; read from the list and cached in memory, not in SQL |
 | `1000` and up | stations and podcasts in the database (`items.id`, `CHECK (id >= 1000)`) |
 | 32 hex digits | Radio-Browser station (its UUID; the cache key is `browser.StationID`) |
 | `<podcast ID>X<n>` | episode number `n` of a podcast, e.g. `1001X2` |
@@ -127,7 +138,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 - Passwords are hashed with PBKDF2 (`crypto/pbkdf2`). Tests lower the work factor with `auth.SetTestIterations`.
 - A login returns a random token with a lifetime (`TOKEN_EXPIRE`, or the `expire` parameter of the login, at most a year). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
 - `GET /api/users/{id}/tokens` lists the unexpired tokens of a user: `created_at` and `expires_at` only. The user itself or an admin may ask; others get 403, also for a user that does not exist. Expired rows are removed at the next login, and the list leaves them out anyway.
-- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's `radio_token`.
+- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header; the OpenAPI spec lists both as alternatives on every protected operation. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's `radio_token`.
 - The Radio-API does not use tokens. It uses the MAC, the RID and the code, as above.
 - Caveats: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.
 

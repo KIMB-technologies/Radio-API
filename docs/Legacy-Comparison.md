@@ -74,6 +74,15 @@ Other checks from step 8:
 - Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `/stream.php?id=3000&eid=1`, the Go request `/api/radios/1/utils/stream/1001X1?radio_token=…` (after the utilities change; before it, `/stream.php?id=1001&eid=1`).
 - Stream proxy, upstream unreachable: the Go app answers `502 Bad Gateway` with `stream could not be loaded`, and sends no `200` first.
 
+## Own streams (step 11)
+
+Both apps read the same list (`CONF_STREAM_JSON` and `STREAM_JSON`, a local file) with the local proxy on. An XML radio with the same MAC:
+
+- The start page has the `Stream` directory in both. `list?tid=2` has the same entries in the same order in both: the episodes without a number (IDs 2 and 4), then the stations (IDs 3 and 1). The IDs differ on purpose: the Go app uses 1 to 999, the legacy app 2000 to 2999 (2000 plus the place in its list, so the two episodes are 2001 and 2003). The legacy app is not changed for this.
+- Play by number (`sSearchtype` 3 and 5) gives a station for a live stream and an episode without a number for the other, in each app with its own IDs. The other app's IDs are "No item found" (the legacy app for 1 to 999, the Go app for 2000). An unknown or zero-padded number is "No item found" in both.
+- A proxied stream plays the same bytes from the same file, through `stream.php` (legacy) and `/api/radios/{id}/utils/stream/{n}` (Go). A direct stream is a redirect in Go and its URL in the XML of the legacy app.
+- Not compared: the JSON radio pages with the legacy app. The Go app's JSON radio pages were checked alone (the Stream directory and its entries).
+
 ## Expected differences
 
 These are deliberate and are not to be "fixed" to match the legacy output:
@@ -87,5 +96,6 @@ These are deliberate and are not to be "fixed" to match the legacy output:
 - A request without identity redirects to `/app/`, not to `/gui/`.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.
+- Own streams: the Go app reads `STREAM_JSON` and takes only `http` and `https` URLs (an entry with another scheme, such as `ftp://`, is `(url invalid!)`); the legacy app accepts any URL that PHP's `FILTER_VALIDATE_URL` accepts. A failed list fetch is kept for `CACHE_EXPIRE` in the Go app and retried in the legacy app on the next request.
 
 The full list of differences is in [../README.md](../README.md#differences-from-the-php-version).

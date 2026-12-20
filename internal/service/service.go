@@ -19,6 +19,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/cache"
 	"kimb-technologies.eu/radio-api/internal/images"
 	"kimb-technologies.eu/radio-api/internal/music"
+	"kimb-technologies.eu/radio-api/internal/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -54,6 +55,8 @@ type Options struct {
 	Tracker  *playback.Tracker // listening state, shared with all adapters
 	// Images caches the logos. Nil turns the image cache off (IMAGE_CACHE = off).
 	Images *images.Cache
+	// Streams loads the own streams (STREAM_JSON). Nil turns them off.
+	Streams *ownstreams.Loader
 	// CacheExpire is how long Radio-Browser answers are kept in memory.
 	CacheExpire time.Duration
 	// Now is the clock; nil uses time.Now.
@@ -68,6 +71,7 @@ type Service struct {
 	browser  *browser.Client
 	tracker  *playback.Tracker
 	images   *images.Cache
+	streams  *ownstreams.Loader // the own streams, nil when off
 	now      func() time.Time
 	sessions *music.Cache                    // the streams of Nextcloud stations, see nextcloud.go
 	stations *cache.Cache[[]browser.Station] // Radio-Browser station lists, by path and query
@@ -87,6 +91,7 @@ func New(o Options) *Service {
 		browser:  o.Browser,
 		tracker:  o.Tracker,
 		images:   o.Images,
+		streams:  o.Streams,
 		now:      now,
 		sessions: music.NewCache(),
 		stations: cache.New[[]browser.Station](o.CacheExpire),

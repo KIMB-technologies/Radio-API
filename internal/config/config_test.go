@@ -3,13 +3,14 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
+	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "STREAM_JSON", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"} {
 		t.Setenv(key, "")
 	}
 }
@@ -235,5 +236,46 @@ func TestImageCache(t *testing.T) {
 	cfg, err = Load(path)
 	if err != nil || cfg.ImageCache != "/srv/logos" {
 		t.Errorf("ImageCache = %q, err = %v; want /srv/logos from environment", cfg.ImageCache, err)
+	}
+}
+
+func TestStreamJSON(t *testing.T) {
+	clearEnv(t)
+	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.StreamJSON != "off" {
+		t.Errorf("default StreamJSON = %q, want off", cfg.StreamJSON)
+	}
+
+	for _, value := range []string{"", "off", "OFF", "false"} {
+		t.Setenv("STREAM_JSON", value)
+		cfg, err = Load(path)
+		if err != nil || cfg.StreamJSON != "off" {
+			t.Errorf("STREAM_JSON %q: got %q, %v; want off", value, cfg.StreamJSON, err)
+		}
+	}
+
+	t.Setenv("STREAM_JSON", "https://example.org/streams.json")
+	cfg, err = Load(path)
+	if err != nil || cfg.StreamJSON != "https://example.org/streams.json" {
+		t.Errorf("URL: got %q, %v", cfg.StreamJSON, err)
+	}
+
+	for _, value := range []string{"example.org/streams.json", "ftp://example.org/s.json", "http://", "maybe"} {
+		t.Setenv("STREAM_JSON", value)
+		if _, err := Load(path); err == nil {
+			t.Errorf("STREAM_JSON %q: no error", value)
+		}
+	}
+}
+
+func TestINIHasStreamJSON(t *testing.T) {
+	cfg := Defaults()
+	cfg.StreamJSON = "https://example.org/streams.json"
+	if !strings.Contains(cfg.INI(), "STREAM_JSON = https://example.org/streams.json\n") {
+		t.Errorf("INI does not write STREAM_JSON:\n%s", cfg.INI())
 	}
 }

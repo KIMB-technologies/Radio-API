@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ type Config struct {
 	AllowRegister   bool
 	ProxyLocalRange bool
 	ImageCache      string // "off", or the directory of the logo cache
+	StreamJSON      string // "off", or the URL of the JSON list of own streams (IDs 1 to 999)
 	DBFile          string
 	AdminUser       string
 	AdminPW         string
@@ -34,6 +36,9 @@ type Config struct {
 
 // TLSOff is the LISTEN_ADDR_TLS value that turns the HTTPS listener off.
 const TLSOff = "off"
+
+// StreamJSONOff is the STREAM_JSON value that turns the own streams off.
+const StreamJSONOff = "off"
 
 // SelfSigned is the CERT_FILE and KEY_FILE value that makes the app generate its own certificate in memory.
 const SelfSigned = "self"
@@ -53,6 +58,7 @@ func Defaults() Config {
 		AllowRegister:   true,
 		ProxyLocalRange: false,
 		ImageCache:      "off",
+		StreamJSON:      StreamJSONOff,
 		DBFile:          "radio-api.db",
 		TokenExpire:     2 * time.Hour,
 	}
@@ -128,6 +134,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.ImageCache = str("IMAGE_CACHE", def.ImageCache)
+	if cfg.StreamJSON, err = streamJSON(str("STREAM_JSON", def.StreamJSON)); err != nil {
+		return Config{}, err
+	}
 	if cfg.ProxyLocalRange, err = boolean("PROXY_LOCAL_RANGE", def.ProxyLocalRange); err != nil {
 		return Config{}, err
 	}
@@ -141,6 +150,20 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// streamJSON checks STREAM_JSON: "off" (also "false" and empty, as in the legacy app) turns the own streams off,
+// else the value is the absolute http or https URL of the JSON list. It returns "off" or the URL.
+func streamJSON(value string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", StreamJSONOff, "false":
+		return StreamJSONOff, nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("STREAM_JSON: %q is not off or an http(s) URL", value)
+	}
+	return value, nil
 }
 
 // TLSEnabled reports whether the HTTPS listener is on (LISTEN_ADDR_TLS is not "off").

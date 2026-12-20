@@ -88,7 +88,7 @@ func entryFields(t radioapi.Text, e radioapi.Entry) []field {
 	case radioapi.KindEpisode:
 		return []field{
 			{"ItemType", "ShowEpisode"},
-			{"ShowEpisodeID", fmt.Sprintf("%sX%d", e.PodcastID, e.EpisodeID)},
+			{"ShowEpisodeID", e.EpisodeKey()},
 			{"ShowName", t.Clean(e.Name, true)},
 			{"Logo", t.CleanURL(t.Image(e.Logo), true)},
 			{"ShowEpisodeName", t.Clean(e.Title, true)},

@@ -139,3 +139,19 @@ func TestWriteStationInfoIsDirectoryEntry(t *testing.T) {
 		t.Fatal("Info station must not have streams")
 	}
 }
+
+// An own stream that is not live is an episode without a number: its ID and its query are the stream ID alone.
+func TestWriteEpisodeWithoutNumberIsItsStreamID(t *testing.T) {
+	for _, status := range []radioapi.Status{radioapi.StatusInfo, radioapi.StatusFull, radioapi.StatusPlay} {
+		p := radioapi.Page{
+			Text: testText(),
+			Entries: []radioapi.Entry{
+				{Kind: radioapi.KindEpisode, Status: status, PodcastID: "5", EpisodeID: 0, Name: "File", Title: "File"},
+			},
+		}
+		out := Write(p)
+		if !strings.Contains(out, "Search=5") || strings.Contains(out, "X0") {
+			t.Errorf("status %d: episode without a number:\n%s", status, out)
+		}
+	}
+}

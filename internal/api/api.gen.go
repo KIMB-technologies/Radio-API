@@ -6,6 +6,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -283,7 +284,7 @@ type Radio struct {
 
 // RadioEntry One line of a radio view. A directory links to a page; a station, podcast or episode links to its details
 type RadioEntry struct {
-	// Id Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number)
+	// Id Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number; for an own stream that is not live, the stream ID alone)
 	Id *string `json:"id,omitempty"`
 
 	// Name Name to show; for an episode its title
@@ -305,7 +306,7 @@ type RadioEpisode struct {
 	Description string `json:"description"`
 	EpisodeName string `json:"episode_name"`
 
-	// Id Podcast ID X episode number
+	// Id Podcast ID X episode number; for an own stream that is not live, the stream ID alone
 	Id          string           `json:"id"`
 	Logo        string           `json:"logo"`
 	PodcastName string           `json:"podcast_name"`
@@ -482,6 +483,11 @@ type RadioCategoryParams struct {
 // RadioCategoryParamsType defines parameters for RadioCategory.
 type RadioCategoryParamsType string
 
+// RadioEpisode200JSONResponseBody defines the 200 response body for RadioEpisode for application/json ContentType.
+type RadioEpisode200JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // RadioBrowserMenuParams defines parameters for RadioBrowserMenu.
 type RadioBrowserMenuParams struct {
 	// Offset Offset of the page (50 results per page)
@@ -492,6 +498,11 @@ type RadioBrowserMenuParams struct {
 type RadioBrowserListParams struct {
 	// Offset Offset of the page (50 results per page)
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// RadioStation200JSONResponseBody defines the 200 response body for RadioStation for application/json ContentType.
+type RadioStation200JSONResponseBody struct {
+	union json.RawMessage
 }
 
 // ImageItemParams defines parameters for ImageItem.
@@ -556,6 +567,130 @@ type SetMergeJSONRequestBody = MergeInput
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = Credentials
+
+// AsRadioStation returns the union data inside the RadioEpisode200JSONResponseBody as a RadioStation
+func (t RadioEpisode200JSONResponseBody) AsRadioStation() (RadioStation, error) {
+	var body RadioStation
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioStation overwrites any union data inside the RadioEpisode200JSONResponseBody as the provided RadioStation
+func (t *RadioEpisode200JSONResponseBody) FromRadioStation(v RadioStation) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioStation performs a merge with any union data inside the RadioEpisode200JSONResponseBody, using the provided RadioStation
+func (t *RadioEpisode200JSONResponseBody) MergeRadioStation(v RadioStation) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRadioEpisode returns the union data inside the RadioEpisode200JSONResponseBody as a RadioEpisode
+func (t RadioEpisode200JSONResponseBody) AsRadioEpisode() (RadioEpisode, error) {
+	var body RadioEpisode
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioEpisode overwrites any union data inside the RadioEpisode200JSONResponseBody as the provided RadioEpisode
+func (t *RadioEpisode200JSONResponseBody) FromRadioEpisode(v RadioEpisode) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioEpisode performs a merge with any union data inside the RadioEpisode200JSONResponseBody, using the provided RadioEpisode
+func (t *RadioEpisode200JSONResponseBody) MergeRadioEpisode(v RadioEpisode) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RadioEpisode200JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RadioEpisode200JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRadioStation returns the union data inside the RadioStation200JSONResponseBody as a RadioStation
+func (t RadioStation200JSONResponseBody) AsRadioStation() (RadioStation, error) {
+	var body RadioStation
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioStation overwrites any union data inside the RadioStation200JSONResponseBody as the provided RadioStation
+func (t *RadioStation200JSONResponseBody) FromRadioStation(v RadioStation) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioStation performs a merge with any union data inside the RadioStation200JSONResponseBody, using the provided RadioStation
+func (t *RadioStation200JSONResponseBody) MergeRadioStation(v RadioStation) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRadioEpisode returns the union data inside the RadioStation200JSONResponseBody as a RadioEpisode
+func (t RadioStation200JSONResponseBody) AsRadioEpisode() (RadioEpisode, error) {
+	var body RadioEpisode
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRadioEpisode overwrites any union data inside the RadioStation200JSONResponseBody as the provided RadioEpisode
+func (t *RadioStation200JSONResponseBody) FromRadioEpisode(v RadioEpisode) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRadioEpisode performs a merge with any union data inside the RadioStation200JSONResponseBody, using the provided RadioEpisode
+func (t *RadioStation200JSONResponseBody) MergeRadioEpisode(v RadioEpisode) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RadioStation200JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RadioStation200JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -658,9 +793,12 @@ type ServerInterface interface {
 	// RadioCategory The stations and podcasts of a category; with type only the items of that kind
 	// (GET /api/radios/{id}/radio/category/{categoryId})
 	RadioCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId, params RadioCategoryParams)
-	// RadioEpisode The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent
+	// RadioEpisode The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent. An own stream (ID 1 to 999) is answered like the station route: a live one as a station, one that is not live as an episode, and it is not put in Recent
 	// (GET /api/radios/{id}/radio/episodes/{episodeId})
 	RadioEpisode(w http.ResponseWriter, r *http.Request, id Id, episodeId RadioEpisodeId)
+	// RadioOwnStreams The own streams of the server (STREAM_JSON), sorted by name; a stream that is not live is an episode. Empty when STREAM_JSON is off
+	// (GET /api/radios/{id}/radio/own-streams)
+	RadioOwnStreams(w http.ResponseWriter, r *http.Request, id Id)
 	// RadioPodcast The episodes of a podcast, unread ones first. Showing the list reverts a started episode of the podcast to unread while its window is open
 	// (GET /api/radios/{id}/radio/podcast/{podcastId})
 	RadioPodcast(w http.ResponseWriter, r *http.Request, id Id, podcastId PodcastId)
@@ -679,7 +817,7 @@ type ServerInterface interface {
 	// RadioRecent The last streams of the radio, newest first
 	// (GET /api/radios/{id}/radio/recent)
 	RadioRecent(w http.ResponseWriter, r *http.Request, id Id)
-	// RadioStation The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click
+	// RadioStation The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click. An own stream (ID 1 to 999) is not put in Recent; one that is not live is answered as an episode
 	// (GET /api/radios/{id}/radio/station/{stationId})
 	RadioStation(w http.ResponseWriter, r *http.Request, id Id, stationId ViewStationId)
 	// RadioStations The stations without a category, and the categories that hold stations
@@ -1593,6 +1731,32 @@ func (siw *ServerInterfaceWrapper) RadioEpisode(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// RadioOwnStreams operation middleware
+func (siw *ServerInterfaceWrapper) RadioOwnStreams(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioOwnStreams(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RadioPodcast operation middleware
 func (siw *ServerInterfaceWrapper) RadioPodcast(w http.ResponseWriter, r *http.Request) {
 
@@ -2265,6 +2429,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/search", wrapper.SearchBrowserStations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio-browser-latest", wrapper.ListRadioBrowserLatest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio", wrapper.RadioRoot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/own-streams", wrapper.RadioOwnStreams)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/stations", wrapper.RadioStations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/podcasts", wrapper.RadioPodcasts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/category/{categoryId}", wrapper.RadioCategory)

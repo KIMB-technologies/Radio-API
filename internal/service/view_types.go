@@ -18,16 +18,17 @@ import (
 type PlaceKind int
 
 const (
-	PlaceNone     PlaceKind = iota // no place, e.g. no previous page
-	PlaceRoot                      // the start page of the radio
-	PlaceSection                   // all stations or all podcasts without a category; Type tells which
-	PlaceCategory                  // a category; Type limits it to stations or podcasts, empty for both
-	PlacePodcast                   // the episodes of the podcast ID
-	PlaceStation                   // a station: ID for an item of the radio, UUID for a Radio-Browser station
-	PlaceEpisode                   // episode Episode of the podcast ID
-	PlaceRecent                    // the last streams of the radio
-	PlaceBrowse                    // a Radio-Browser page: the overview (By empty), a menu (Term empty) or a list
-	PlaceGUI                       // the web GUI of the radio (the GUI-Code directory); the adapters link it themselves
+	PlaceNone       PlaceKind = iota // no place, e.g. no previous page
+	PlaceRoot                        // the start page of the radio
+	PlaceSection                     // all stations or all podcasts without a category; Type tells which
+	PlaceCategory                    // a category; Type limits it to stations or podcasts, empty for both
+	PlacePodcast                     // the episodes of the podcast ID
+	PlaceStation                     // a station: ID for an item of the radio, UUID for a Radio-Browser station
+	PlaceEpisode                     // episode Episode of the podcast ID
+	PlaceRecent                      // the last streams of the radio
+	PlaceOwnStreams                  // the own streams of the server (STREAM_JSON), the list of the Stream directory
+	PlaceBrowse                      // a Radio-Browser page: the overview (By empty), a menu (Term empty) or a list
+	PlaceGUI                         // the web GUI of the radio (the GUI-Code directory); the adapters link it themselves
 )
 
 // Place is a page of the tree of a radio, the target of a link.

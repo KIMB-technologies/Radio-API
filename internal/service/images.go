@@ -28,8 +28,8 @@ type ImageResult struct {
 	Fallback bool
 }
 
-// ParseImageID reads the image ID of the image route: a station or podcast ID, or a Radio-Browser UUID.
-// An episode ID is not an image ID: episodes have the logo of their podcast.
+// ParseImageID reads the image ID of the image route: a station or podcast ID, an own stream ID, or a Radio-Browser
+// UUID. An episode ID is not an image ID: episodes have the logo of their podcast.
 func ParseImageID(text string) (StreamID, error) {
 	id, err := ParseStreamID(text)
 	if err != nil {
@@ -111,6 +111,9 @@ func (s *Service) imageSource(ctx context.Context, rd store.Radio, id StreamID) 
 			return "", err
 		}
 		return b.Logo, nil
+	}
+	if id.Kind == StreamOwn {
+		return s.ownImageSource(ctx, id.ID)
 	}
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {

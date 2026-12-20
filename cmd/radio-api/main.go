@@ -21,6 +21,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/images"
 	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
@@ -110,6 +111,13 @@ func run(cfgPath string) error {
 	if imageCache.Enabled() {
 		log.Printf("logo cache in %s", imageDir)
 	}
+	// The own streams list is set by the admin (STREAM_JSON), so it may be on a local address; the streams in it
+	// still follow PROXY_LOCAL_RANGE when they are played.
+	var streams *ownstreams.Loader
+	if cfg.StreamJSON != config.StreamJSONOff {
+		streams = ownstreams.NewLoader(cfg.StreamJSON, outbound.NewClient(true), cfg.CacheExpire)
+		log.Print("own streams are on (STREAM_JSON)")
+	}
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
@@ -117,6 +125,7 @@ func run(cfgPath string) error {
 		Browser:     browser.New(client),
 		Tracker:     playback.NewTracker(st, time.Now),
 		Images:      imageCache,
+		Streams:     streams,
 		CacheExpire: cfg.CacheExpire,
 	})
 	texts, err := i18n.Load()

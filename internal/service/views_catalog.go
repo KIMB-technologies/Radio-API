@@ -109,8 +109,8 @@ func (cg catalog) entries(list []listed) []Entry {
 	return out
 }
 
-// Root returns the start page of rd: the sections, Recent, the Radio-Browser overview, the GUI code of
-// the radio and its favorite categories.
+// Root returns the start page of rd: the sections, Recent, the Radio-Browser overview, the own streams (when
+// STREAM_JSON is on), the GUI code of the radio and its favorite categories.
 func (s *Service) Root(ctx context.Context, rd store.Radio) (Listing, error) {
 	cg, err := s.loadCatalog(ctx, rd)
 	if err != nil {
@@ -121,6 +121,9 @@ func (s *Service) Root(ctx context.Context, rd store.Radio) (Listing, error) {
 	l.add(dirEntry("Podcast", Place{Kind: PlaceSection, Type: store.KindPodcast}, false, "", false))
 	l.add(dirEntry("Recent", Place{Kind: PlaceRecent}, false, "", false))
 	l.add(dirEntry("Radio-Browser", Place{Kind: PlaceBrowse}, false, "", false))
+	if s.OwnStreamsEnabled() {
+		l.add(dirEntry("Stream", Place{Kind: PlaceOwnStreams}, false, "", false))
+	}
 	l.add(dirEntry("GUI-Code: "+rd.Code, Place{Kind: PlaceGUI}, true, "", false))
 	for _, name := range cg.categories("") {
 		if cg.favorite[name] {

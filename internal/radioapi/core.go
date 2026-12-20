@@ -78,6 +78,7 @@ func dispatch(req Request) route {
 // Legacy type IDs and limits.
 const (
 	tidStation  = 1   // legacy type ID of stations
+	tidStreams  = "2" // legacy type ID of the own streams (STREAM_JSON)
 	tidPodcast  = 3   // legacy type ID of podcasts
 	maxCategory = 200 // longest category name, as in the store
 )
@@ -134,6 +135,8 @@ func placeURL(t Text, pl service.Place) string {
 		return t.URL("list?tid=3&id=" + strconv.Itoa(pl.ID))
 	case service.PlaceRecent:
 		return t.URL("recent")
+	case service.PlaceOwnStreams:
+		return t.URL("list?tid=" + tidStreams)
 	case service.PlaceBrowse:
 		by, term := pl.By, pl.Term
 		if by == "" {
@@ -266,6 +269,9 @@ func (c *Core) list(ctx context.Context, rd store.Radio, p *Page, q url.Values) 
 
 	var tid *int
 	tidParam, catValue := q.Get("tid"), q.Get("cat")
+	if tidParam == tidStreams && c.svc.OwnStreamsEnabled() {
+		return c.ownStreams(ctx, rd, p)
+	}
 	if n, err := strconv.Atoi(tidParam); err == nil && (n == tidStation || n == tidPodcast) {
 		tid = &n
 	} else if !(phpEmpty(tidParam) && !phpEmpty(catValue)) {
@@ -284,6 +290,23 @@ func (c *Core) list(ctx context.Context, rd store.Radio, p *Page, q url.Values) 
 		return c.podcastList(ctx, rd, p, q.Get("id"))
 	}
 	return c.directory(ctx, rd, p, tid, cat)
+}
+
+// ownStreams lists the own streams (legacy list?tid=2). An empty list shows the message of the legacy app.
+func (c *Core) ownStreams(ctx context.Context, rd store.Radio, p *Page) error {
+	t := p.Text
+	l, err := c.svc.OwnStreams(ctx, rd)
+	if err != nil {
+		return err
+	}
+	p.Self, p.Title = t.URL("list?tid="+tidStreams), l.Title
+	p.Prev = placeURL(t, l.Prev)
+	if len(l.Entries) == 0 {
+		p.addDir("No Stream Items found or error on JSON parse.", t.URL("?go=initial"))
+		return nil
+	}
+	p.addListing(t, l, StatusInfo)
+	return nil
 }
 
 // directory lists the categories of a type, then the stations and podcasts, as the legacy app does.

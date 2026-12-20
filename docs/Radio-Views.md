@@ -19,7 +19,10 @@ The views of a radio: the menu a radio shows, and the way to reach each part of 
 	- `Radio-Browser` → `/api/radios/{id}/radio/radio-browser`
 	- `GUI-Code: <code>` → the root. The code is what claims the radio.
 	- one directory per favorite category → `/api/radios/{id}/radio/category/{categoryId}` (no `type`, so both kinds)
-	- own streams: later (roadmap step 11) → `/api/radios/{id}/radio/own-streams`
+	- `Stream` (only when `STREAM_JSON` is set) → `/api/radios/{id}/radio/own-streams`
+- `GET /api/radios/{id}/radio/own-streams`: the own streams of the server (`STREAM_JSON`), the same for all radios; empty when it is off. A live stream is a station (`id` is its number); a stream that is not live is an episode whose `id` is its number alone, with no `X`. Both link to `.../radio/station/{n}`. Sorted as the legacy app: the episodes by ID, then the stations by name.
+	- `GET /api/radios/{id}/radio/station/{n}` for an own stream: a live one is a `station`, one that is not live is an `episode` (`podcast_name` and `episode_name` are its name, `unread` is `false`). Own streams are not put in Recent.
+- `GET /api/radios/{id}/radio/episodes/{n}` answers an own stream the same way (a live one as a `station`, one that is not live as an `episode`), so a radio plays a non-live stream by the ID it sees in the list.
 - `GET /api/radios/{id}/radio/podcasts`: the podcasts without a category, then the categories that hold podcasts → `.../category/{categoryId}?type=podcast`.
 	- `GET /api/radios/{id}/radio/podcast/{podcastId}`: the episodes of the podcast (see Side effects).
 - `GET /api/radios/{id}/radio/stations`: the stations without a category, then the categories that hold stations → `.../category/{categoryId}?type=station`.
@@ -35,7 +38,7 @@ The views of a radio: the menu a radio shows, and the way to reach each part of 
 	- `GET /api/radios/{id}/radio/radio-browser/{by}`: a list by `by`.
 	- `GET /api/radios/{id}/radio/radio-browser/{by}/{term}`: a list by `by` and a term. The term is URL-encoded and is one path segment. Pages are selected with the `offset` query parameter.
 	- Radio-Browser stations link to `/api/radios/{id}/radio/station/{uuid}`.
-- `GET /api/radios/{id}/radio/episodes/{episodeId}`: the full view of an episode. `episodeId` is `<podcastId>X<n>`, e.g. `1001X2`. In the OpenAPI spec it is one string path parameter with the pattern `^[0-9]+X[0-9]+$`, parsed in the handler, because a path segment holds one parameter.
+- `GET /api/radios/{id}/radio/episodes/{episodeId}`: the full view of an episode. `episodeId` is `<podcastId>X<n>`, e.g. `1001X2`. An own stream ID (1 to 999) is accepted too, see the own-stream bullets below. In the OpenAPI spec it is one string path parameter with the pattern `^([0-9]+X[0-9]+|[1-9][0-9]{0,2})$`, parsed in the handler, because a path segment holds one parameter.
 
 ## Previous page (`previous`)
 
@@ -127,6 +130,7 @@ The full view of an episode:
 
 - A proxied station: `/api/radios/{id}/utils/stream/{stationId}`. Otherwise the station's stored URL, Radio-Browser stations too.
 - A Nextcloud station: `/api/radios/{id}/utils/nextcloud/{stationId}`, whatever its proxy flag. See [Nextcloud stations](Architecture.md#nextcloud-stations).
+- An own stream: `/api/radios/{id}/utils/stream/{n}` when it is proxied, else its URL (an own stream has no final-URL resolution).
 - A proxied episode (full view): `/api/radios/{id}/utils/stream/{podcastId}X{n}`. Otherwise the episode URL, resolved to its final URL when the podcast says so, as the legacy episode view does. If the target cannot be reached, the stored URL is given.
 - The path is the stream route of [the utilities](Architecture.md#stream-route-utilities). It carries no identity here: the logged in client plays it with its login cookie (the web UI does), or with its token. The Radio-API adds the `?radio_token=` of its radio to the same links (see Architecture).
 
@@ -143,7 +147,7 @@ There is no POST. Recent and the unread state change only in these cases:
 
 ## IDs
 
-- `1` to `999`: own streams (roadmap step 11, not yet)
+- `1` to `999`: own streams of the server (`STREAM_JSON`), the same for all radios; see [Architecture.md](Architecture.md#own-streams)
 - `1000` and up: stations and podcasts in the database
 - 32 hex digits: Radio-Browser stations
 - `<podcast id>X<nr>`: episodes

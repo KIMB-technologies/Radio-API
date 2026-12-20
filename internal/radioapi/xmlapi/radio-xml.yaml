@@ -102,7 +102,7 @@ components:
     Tid:
       name: tid
       in: query
-      description: Type of the list, 1 for stations, 3 for podcasts.
+      description: Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
       schema:
         type: string
     Id:

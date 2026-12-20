@@ -60,12 +60,32 @@ Every key can also be set as an environment variable with the same name. The var
 | `PROXY_LOCAL_RANGE` | `false` | `true` allows proxying streams and feeds from local addresses |
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 | `IMAGE_CACHE` | `off` | `off`, or a directory for the logo cache (full build only). With a directory, each logo is downloaded once, converted to a 256×256 PNG and kept there, for all radios and users. Clear it in the admin view. Use an absolute path |
+| `STREAM_JSON` | `off` | `off`, or the URL of a JSON list of own streams (audio URLs), shared by all radios. See [Own streams](#own-streams) |
 
 ### Logos
 
 Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without one gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo links to `/api/radios/{id}/utils/image/{imageId}`, and the app serves it as a 256×256 PNG with a white background: the image is downloaded once and kept in the directory. The logo link carries the `radio_token` of the radio, which the Radio-API gives it. Without it, and without a login of the owner or an admin, the route refuses: a logo outside may carry a secret link.
 
 Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loaded, and the favicons in ICO format that Radio-Browser often gives, show the default image.
+
+### Own streams
+
+`STREAM_JSON` is the URL of a JSON list of audio streams (mp3 or similar, no podcast feeds and no shares). Its entries are shared by all radios and get the IDs 1 to 999 in the order of the list. A radio shows them under **Stream**.
+
+```json
+[
+	{ "name": "Name A", "url": "https://stream.example.com/file.mp3", "live": false, "proxy": true, "logo": "https://stream.example.com/logo.png" },
+	{ "name": "Name B", "url": "http://stream.example.com/live.m3u", "live": true, "proxy": false }
+]
+```
+
+- `name`: the name the radio shows.
+- `url`: an http or https address. Without a valid one, the entry is shown as `(url invalid!)` and cannot play.
+- `live` (default `true`): a live stream is listed as a station. One that is not live is listed as an episode without a number, so the radio can fast forward it.
+- `proxy` (default `false`): `true` plays the stream through this server, so https streams work on radios that cannot use https.
+- `logo` (optional): an http or https address. It goes through the logo cache when `IMAGE_CACHE` is on.
+
+The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since you set it; the streams in it follow `PROXY_LOCAL_RANGE` when they are played. If the list cannot be read, the last list that was read is kept.
 
 ### HTTPS
 
@@ -93,7 +113,7 @@ The routes and responses of the Radio-API follow the PHP version (`legacy/php`),
 - An entry without a logo links to the image route `/api/radios/{id}/utils/image/{imageId}`, which answers the default image, instead of to `media/default.png`. With `IMAGE_CACHE` on, every logo links to the image route. The default image is also served at `/logo-default.png`.
 - Stream errors use HTTP status codes (400 no or invalid ID, 401 no or unknown token, 404 unknown item, 501 not playable, 502 upstream) with a JSON error body, as on the rest of `/api/`. The legacy `<Error>` bodies are not sent.
 - Streams have their own path, `/api/radios/{id}/utils/stream/{streamId}`, as all utilities of the radios do. `/stream.php` is removed, without a redirect: the radios take the new links from their API.
-- Station, podcast and episode IDs follow the new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy IDs `1000+i` and `3000+i` are not used.
+- Station, podcast and episode IDs follow the new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy IDs `1000+i` and `3000+i` are not used. Own streams have the IDs 1 to 999; the legacy app keeps its own streams at 2000 to 2999.
 - `Recent` is new: the last streams of a radio, newest first (`/recent`, or the Recent directory on the start page). The legacy `/recent` answered the start page. "My Last" is dropped from the Radio-Browser overview.
 - The unread state is per radio, not per user.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
@@ -102,8 +122,9 @@ The routes and responses of the Radio-API follow the PHP version (`legacy/php`),
 - Category names may contain any characters (up to 200).
 - Radio-Browser answers are cached in memory for `CACHE_EXPIRE`. The cache is not part of the JSON export.
 - The last Radio-Browser page of a radio is kept in memory, not in the database.
+- Own streams: an entry whose URL is not http or https is invalid (`(url invalid!)`, not playable). The legacy app also accepts other schemes, such as `ftp://`.
 - No separate log of unknown requests: the request log covers them.
-- Not yet: `m3u.php`, `image.php`, the logo cache (logos are stored but not shown), `media/default.png`, the `track` parameter (music), and own streams. Nextcloud (`nc`) stations are listed but cannot be played (501). `proxy.php` is not served; streams use `stream.php`.
+- Not served: `stream.php`, `m3u.php`, `image.php` and `proxy.php`. Their jobs are done by `/api/radios/{id}/utils/` (streams, Nextcloud stations, images), and the default logo is `/logo-default.png`. The `track` parameter of `stream.php` is not read, since a Nextcloud station is one stream (see [Architecture](docs/Architecture.md)).
 
 ## Documentation
 

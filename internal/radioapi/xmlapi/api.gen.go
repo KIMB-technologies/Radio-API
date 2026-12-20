@@ -48,7 +48,7 @@ type RadioStartParams struct {
 	// Dlang Language of the texts. ger gives German, any other value English.
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 
-	// Tid Type of the list, 1 for stations, 3 for podcasts.
+	// Tid Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
 	Tid *Tid `form:"tid,omitempty" json:"tid,omitempty"`
 
 	// Id ID of a podcast to list its episodes (with tid 3).
@@ -83,7 +83,7 @@ type RadioListParams struct {
 	// Dlang Language of the texts. ger gives German, any other value English.
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 
-	// Tid Type of the list, 1 for stations, 3 for podcasts.
+	// Tid Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
 	Tid *Tid `form:"tid,omitempty" json:"tid,omitempty"`
 
 	// Id ID of a podcast to list its episodes (with tid 3).

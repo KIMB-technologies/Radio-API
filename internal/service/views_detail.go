@@ -9,11 +9,16 @@ import (
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// Station returns the details of the station id of rd. With record, the station is recorded as played: it
-// moves to the front of Recent (a Nextcloud station is shown, but not recorded, as its stream is not
-// supported yet). The previous page is its category of stations, or the section of stations. A podcast or
-// an unknown item is ErrNotFound.
+// Station returns the details of the station id of rd. An ID below 1000 is an own stream of the server, whose
+// details are returned as they are (an own stream that is not live is an episode, see own_streams.go). With
+// record, the station is recorded as played: it moves to the front of Recent (a Nextcloud station is shown,
+// but not recorded, as its stream is not supported yet). The previous page is its category of stations, or
+// the section of stations. A podcast or an unknown item is ErrNotFound.
 func (s *Service) Station(ctx context.Context, rd store.Radio, id int, record bool) (Detail, error) {
+	if id < firstStationID {
+		// an own stream is not a station of the database, and is not recorded in Recent
+		return s.ownDetail(ctx, rd, id)
+	}
 	cg, err := s.loadCatalog(ctx, rd)
 	if err != nil {
 		return Detail{}, err

@@ -27,6 +27,9 @@ func TestParseStreamID(t *testing.T) {
 	}{
 		{"1000", StreamID{Kind: StreamStation, ID: 1000}},
 		{"0001001", StreamID{Kind: StreamStation, ID: 1001}}, // leading zeros, as the legacy app took them
+		{"999", StreamID{Kind: StreamOwn, ID: 999}},
+		{"0005", StreamID{Kind: StreamOwn, ID: 5}},
+		{"1", StreamID{Kind: StreamOwn, ID: 1}},
 		{"1001X2", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
 		{"0001001X02", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
 		{uuid, StreamID{Kind: StreamBrowser, UUID: uuid}},
@@ -42,7 +45,7 @@ func TestParseStreamID(t *testing.T) {
 		}
 	}
 	// String is the form in a path: the same ID again, for the forms without leading zeros
-	for _, text := range []string{"1000", "1001X2", uuid} {
+	for _, text := range []string{"1000", "1001X2", "5", uuid} {
 		id, _ := ParseStreamID(text)
 		if id.String() != text {
 			t.Errorf("String of %q = %q", text, id.String())

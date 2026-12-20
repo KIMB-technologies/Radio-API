@@ -11,6 +11,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/images"
 	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
 	"kimb-technologies.eu/radio-api/internal/service"
@@ -33,11 +34,16 @@ type testOptions struct {
 	RadioSpecs      map[string][]byte
 	Texts           *i18n.Bundle
 	ImageCache      *images.Cache
+	OwnStreams      string // the URL of the own streams list (STREAM_JSON), empty for off
 }
 
 // newTestServer returns the JSON API on st with a clock that now reports.
 func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Handler {
 	client := outbound.NewClient(o.ProxyLocalRange)
+	var streams *ownstreams.Loader
+	if o.OwnStreams != "" {
+		streams = ownstreams.NewLoader(o.OwnStreams, outbound.NewClient(true), o.CacheExpire)
+	}
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
@@ -45,6 +51,7 @@ func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Ha
 		Browser:     browser.New(client),
 		Tracker:     playback.NewTracker(st, now),
 		Images:      o.ImageCache,
+		Streams:     streams,
 		CacheExpire: o.CacheExpire,
 		Now:         now,
 	})

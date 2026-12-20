@@ -10,7 +10,7 @@ import (
 func TestParseImageID(t *testing.T) {
 	ok := map[string]StreamKind{
 		"1000":                             StreamStation,
-		"0123":                             StreamStation,
+		"0123":                             StreamOwn, // an own stream, below 1000
 		"0123456789abcdef0123456789abcdef": StreamBrowser,
 	}
 	for text, kind := range ok {

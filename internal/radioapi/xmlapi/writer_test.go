@@ -125,3 +125,17 @@ func TestWriteStartsWithXMLDeclaration(t *testing.T) {
 		t.Fatalf("empty page must count 0:\n%s", out)
 	}
 }
+
+// An own stream that is not live is an episode without a number: its ID is the stream ID alone.
+func TestWriteEpisodeWithoutNumberIsItsStreamID(t *testing.T) {
+	p := radioapi.Page{
+		Text: testText(),
+		Entries: []radioapi.Entry{
+			{Kind: radioapi.KindEpisode, Status: radioapi.StatusInfo, PodcastID: "5", EpisodeID: 0, Name: "File", Title: "File"},
+		},
+	}
+	out := Write(p)
+	if !strings.Contains(out, "<ShowEpisodeID>5</ShowEpisodeID>") || strings.Contains(out, "5X0") {
+		t.Fatalf("episode without a number:\n%s", out)
+	}
+}

@@ -67,7 +67,8 @@ ROOT → [GET /api/radios/{id}/radio, the start page]
 		Podcast [a podcast of the radio that was opened; GET .../radio/podcast/{podcastId}]
 		Station [Radio-Browser station that was played]
 		...
-	Stream → [if enabled, own streams are built in roadmap step 11; the API has no such view yet]
-		Own Stream One
-		Own Stream Two
+	Stream → [only with STREAM_JSON; GET .../radio/own-streams; the own streams of the server, the same for all radios]
+		Station [a live own stream; GET .../radio/station/{n}]
+		Episode [an own stream that is not live, with no number; GET .../radio/station/{n} or .../radio/episodes/{n}, answered as an episode]
+		...
 	GUI-Code: Z9JU9 [the code to claim the radio; the entry links to the root, where the code is shown; it is listed last]

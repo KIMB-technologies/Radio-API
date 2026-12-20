@@ -462,7 +462,9 @@
 
 		// previewRow shows one entry of a view.
 		function previewRow(entry) {
-			if (entry.type === 'episode') {
+			// A podcast episode has the ID <podcast ID>X<number>. An own stream that is not live is an episode with
+			// the ID of its stream alone (1 to 999): it has no finished mark, it just plays.
+			if (entry.type === 'episode' && /^[0-9]+X[0-9]+$/.test(entry.id)) {
 				// The episode ID is podcast ID X episode number; the finished route takes the podcast ID and the number.
 				const [podcastId, n] = entry.id.split('X');
 				const done = el('input', { type: 'checkbox' });
@@ -486,7 +488,7 @@
 				} });
 				return el('li', {}, play, ' ', el('label', { class: 'check' }, done, el('span', { text: t('edit.finished') })));
 			}
-			if (entry.type === 'station') {
+			if (entry.type === 'station' || entry.type === 'episode') {
 				return el('li', {}, el('button', { type: 'button', text: entry.name, onclick: async () => {
 					try {
 						await playView(entry.url);

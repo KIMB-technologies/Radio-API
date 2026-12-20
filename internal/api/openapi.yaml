@@ -96,6 +96,7 @@ paths:
       summary: Revoke the token used for this request
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '204':
           description: Token revoked
@@ -110,6 +111,7 @@ paths:
       summary: Get the user of the token
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: The user
@@ -128,6 +130,7 @@ paths:
       summary: List the radios of the user
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: The radios of the user
@@ -148,6 +151,7 @@ paths:
       summary: Claim an unclaimed radio with the code shown on the radio
       security:
         - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -178,6 +182,7 @@ paths:
       summary: Delete a radio; allowed for its user and for admins
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -196,6 +201,7 @@ paths:
       summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -217,6 +223,7 @@ paths:
         may list them; others get 403. Tokens that expired are not listed, and the list is oldest first.
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -243,6 +250,7 @@ paths:
       summary: List all users (admin)
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: All users
@@ -263,6 +271,7 @@ paths:
       summary: Create a user, optionally as admin (admin)
       security:
         - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -293,6 +302,7 @@ paths:
       summary: Change username, admin flag and, if given, password (admin). A password change revokes all tokens of the user
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -325,6 +335,7 @@ paths:
       summary: Delete a user and its radios (admin); the own account cannot be deleted
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -347,6 +358,7 @@ paths:
       summary: List all radios (admin)
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: All radios
@@ -367,6 +379,7 @@ paths:
       summary: Register a radio; the GUI code is generated (admin)
       security:
         - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -397,6 +410,7 @@ paths:
       summary: Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -431,6 +445,7 @@ paths:
       summary: Delete all cached logos (admin); the next request of a logo downloads it again. Only with IMAGE_CACHE set to a directory and the full build
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: The cache was cleared
@@ -453,6 +468,7 @@ paths:
       summary: Export all data as a JSON document (admin); tokens are not included
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: JSON export
@@ -473,6 +489,7 @@ paths:
       summary: Replace all data with a JSON export (admin). All tokens are revoked, the importing admin has to log in again
       security:
         - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -499,6 +516,7 @@ paths:
       summary: List the categories of a radio, sorted by name
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -521,6 +539,7 @@ paths:
       summary: Create a category of a radio
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -553,6 +572,7 @@ paths:
       summary: Rename or change the favorite flag of a category
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/CategoryId'
@@ -584,6 +604,7 @@ paths:
       summary: Delete a category; its items stay and lose the category
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/CategoryId'
@@ -603,6 +624,7 @@ paths:
       summary: List the stations and podcasts of a radio
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - name: kind
@@ -633,6 +655,7 @@ paths:
       summary: Add a station or podcast
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -663,6 +686,7 @@ paths:
       summary: Get one station or podcast
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ItemId'
@@ -684,6 +708,7 @@ paths:
       summary: Replace a station or podcast; its kind cannot change
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ItemId'
@@ -713,6 +738,7 @@ paths:
       summary: Delete a station or podcast
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ItemId'
@@ -732,6 +758,7 @@ paths:
       summary: Mark an episode as finished or unread
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ItemId'
@@ -760,6 +787,7 @@ paths:
       summary: Get the radio whose stations and podcasts this radio uses
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -781,6 +809,7 @@ paths:
       description: The target radio must belong to the same user (admins may use any radio). A radio of another user answers 400 like an unknown code.
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -811,6 +840,7 @@ paths:
       summary: Use the radio's own stations and podcasts again
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -829,6 +859,7 @@ paths:
       description: The found stations are cached, so they can be played and added later.
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: name
           in: query
@@ -860,6 +891,7 @@ paths:
       summary: List the Radio-Browser stations the radio played recently, newest first; for the GUI
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -884,6 +916,26 @@ paths:
       summary: The start page of the radio, in the order of the legacy app; the GUI code is an entry too
       security:
         - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/RadioList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/radio/own-streams:
+    get:
+      operationId: radioOwnStreams
+      tags:
+        - radio
+      summary: The own streams of the server (STREAM_JSON), sorted by name; a stream that is not live is an episode. Empty when STREAM_JSON is off
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -902,6 +954,7 @@ paths:
       summary: The stations without a category, and the categories that hold stations
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -920,6 +973,7 @@ paths:
       summary: The podcasts without a category, and the categories that hold podcasts
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -938,6 +992,7 @@ paths:
       summary: The stations and podcasts of a category; with type only the items of that kind
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/CategoryId'
@@ -960,6 +1015,7 @@ paths:
       summary: The episodes of a podcast, unread ones first. Showing the list reverts a started episode of the podcast to unread while its window is open
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/PodcastId'
@@ -978,19 +1034,22 @@ paths:
       operationId: radioStation
       tags:
         - radio
-      summary: The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click
+      summary: The details and stream of a station. The station is put in Recent; a Radio-Browser station also counts its click. An own stream (ID 1 to 999) is not put in Recent; one that is not live is answered as an episode
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ViewStationId'
       responses:
         '200':
-          description: The station
+          description: The station, or for an own stream that is not live the episode
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RadioStation'
+                oneOf:
+                  - $ref: '#/components/schemas/RadioStation'
+                  - $ref: '#/components/schemas/RadioEpisode'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1005,19 +1064,22 @@ paths:
       operationId: radioEpisode
       tags:
         - radio
-      summary: "The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent"
+      summary: "The details and stream of an episode. The episode is started: it is read from now on, and its podcast is put in Recent. An own stream (ID 1 to 999) is answered like the station route: a live one as a station, one that is not live as an episode, and it is not put in Recent"
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/RadioEpisodeId'
       responses:
         '200':
-          description: The episode
+          description: The episode, or for an own stream that is live the station
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RadioEpisode'
+                oneOf:
+                  - $ref: '#/components/schemas/RadioStation'
+                  - $ref: '#/components/schemas/RadioEpisode'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -1033,6 +1095,7 @@ paths:
       summary: The last streams of the radio, newest first
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -1051,6 +1114,7 @@ paths:
       summary: "The Radio-Browser overview: countries, languages, tags, top clicks, top votes"
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -1071,6 +1135,7 @@ paths:
       summary: A Radio-Browser menu (languages, tags, countries, topclick, topvote), or the stations of the top lists
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/By'
@@ -1095,6 +1160,7 @@ paths:
       summary: "The Radio-Browser list of a term (countries: states; languages, tags, states, country-all: stations). The term is URL encoded"
       security:
         - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/By'
@@ -1332,7 +1398,7 @@ components:
       name: stationId
       in: path
       required: true
-      description: ID of a station of the radio (a number), or a Radio-Browser station (32 hex digits)
+      description: ID of a station of the radio (a number from 1000), an own stream of the server (a number from 1 to 999), or a Radio-Browser station (32 hex digits)
       schema:
         type: string
         pattern: '^([0-9]+|[0-9a-fA-F]{32})$'
@@ -1340,7 +1406,7 @@ components:
       name: imageId
       in: path
       required: true
-      description: "A station ID (e.g. 1000), a podcast ID (its episodes share its logo), or the 32 hex digits of a Radio-Browser station. Episode IDs are not accepted"
+      description: "A station ID (e.g. 1000), an own stream ID (1 to 999), a podcast ID (its episodes share its logo), or the 32 hex digits of a Radio-Browser station. Episode IDs are not accepted"
       schema:
         type: string
         pattern: '^([0-9]+|[0-9a-f]{32})$'
@@ -1348,7 +1414,7 @@ components:
       name: streamId
       in: path
       required: true
-      description: "A station ID (e.g. 1000), an episode `<podcast ID>X<number>` (e.g. 1001X2), or the 32 hex digits of a Radio-Browser station"
+      description: "A station ID (e.g. 1000), an own stream ID (1 to 999), an episode `<podcast ID>X<number>` (e.g. 1001X2), or the 32 hex digits of a Radio-Browser station"
       schema:
         type: string
         pattern: '^([0-9]+|[0-9]+X[0-9]+|[0-9a-f]{32})$'
@@ -1363,10 +1429,10 @@ components:
       name: episodeId
       in: path
       required: true
-      description: ID of an episode, the podcast ID and the episode number joined with X, e.g. 1001X2
+      description: "ID of an episode: the podcast ID and the episode number joined with X, e.g. 1001X2. Or the ID of an own stream (1 to 999) that is not live, which is an episode without a number, e.g. 2. The same ID answers as a station for an own stream that is live"
       schema:
         type: string
-        pattern: '^[0-9]+X[0-9]+$'
+        pattern: '^([0-9]+X[0-9]+|[1-9][0-9]{0,2})$'
     TypeFilter:
       name: type
       in: query
@@ -1730,7 +1796,7 @@ components:
           description: Path of the page or details of the entry on this server. The GUI-Code entry links to the root of the radio views.
         id:
           type: string
-          description: Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number)
+          description: Station ID (a number or 32 hex digits), podcast ID, or episode ID (podcast ID X episode number; for an own stream that is not live, the stream ID alone)
         name:
           type: string
           description: Name to show; for an episode its title
@@ -1782,7 +1848,7 @@ components:
           enum: [episode]
         id:
           type: string
-          description: Podcast ID X episode number
+          description: Podcast ID X episode number; for an own stream that is not live, the stream ID alone
         podcast_name:
           type: string
         episode_name:

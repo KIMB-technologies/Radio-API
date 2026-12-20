@@ -17,13 +17,11 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 10. [x] Nextcloud stations as one live stream, replacing `m3u.php`: `/api/radios/{id}/utils/nextcloud/{streamId}` with the `radio_token`. Standard library only (MP3 and AAC), in both builds. See [Architecture.md](Architecture.md#nextcloud-stations) and [History.md](History.md).
 	- Open: how real radios reconnect (a `Range` request, or one long connection) and whether they play files that change sample rate or channel count. Both are handled in the code and not yet tested on a radio.
 	- Open: the radio must follow the 302 that starts a stream again. A radio that does not follow redirects cannot restart a stream from the middle.
+11. [x] Own streams: `STREAM_JSON` names a JSON list of audio URLs, shared by all radios, with the IDs 1 to 999; live entries are stations, the others episodes without a number. The PHP app keeps its IDs (2000 to 2999). See [Architecture.md](Architecture.md#own-streams) and [History.md](History.md).
+	- Open: a radio with a list that mixes live and not live entries (the known issue in `legacy/Setup.md`) is not tried on a real radio. The XML answers match the PHP app in the pages checked. The JSON radio pages were checked on the Go side only.
 
 
 ## Open
-11. [ ] Implement own streams
-	- See the heading "### Own Streams" in `legacy/Setup.md`. The streams are global for the server, and their URLs are defined in the config
-	- Cache the values in memory and use the IDs 1 to 999
-
 12. [ ] Testing approaches
 	- Real tests and more radio-like test cases, to be defined in detail
 	- Radio emulator: a small tool that behaves like a radio and talks to the API (XML and JSON), e.g. as a terminal app
