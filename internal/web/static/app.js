@@ -198,10 +198,6 @@
 			} });
 			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', button, ...manage, panel);
 		}
-		if (item.type === 'nc') {
-			return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
-				el('p', { class: 'hint', text: t('edit.nc_note') }));
-		}
 		return el('li', {}, el('strong', { text: item.name }), ' ', kind, ' ', ...manage,
 			streamPlayer(async () => (await api('GET', `/radios/${radioId}/radio/station/${item.id}`)).stream));
 	}
