@@ -169,3 +169,14 @@ The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec i
 - `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark
 - `app_admin`: users, radios, export and import
 - `radio`: the views of a radio, `/api/radios/{id}/radio/...`, GET only (see [Radio-Views.md](Radio-Views.md))
+
+## Radio emulator
+
+`cmd/radio-emulator` and `internal/emulator` act as a radio against a server, for setup checks and for tests of the Radio-API.
+
+- The emulator does not import the server packages (`internal/service`, `store`, `radioapi`). It parses the wire format itself, so it is an independent check of the server. The MAC and R-ID patterns are copies.
+- `target.go` reads the argument: a URL names the server (a host name is sent as `Host`; an IP address gets the radio's own names as `Host` and every radio name is connected to that address), a bare IP is a DNS server for the radio names.
+- `client.go` sends the requests like a radio: no compression, no cookies, each connection recorded with its address. The resolver of DNS mode asks only the given server.
+- `session.go` does what the radio does for each user action (start, open, back, play). `xmlparse.go` reads the XML answers leniently; `checks.go` and `media.go` turn the answers and the streams into findings.
+- The views and scripts are on this model, not on URLs. `runtest.go` is the default walk. `internal/emulator/tui` is the terminal view (Bubble Tea): its model only holds the state and calls the session in the background; `view.go` draws the radio's display on the left and the checks and the request on the right. The scripts are still open.
+

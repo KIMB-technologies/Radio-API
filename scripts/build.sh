@@ -42,3 +42,21 @@ for variant in full minimal; do
 		fi
 	done
 done
+
+# The radio emulator (cmd/radio-emulator) for the three desktop platforms, without image processing.
+emulator_targets="
+linux/amd64
+darwin/arm64
+windows/amd64
+"
+for target in $emulator_targets; do
+	goos=$(echo "$target" | cut -d/ -f1)
+	goarch=$(echo "$target" | cut -d/ -f2)
+
+	name="radio-emulator-${goos}-${goarch}"
+	[ "$goos" = "windows" ] && name="${name}.exe"
+
+	echo "building $name"
+	CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+		go build -trimpath -ldflags="-s -w" -o "$out/$name" ./cmd/radio-emulator
+done

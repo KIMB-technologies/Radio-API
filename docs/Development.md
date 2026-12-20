@@ -36,6 +36,17 @@ go run ./cmd/radio-api -config config.ini
 
 The request log goes to `LOG_FILE`: a file path, `stdout` or `stderr`. The SQLite database is at `DB_FILE` (default `radio-api.db`).
 
+## Radio emulator
+
+`cmd/radio-emulator` acts as a radio against a running server, to test a setup or the API itself:
+
+```sh
+go run ./cmd/radio-emulator http://127.0.0.1:8080 -run-test -v
+go run ./cmd/radio-emulator 192.168.1.1 -run-test
+```
+
+The first argument is the server (`http://` for the XML radio, a bare IP for a DNS server). The flags can come before or after it (`-h` lists them). In a terminal the interactive view opens; `-run-test` prints the walk as text instead. The identity of the emulator is kept in the user config directory. See [History.md](History.md) for the checks and [Architecture.md](Architecture.md#radio-emulator) for its layers.
+
 ## Test, vet and format
 
 ```sh

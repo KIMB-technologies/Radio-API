@@ -26,6 +26,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Real tests and more radio-like test cases, to be defined in detail
 	- Radio emulator: a small tool that behaves like a radio and talks to the API (XML and JSON), e.g. as a terminal app
 		- Lives in the same repo as its own command (e.g. `cmd/radio-emulator/`), so it can reuse the internal packages
+	- Status: the XML part of the emulator is built (`cmd/radio-emulator`, the terminal view with Bubble Tea, `-run-test`, the checks). Open: the scripts, the JSON radio, a run in a real terminal and on Windows. See [History.md](History.md).
 	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
 		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
 
