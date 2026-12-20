@@ -225,8 +225,8 @@ func TestItemKindsAndPlayDecisions(t *testing.T) {
 	if err != nil || stream.URL != "http://stream.test/r.mp3" || !stream.Proxy {
 		t.Errorf("play station = %+v, %v; want its URL, proxied", stream, err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("play Nextcloud station: err = %v, want ErrUnsupported", err)
+	if _, stream, err := f.svc.PlayItem(f.ctx, rd, nc.ID); err != nil || stream.URL != "" {
+		t.Errorf("play Nextcloud station: stream %+v, err %v; want no stream and no error", stream, err)
 	}
 	if _, _, err := f.svc.PlayItem(f.ctx, rd, show.ID); !errors.Is(err, ErrInvalid) {
 		t.Errorf("play podcast as station: err = %v, want ErrInvalid", err)
@@ -348,18 +348,18 @@ func TestPlayingOwnStationRecordsLastStream(t *testing.T) {
 		t.Errorf("play item of another radio: err = %v, want ErrNotFound", err)
 	}
 
-	// a Nextcloud station cannot be played, so it is not recorded
+	// a Nextcloud station is recorded as played too, though it has no stream of its own
 	nc, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{
 		Kind: store.KindStation, Type: NextcloudType, Name: "NC", URL: "http://stream.test/nc.mp3",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("play Nextcloud station: err = %v, want ErrUnsupported", err)
+	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); err != nil {
+		t.Fatalf("play Nextcloud station: err = %v, want nil", err)
 	}
-	if last, _ := f.svc.LastStreams(f.ctx, rd); len(last) != 1 {
-		t.Errorf("last streams = %d after a Nextcloud play, want 1", len(last))
+	if last, _ := f.svc.LastStreams(f.ctx, rd); len(last) != 2 || last[0].Item == nil || last[0].Item.ID != nc.ID {
+		t.Errorf("last streams = %+v after a Nextcloud play, want it first and 2 in all", last)
 	}
 }
 

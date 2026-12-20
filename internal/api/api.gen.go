@@ -345,7 +345,7 @@ type RadioStation struct {
 	Name     string `json:"name"`
 	Previous string `json:"previous"`
 
-	// Stream Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
+	// Stream Path on this server, /api/radios/{id}/utils/stream/{streamId} or for a Nextcloud station /api/radios/{id}/utils/nextcloud/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
 	Stream string           `json:"stream"`
 	Type   RadioStationType `json:"type"`
 }
@@ -498,6 +498,15 @@ type RadioBrowserListParams struct {
 type ImageItemParams struct {
 	// RadioToken The utility token of the radio, as the Radio-API gives it in its stream and logo links (instead of a token)
 	RadioToken *RadioToken `form:"radio_token,omitempty" json:"radio_token,omitempty"`
+}
+
+// NextcloudItemParams defines parameters for NextcloudItem.
+type NextcloudItemParams struct {
+	// RadioToken The utility token of the radio, as the Radio-API gives it in its stream and logo links (instead of a token)
+	RadioToken *RadioToken `form:"radio_token,omitempty" json:"radio_token,omitempty"`
+
+	// Restart The restart marker of a 302 answer of this route. A request with it starts the stream at byte 0 and ignores its Range header
+	Restart *string `form:"restart,omitempty" json:"restart,omitempty"`
 }
 
 // StreamItemParams defines parameters for StreamItem.
@@ -682,7 +691,10 @@ type ServerInterface interface {
 	// ImageItem The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG
 	// (GET /api/radios/{id}/utils/image/{imageId})
 	ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId, params ImageItemParams)
-	// StreamItem The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing
+	// NextcloudItem The audio of a Nextcloud station: the MP3 and AAC files of its share, shuffled and played as one live stream
+	// (GET /api/radios/{id}/utils/nextcloud/{streamId})
+	NextcloudItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params NextcloudItemParams)
+	// StreamItem The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. A Nextcloud station is redirected to its own route. Fetching a stream changes nothing
 	// (GET /api/radios/{id}/utils/stream/{streamId})
 	StreamItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params StreamItemParams)
 	// Register Create a user account; the account is not an admin
@@ -1943,6 +1955,70 @@ func (siw *ServerInterfaceWrapper) ImageItem(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// NextcloudItem operation middleware
+func (siw *ServerInterfaceWrapper) NextcloudItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", r.PathValue("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "streamId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params NextcloudItemParams
+
+	// ------------- Optional query parameter "radio_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "radio_token", r.URL.Query(), &params.RadioToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "radio_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "radio_token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "restart" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "restart", r.URL.Query(), &params.Restart, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "restart"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "restart", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NextcloudItem(w, r, id, streamId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StreamItem operation middleware
 func (siw *ServerInterfaceWrapper) StreamItem(w http.ResponseWriter, r *http.Request) {
 
@@ -2200,6 +2276,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}", wrapper.RadioBrowserMenu)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/radio-browser/{by}/{term}", wrapper.RadioBrowserList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/stream/{streamId}", wrapper.StreamItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/nextcloud/{streamId}", wrapper.NextcloudItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/utils/image/{imageId}", wrapper.ImageItem)
 
 	return m

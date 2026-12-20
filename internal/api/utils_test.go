@@ -245,7 +245,7 @@ func TestStreamRedirectsAndStatusCodes(t *testing.T) {
 		{"episode of a final-URL podcast follows its redirects", f.base + strconv.Itoa(f.final.ID) + "X1" + ident, http.StatusFound, f.host.URL + "/ep.mp3"},
 		{"Radio-Browser station", f.base + streamUUID + ident, http.StatusFound, f.host.URL + "/station.mp3"},
 		{"Radio-Browser station, unknown", f.base + "fedcba98765432100123456789abcdef" + ident, http.StatusNotFound, ""},
-		{"Nextcloud station", f.base + strconv.Itoa(f.nc.ID) + ident, http.StatusNotImplemented, ""},
+		{"Nextcloud station, redirected to its route", f.base + strconv.Itoa(f.nc.ID) + ident, http.StatusFound, ""},
 		{"unknown station", f.base + "999999" + ident, http.StatusNotFound, ""},
 		{"unknown episode", f.base + strconv.Itoa(f.show.ID) + "X7" + ident, http.StatusNotFound, ""},
 		{"podcast as a station", f.base + strconv.Itoa(f.show.ID) + ident, http.StatusBadRequest, ""},

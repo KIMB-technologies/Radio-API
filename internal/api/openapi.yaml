@@ -1117,7 +1117,7 @@ paths:
       operationId: streamItem
       tags:
         - utils
-      summary: "The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing"
+      summary: "The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. A Nextcloud station is redirected to its own route. Fetching a stream changes nothing"
       description: |
         Who may call it: the radio itself, with its `radio_token` in the query; the stream links of the Radio-API carry it.
         Or the owner of the radio or an admin, with a token (`Authorization: Bearer`, or the login cookie which audio
@@ -1141,7 +1141,7 @@ paths:
                 type: string
                 format: binary
         '302':
-          description: A station or episode that is not proxied; Location is its address
+          description: A station or episode that is not proxied, Location is its address; a Nextcloud station, Location is its route /utils/nextcloud/
           headers:
             Location:
               schema:
@@ -1152,8 +1152,77 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/radios/{id}/utils/nextcloud/{streamId}:
+    get:
+      operationId: nextcloudItem
+      tags:
+        - utils
+      summary: "The audio of a Nextcloud station: the MP3 and AAC files of its share, shuffled and played as one live stream"
+      description: |
+        The files of the share are shuffled into one order and joined into one byte stream, so that a radio plays them one after another like a live station. Each radio and station has its own stream. It lives for 6 hours from its first request.
+        A request for the first bytes (no Range header, or `bytes=0-`) starts the stream again: a stream younger than 3 hours keeps its order, an older one is shuffled again. A request with a Range (`bytes=N-` or `bytes=N-M`) continues the stream at byte N, as a radio does after a broken connection. If there is no stream to continue, the answer is a 302 to the same URL with a `restart` parameter, and the radio gets the stream from byte 0.
+        The files are not decoded. The ID3 tags and the Xing header frame of each file are sent as zeros, so every byte offset of the stream is exact. A file that cannot be read is sent as zeros for its whole length.
+        Only the ID of a station is valid: an episode or a Radio-Browser UUID is 400. Other stations answer 404.
+        Who may call it: as for the stream route, the radio_token of the radio in the query, or a token of its owner or of an admin.
+      security:
+        - radioTokenAuth: []
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/StreamId'
+        - $ref: '#/components/parameters/RadioToken'
+        - name: restart
+          in: query
+          required: false
+          description: The restart marker of a 302 answer of this route. A request with it starts the stream at byte 0 and ignores its Range header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The whole stream; its length is the length of the response
+          headers:
+            Accept-Ranges:
+              schema:
+                type: string
+                enum: [bytes]
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/aac:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: The stream from the byte of the Range header on; Content-Range gives the bytes and the length of the stream
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/aac:
+              schema:
+                type: string
+                format: binary
+        '302':
+          description: No stream to continue at the requested byte; Location is the same URL with a restart parameter
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          description: The requested bytes are past the end of the stream; Content-Range gives the length of the stream
         '502':
           $ref: '#/components/responses/BadGateway'
 
@@ -1381,7 +1450,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     NotImplemented:
-      description: The item is listed but cannot be played yet (Nextcloud stations)
+      description: The feature is not part of this build (the image routes of the minimal build)
       content:
         application/json:
           schema:
@@ -1695,7 +1764,7 @@ components:
           type: string
         stream:
           type: string
-          description: Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
+          description: Path on this server, /api/radios/{id}/utils/stream/{streamId} or for a Nextcloud station /api/radios/{id}/utils/nextcloud/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
         description:
           type: string
         logo:

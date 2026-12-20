@@ -80,8 +80,9 @@ func (id StreamID) String() string {
 // its redirects end at, and any other item is sent to its URL. Fetching a stream changes nothing: the
 // listening state, Recent and the Radio-Browser clicks are left alone.
 //
-// Errors: ErrNotFound for an unknown item, ErrInvalid for an item of another kind, ErrUnsupported for a
-// Nextcloud station, ErrUpstream when a podcast feed cannot be loaded.
+// Errors: ErrNotFound for an unknown item, ErrInvalid for an item of another kind, ErrOtherRoute for a
+// Nextcloud station (it is played through its own route, see NextcloudStream), ErrUpstream when a podcast
+// feed cannot be loaded.
 func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (playback.Stream, error) {
 	if id.Kind == StreamBrowser {
 		return s.browserStream(ctx, id.UUID)
@@ -99,7 +100,7 @@ func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (pl
 			return playback.Stream{}, fail(ErrInvalid, "item is not a station", nil)
 		}
 		if it.Type == NextcloudType {
-			return playback.Stream{}, fail(ErrUnsupported, "playing Nextcloud stations is not supported yet", nil)
+			return playback.Stream{}, ErrOtherRoute
 		}
 		return playback.Stream{URL: it.URL, Proxy: it.Proxy}, nil
 	}

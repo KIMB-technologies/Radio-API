@@ -167,12 +167,16 @@ func kindOf(tid *int) string {
 }
 
 // streamURL is the URL a station or an episode plays: a stream of this server with the token of the radio
-// (the stream route of /api/radios/{id}/utils), or an outside URL.
+// (the stream route of /api/radios/{id}/utils, or the Nextcloud route for a Nextcloud station), or an outside URL.
 func streamURL(t Text, l service.Link) string {
 	if l.StreamID == "" {
 		return l.URL
 	}
-	return t.withToken(t.URL("api/radios/" + strconv.Itoa(l.RadioID) + "/utils/stream/" + l.StreamID))
+	route := "/utils/stream/"
+	if l.Nextcloud {
+		route = "/utils/nextcloud/"
+	}
+	return t.withToken(t.URL("api/radios/" + strconv.Itoa(l.RadioID) + route + l.StreamID))
 }
 
 // tokenQuery is the query that gives the utility token of the radio to its links to the stream and logo

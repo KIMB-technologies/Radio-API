@@ -6,7 +6,7 @@ HTTP 200 application/json
         1009
     ],
     "title": "Play Stream",
-    "url": "http://example.com/share",
+    "url": "http://radio.example/api/radios/2/utils/nextcloud/1009?radio_token=RADIO-TOKEN",
     "codec": {
         "name": "MP3",
         "bitrate": 64

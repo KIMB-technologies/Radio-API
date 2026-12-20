@@ -10,9 +10,13 @@ import (
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// stationLink is the link of a station of the content radio: a stream of this server for a proxied station,
-// else the URL of the station. The stream belongs to rd, the radio the link is for.
+// stationLink is the link of a station of the content radio: the Nextcloud route for a Nextcloud station
+// (its proxy flag is ignored), a stream of this server for a proxied station, else the URL of the station.
+// The stream belongs to rd, the radio the link is for.
 func stationLink(rd store.Radio, it store.Item) Link {
+	if it.Type == NextcloudType {
+		return Link{RadioID: rd.ID, StreamID: strconv.Itoa(it.ID), Nextcloud: true}
+	}
 	if it.Proxy {
 		return Link{RadioID: rd.ID, StreamID: strconv.Itoa(it.ID)}
 	}

@@ -8,7 +8,7 @@ The views of a radio: the menu a radio shows, and the way to reach each part of 
 - The user must own the radio, or be an admin, who may view every radio. A merged radio shows the content of its merge target.
 - Authentication: cookie or `Authorization: Bearer`, as the other `/api/` routes. The language comes from `Accept-Language` (`de` or `en`).
 - All responses are JSON. Errors use the same JSON error format as the rest of `/api/`.
-- Nextcloud (`nc`) stations are listed and their detail answers 200. Their stream is not supported yet: the stream route answers 501.
+- Nextcloud (`nc`) stations are listed and their detail answers 200. Their links go to the Nextcloud route, see [Nextcloud stations](Architecture.md#nextcloud-stations).
 
 ## Paths
 
@@ -126,6 +126,7 @@ The full view of an episode:
 `stream` is the link the Radio-API gives this radio, built by the same code:
 
 - A proxied station: `/api/radios/{id}/utils/stream/{stationId}`. Otherwise the station's stored URL, Radio-Browser stations too.
+- A Nextcloud station: `/api/radios/{id}/utils/nextcloud/{stationId}`, whatever its proxy flag. See [Nextcloud stations](Architecture.md#nextcloud-stations).
 - A proxied episode (full view): `/api/radios/{id}/utils/stream/{podcastId}X{n}`. Otherwise the episode URL, resolved to its final URL when the podcast says so, as the legacy episode view does. If the target cannot be reached, the stored URL is given.
 - The path is the stream route of [the utilities](Architecture.md#stream-route-utilities). It carries no identity here: the logged in client plays it with its login cookie (the web UI does), or with its token. The Radio-API adds the `?radio_token=` of its radio to the same links (see Architecture).
 

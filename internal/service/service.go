@@ -18,6 +18,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/cache"
 	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/music"
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -68,6 +69,7 @@ type Service struct {
 	tracker  *playback.Tracker
 	images   *images.Cache
 	now      func() time.Time
+	sessions *music.Cache                    // the streams of Nextcloud stations, see nextcloud.go
 	stations *cache.Cache[[]browser.Station] // Radio-Browser station lists, by path and query
 	entries  *cache.Cache[[]browser.Entry]   // Radio-Browser lists of names, by path and query
 }
@@ -86,6 +88,7 @@ func New(o Options) *Service {
 		tracker:  o.Tracker,
 		images:   o.Images,
 		now:      now,
+		sessions: music.NewCache(),
 		stations: cache.New[[]browser.Station](o.CacheExpire),
 		entries:  cache.New[[]browser.Entry](o.CacheExpire),
 	}

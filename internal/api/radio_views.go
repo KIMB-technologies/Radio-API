@@ -72,10 +72,14 @@ func stationID(p service.Place) string {
 	return strconv.Itoa(p.ID)
 }
 
-// streamURL is the stream of a station or episode for the client: the stream route of this server, which
-// the logged in client plays with its login cookie, or an outside URL. The route adds no identity here.
+// streamURL is the stream of a station or episode for the client: the stream route of this server (the
+// Nextcloud route for a Nextcloud station), which the logged in client plays with its login cookie, or an
+// outside URL. The route adds no identity here.
 func streamURL(l service.Link) string {
 	if l.StreamID != "" {
+		if l.Nextcloud {
+			return fmt.Sprintf("/api/radios/%d/utils/nextcloud/%s", l.RadioID, l.StreamID)
+		}
 		return fmt.Sprintf("/api/radios/%d/utils/stream/%s", l.RadioID, l.StreamID)
 	}
 	return l.URL

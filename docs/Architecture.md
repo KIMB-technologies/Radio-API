@@ -49,10 +49,27 @@ The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: 
 
 - `streamId` is a station (its ID, from 1000), an episode `<podcast ID>X<n>`, or the 32 hex digits of a Radio-Browser station.
 - Authentication: the `radio_token` of the radio, in the query, which must belong to radio `{id}`; with it no other token is read. Or a token (`Authorization: Bearer`, or the login cookie) of the owner of the radio or of an admin. A token that is unknown or malformed is 401 and creates nothing; the token of another radio is 404. Other query parameters, such as the `mac` an XML radio adds, are ignored.
-- The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`playback.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is 501.
+- The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`playback.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is redirected to its own route (see [Nextcloud stations](#nextcloud-stations)).
 - Fetching a stream changes nothing: no Recent entry, no listening state, no Radio-Browser click.
 - Errors are JSON, as on the rest of `/api/`. An upstream that cannot be reached is 502 (nothing is sent before that).
-- The utilities of all radios live under `/api/radios/{id}/utils/`; the image route is done too (see [Logos and the image cache](#logos-and-the-image-cache)), `m3u.php` will go there too (roadmap step 10).
+- The utilities of all radios live under `/api/radios/{id}/utils/`; the image route is done too (see [Logos and the image cache](#logos-and-the-image-cache)), the Nextcloud route (`m3u.php`) is there too (see [Nextcloud stations](#nextcloud-stations)).
+
+## Nextcloud stations
+
+`/api/radios/{id}/utils/nextcloud/{streamId}` (tag `utils`) plays a Nextcloud station (`nc`) as one live stream: the audio files of its share, shuffled, one after another. It replaces `m3u.php`, which gave the radio a playlist; newer radios cannot play a playlist (issue #78). The Radio-API gives this URL, with the `radio_token`, as the URL of the station. The stream route redirects a Nextcloud station here. The proxy flag of such a station is not used.
+
+- Authentication: as for the stream route (the `radio_token` of the radio, or the token of its owner or an admin). `streamId` is the station ID. An episode or a Radio-Browser UUID is 400, another station 404.
+- Files: the share is listed through the podcast loader (`KindNextcloud`), which uses the download links of Nextcloud 31 and later. `LEGACY_NEXTCLOUD` is not read. Only `.mp3` and `.aac` files with a known size are played. A stream has one format, the one of most of the files (MP3 on a tie); the other files are left out.
+- Layout (`internal/music`): the files are shuffled and laid out at their own sizes, one pass after another. The pass is repeated as often as fits under 2^31-2 bytes, the length some radio firmware can read, so the stream does not end after one pass. Files past that length are left out.
+- Bytes: nothing is decoded or encoded. The payload of an ID3v2 tag, the Xing/Info header frame and an ID3v1 tag are sent as zeros, so the offsets of the stream are the offsets in the files, and `Content-Length` and `Content-Range` are exact. The ID3v2 header stays, so the first bytes still show a tag. A file that cannot be read, or is no MP3 or AAC, is sent as zeros for its whole length, so the offsets after it do not move. A file that ends early is padded with zeros.
+- Sessions: one per radio and station, so two radios on one station have their own order. They are kept in memory (`music.Cache`) and are not in the JSON dump. A session lives 6 hours from its creation.
+  - First bytes (no `Range`, or `bytes=0-`): a session younger than 3 hours keeps its order and starts again at its first file. An older one is replaced by a new shuffle.
+  - Later bytes (`Range: bytes=N-` or `bytes=N-M`), as a radio asks after a broken connection: the current session continues at byte N (206). Past the end is 416.
+  - No current session (it expired, or there was none): the new session is made now, and the answer is a 302 to the same URL with `restart=<session id>`. A request with that marker starts the session at byte 0 and ignores its `Range` header, so the redirect cannot loop. An unknown marker starts a new session at byte 0.
+  - A range with a suffix or several parts is read as no range: 200 from byte 0.
+- Reading: the files come from Nextcloud through the outbound client, so `PROXY_LOCAL_RANGE` applies. A file is opened at the offset the radio asked for (`Range: bytes=k-`), so a resumed stream reads only what it sends. A server that answers 200 to a range request is read, and the bytes before the offset are dropped. A segment that starts inside a file first reads the head of the file (16 KB) and, if it starts within the last 128 bytes, the ID3v1 tag, to know where the tags are. The answer is flushed after each part, and reading stops when the radio disconnects.
+- Formats: MP3 (MPEG-1, 2 and 2.5 Layer III) and AAC in ADTS frames (`.aac`) are joined the same way, as every frame starts with a sync word. Ogg, FLAC, M4A and WAV need a container and are not played.
+- Libraries: the standard library only (`internal/music`), so the route is part of the minimal build too. Nothing is converted: files with another sample rate or channel count are joined as they are.
 
 ## Logos and the image cache
 
@@ -128,7 +145,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 
 - `internal/podcast` loads RSS, Atom and Nextcloud feeds. Atom is new compared with the PHP app.
 - `internal/proxy` proxies streams and final URLs for proxied items, through the stream route. `stream.php` and `proxy.php` are not served.
-- Nextcloud (`nc`) stations are listed. Playing them answers 501.
+- Nextcloud (`nc`) stations are listed and played through their own route (see [Nextcloud stations](#nextcloud-stations)). `internal/music` joins their files into one stream, with the standard library only.
 - Texts: one INI file per language in `internal/i18n/locales/` (`en.ini` is the reference), read through the i18n function. The Radio-API picks its language from `Accept-Language` (`de` or `en`).
 - Config: `internal/config` reads the INI file and the environment with the same key names, and writes the default file on first start. The key list is in [../README.md](../README.md).
 

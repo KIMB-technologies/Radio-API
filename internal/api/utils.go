@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/playback"
 	"kimb-technologies.eu/radio-api/internal/service"
@@ -24,6 +25,14 @@ func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, strea
 		return
 	}
 	st, err := s.svc.StreamOf(r.Context(), rd, sid)
+	if errors.Is(err, service.ErrOtherRoute) {
+		// a Nextcloud station has its own route, which takes the same query
+		u := *r.URL
+		u.Path = strings.Replace(u.Path, "/utils/stream/", "/utils/nextcloud/", 1)
+		u.RawPath = ""
+		http.Redirect(w, r, u.RequestURI(), http.StatusFound)
+		return
+	}
 	if err != nil {
 		writeStoreError(w, err)
 		return

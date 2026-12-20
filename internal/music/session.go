@@ -1,0 +1,181 @@
+package music
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"sort"
+	"sync"
+	"time"
+)
+
+// Lifetime is how long a session lives, counted from its creation.
+const Lifetime = 6 * time.Hour
+
+// Reshuffle is the age from which a radio that starts again gets a new order. Younger sessions keep
+// their order and start it again.
+const Reshuffle = 3 * time.Hour
+
+// MaxLength is the longest stream, in bytes. Some radio firmware reads lengths as 32 bit numbers.
+const MaxLength = 1<<31 - 2
+
+// Key identifies the stream of one station for one radio: each radio has its own order.
+type Key struct {
+	Radio, Station int
+}
+
+// File is one file of a share, as the stream plays it.
+type File struct {
+	Name string // the file name, its extension gives the kind
+	URL  string // the download URL
+	Size int64  // the size in bytes; a file without size is not played
+}
+
+// Session is the layout of one stream: the files in their shuffled order, and the byte offsets where
+// each file starts. The order is fixed for the life of the session; a session is never changed after
+// it is made, so streams that are still running keep their layout when the radio gets a new one.
+type Session struct {
+	ID      string
+	Key     Key
+	Kind    Kind
+	Created time.Time
+
+	files  []File
+	starts []int64 // starts[i] is the offset of files[i] in one cycle; one more entry at the end
+	cycle  int64   // the length of one pass over the files
+	total  int64   // the length of the stream: the files repeated as often as fit under MaxLength
+}
+
+// NewSession lays out the files of kind kind into a new session. Files of another kind, without a
+// size, or with a name that is not MP3 or AAC are left out. shuffle orders the files, as rand.Shuffle
+// does. The order is repeated until the stream is as long as MaxLength allows, so the stream does
+// not end after one pass. Files past MaxLength are left out.
+func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n int, swap func(i, j int))) *Session {
+	var usable []File
+	for _, f := range files {
+		if f.Size <= 0 {
+			continue
+		}
+		if k, ok := KindOf(f.Name); !ok || k != kind {
+			continue
+		}
+		usable = append(usable, f)
+	}
+	shuffle(len(usable), func(i, j int) { usable[i], usable[j] = usable[j], usable[i] })
+
+	s := &Session{ID: newID(), Key: key, Kind: kind, Created: now, starts: []int64{0}}
+	for _, f := range usable {
+		if s.cycle+f.Size > MaxLength {
+			break
+		}
+		s.files = append(s.files, f)
+		s.cycle += f.Size
+		s.starts = append(s.starts, s.cycle)
+	}
+	if s.cycle > 0 {
+		s.total = s.cycle * (MaxLength / s.cycle)
+	}
+	return s
+}
+
+// Total is the length of the stream in bytes. It is 0 if the share has no playable file.
+func (s *Session) Total() int64 {
+	return s.total
+}
+
+// Files returns the files of one pass, in the order they are played.
+func (s *Session) Files() []File {
+	return append([]File(nil), s.files...)
+}
+
+// locate returns the index of the file that holds the byte off of the stream, and the offset of that
+// byte in the file. off must be below Total.
+func (s *Session) locate(off int64) (int, int64) {
+	inCycle := off % s.cycle
+	i := sort.Search(len(s.files), func(i int) bool { return s.starts[i+1] > inCycle })
+	return i, inCycle - s.starts[i]
+}
+
+// Expired reports whether the session is older than Lifetime at time now.
+func (s *Session) Expired(now time.Time) bool {
+	return now.Sub(s.Created) >= Lifetime
+}
+
+// Cache keeps the sessions in memory. A session that is older than Lifetime is dropped. The cache is
+// not part of the JSON dump, as it is only a cache of the shares.
+type Cache struct {
+	mu    sync.Mutex
+	byKey map[Key]*Session
+	byID  map[string]*Session
+}
+
+// NewCache returns an empty cache.
+func NewCache() *Cache {
+	return &Cache{byKey: make(map[Key]*Session), byID: make(map[string]*Session)}
+}
+
+// Current returns the live session of key, or nil if there is none.
+func (c *Cache) Current(key Key, now time.Time) *Session {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sweep(now)
+	return c.byKey[key]
+}
+
+// ByID returns the live session with the ID id, or nil if there is none.
+func (c *Cache) ByID(id string, now time.Time) *Session {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sweep(now)
+	return c.byID[id]
+}
+
+// Put makes s the current session of its key.
+func (c *Cache) Put(s *Session, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sweep(now)
+	c.byKey[s.Key] = s
+	c.byID[s.ID] = s
+}
+
+// sweep drops the expired sessions. c.mu must be held.
+func (c *Cache) sweep(now time.Time) {
+	for id, s := range c.byID {
+		if s.Expired(now) {
+			delete(c.byID, id)
+		}
+	}
+	for key, s := range c.byKey {
+		if s.Expired(now) {
+			delete(c.byKey, key)
+		}
+	}
+}
+
+// newID returns a random session ID: 16 random bytes in hex. It is only a restart marker, the radio
+// token is what protects the stream.
+func newID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic("music: no random source: " + err.Error())
+	}
+	return hex.EncodeToString(b)
+}
+
+// Dominant returns the kind of most of the files that are MP3 or AAC. A stream has one kind, so the
+// other files are left out of the session. A tie, or no file of either kind, is MP3.
+func Dominant(files []File) Kind {
+	mp3, aac := 0, 0
+	for _, f := range files {
+		switch k, _ := KindOf(f.Name); k {
+		case KindMP3:
+			mp3++
+		case KindAAC:
+			aac++
+		}
+	}
+	if aac > mp3 {
+		return KindAAC
+	}
+	return KindMP3
+}

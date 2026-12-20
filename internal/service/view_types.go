@@ -76,11 +76,13 @@ type Entry struct {
 
 // Link is where a station or an episode plays. A stream of this server is named by its radio and its stream
 // ID; the adapter builds the path (/api/radios/{RadioID}/utils/stream/{StreamID}) and adds its own identity.
+// Nextcloud is set for a Nextcloud station, whose path is /utils/nextcloud/{StreamID} instead.
 // Otherwise URL is an address outside, and StreamID is empty.
 type Link struct {
-	RadioID  int
-	StreamID string
-	URL      string
+	RadioID   int
+	StreamID  string
+	Nextcloud bool
+	URL       string
 }
 
 // Listing is a page of a radio: its entries, sorted by Key.

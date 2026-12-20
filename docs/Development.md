@@ -115,6 +115,7 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
 - `internal/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
 - `internal/podcast/`: RSS, Atom and Nextcloud feed loading
+- `internal/music/`: Nextcloud stations: the MP3 and AAC layout, the shuffled sessions and the joined stream (standard library only)
 - `internal/browser/`: Radio-Browser client
 - `internal/playback/`: listening state (started episodes and their windows)
 - `internal/proxy/`: stream and final-URL proxying

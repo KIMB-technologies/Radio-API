@@ -14,6 +14,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,8 @@ type Episode struct {
 	Title       string
 	Description string
 	URL         string
+	// Size is the size of the file in bytes, when the source reports it (Nextcloud shares do).
+	Size int64
 }
 
 // Feed is the loaded content of a podcast source. Episodes are numbered from 1 in list order.
@@ -292,7 +295,8 @@ type davMultistatus struct {
 		Href     string `xml:"href"`
 		Propstat []struct {
 			Prop struct {
-				ContentType string `xml:"getcontenttype"`
+				ContentType   string `xml:"getcontenttype"`
+				ContentLength string `xml:"getcontentlength"`
 			} `xml:"prop"`
 		} `xml:"propstat"`
 	} `xml:"response"`
@@ -321,11 +325,13 @@ func (l *Loader) loadNextcloud(ctx context.Context, rawURL string) (Feed, error)
 
 	var feed Feed
 	for _, r := range doc.Responses {
-		mime := ""
+		mime, size := "", int64(0)
 		for _, ps := range r.Propstat {
-			if ps.Prop.ContentType != "" {
+			if mime == "" && ps.Prop.ContentType != "" {
 				mime = ps.Prop.ContentType
-				break
+			}
+			if size == 0 {
+				size, _ = strconv.ParseInt(strings.TrimSpace(ps.Prop.ContentLength), 10, 64)
 			}
 		}
 		filename := fileName(r.Href)
@@ -336,7 +342,7 @@ func (l *Loader) loadNextcloud(ctx context.Context, rawURL string) (Feed, error)
 
 		switch {
 		case strings.HasPrefix(mime, "audio/"):
-			feed.Episodes = append(feed.Episodes, Episode{Title: filename, URL: streamURL})
+			feed.Episodes = append(feed.Episodes, Episode{Title: filename, URL: streamURL, Size: size})
 		case strings.HasPrefix(mime, "image/") && strings.HasPrefix(filename, "logo"):
 			feed.Logo = streamURL
 		}
