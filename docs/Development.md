@@ -112,6 +112,24 @@ This writes two variants for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
 ```
 
+## Update the dependencies
+```sh
+# check for vulnerabilities
+govulncheck ./... 
+
+# list all packages that have updates
+go list -m -u all
+
+# get all the updates
+go get -u all 
+# 	clean the dependencies up
+go mod tidy
+
+# test
+go test -count=1 ./...
+#	.. see all tests above; vet, gofmt, ... (emulator is run by test)
+```
+
 ## Change the APIs
 
 Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand.
