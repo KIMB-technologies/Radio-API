@@ -12,9 +12,9 @@ import (
 
 // StreamItem plays the item streamId of radio id: its audio is streamed through the server when the item is
 // proxied, else the client is redirected to its address. The utilities of /api/radios/{id}/utils are used by
-// all radios: the Radio-API links to this route with the identity of the radio.
+// all radios: the Radio-API links to this route with the radio_token of the radio.
 func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params StreamItemParams) {
-	rd, ok := s.streamRadio(w, r, id, params)
+	rd, ok := s.utilityRadio(w, r, id, params.RadioToken)
 	if !ok {
 		return
 	}
@@ -35,26 +35,16 @@ func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, strea
 	}
 }
 
-// streamRadio returns radio id for a stream request. A request with the mac or rid parameter is the radio
-// itself: the identity must belong to a known radio, which must be id, and no token is read. Any other
-// request needs a token of the owner of the radio, or of an admin. A radio is never created here.
-func (s *Server) streamRadio(w http.ResponseWriter, r *http.Request, id int, p StreamItemParams) (store.Radio, bool) {
-	if p.Mac == nil && p.Rid == nil {
+// utilityRadio returns radio id for a request of the utilities (streams and logos). A request with a
+// radio_token is the radio itself: the token must belong to a known radio, which must be id, and no other
+// token is read. Any other request needs a token of the owner of the radio, or of an admin. A radio is never
+// created here. Other query parameters, such as the mac an XML radio adds, are ignored.
+func (s *Server) utilityRadio(w http.ResponseWriter, r *http.Request, id int, token *string) (store.Radio, bool) {
+	if token == nil {
 		rd, _, ok := s.ownRadioUser(w, r, id)
 		return rd, ok
 	}
-	if p.Mac != nil && p.Rid != nil {
-		writeError(w, http.StatusBadRequest, "give either mac or rid, not both")
-		return store.Radio{}, false
-	}
-	var mac, rid string
-	if p.Mac != nil {
-		mac = *p.Mac
-	}
-	if p.Rid != nil {
-		rid = *p.Rid
-	}
-	rd, err := s.svc.RadioByIdentity(r.Context(), mac, rid)
+	rd, err := s.svc.RadioByToken(r.Context(), *token)
 	switch {
 	case errors.Is(err, service.ErrNotFound):
 		writeError(w, http.StatusUnauthorized, "unknown radio")

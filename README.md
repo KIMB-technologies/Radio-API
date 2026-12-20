@@ -63,7 +63,7 @@ Every key can also be set as an environment variable with the same name. The var
 
 ### Logos
 
-Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without one gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo links to `/api/radios/{id}/utils/image/{imageId}`, and the app serves it as a 256×256 PNG with a white background: the image is downloaded once and kept in the directory. The radios need no login for it.
+Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without one gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo links to `/api/radios/{id}/utils/image/{imageId}`, and the app serves it as a 256×256 PNG with a white background: the image is downloaded once and kept in the directory. The logo link carries the `radio_token` of the radio, which the Radio-API gives it. Without it, and without a login of the owner or an admin, the route refuses: a logo outside may carry a secret link.
 
 Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loaded, and the favicons in ICO format that Radio-Browser often gives, show the default image.
 
@@ -81,7 +81,7 @@ The admin user is created on start if it does not exist. If it exists, its passw
 
 - **JSON API** at `/api/`. The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`). Log in with `POST /api/login` and send the token as `Authorization: Bearer <token>`.
 - **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token`, which is marked Secure: browsers send it over plain HTTP only to `localhost`, so use HTTPS (`LISTEN_ADDR_TLS`, or a reverse proxy) for remote access.
-- **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header. The streams of the radios are at `/api/radios/{id}/utils/stream/{streamId}` (a station, an episode such as `1001X2`, or a Radio-Browser station); the radios get the links from their own API, with their identity. A request without a radio identity redirects to `/app/`.
+- **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header, on the Radio-API paths. The streams of the radios are at `/api/radios/{id}/utils/stream/{streamId}` (a station, an episode such as `1001X2`, or a Radio-Browser station) and the logos at `/api/radios/{id}/utils/image/{imageId}`. The radios get these links from their own API, with the `radio_token` of the radio in them; unclaiming a radio makes a new token, which revokes the old links. A request without a radio identity redirects to `/app/`.
 
 In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage stations, podcasts, episodes, categories and merges, and search Radio-Browser. The preview shows the radio's menu as the radio shows it. Admins see all radios and users, and export and import the database as JSON.
 
@@ -91,7 +91,7 @@ The routes and responses of the Radio-API follow the PHP version (`legacy/php`),
 
 - A request without a radio identity (no `mac`, no `Authorization`) redirects to `/app/`, not to `/gui/`.
 - An entry without a logo links to the image route `/api/radios/{id}/utils/image/{imageId}`, which answers the default image, instead of to `media/default.png`. With `IMAGE_CACHE` on, every logo links to the image route. The default image is also served at `/logo-default.png`.
-- Stream errors use HTTP status codes (400 no or invalid ID, 401 no identity, 404 unknown item, 501 not playable, 502 upstream) with a JSON error body, as on the rest of `/api/`. The legacy `<Error>` bodies are not sent.
+- Stream errors use HTTP status codes (400 no or invalid ID, 401 no or unknown token, 404 unknown item, 501 not playable, 502 upstream) with a JSON error body, as on the rest of `/api/`. The legacy `<Error>` bodies are not sent.
 - Streams have their own path, `/api/radios/{id}/utils/stream/{streamId}`, as all utilities of the radios do. `/stream.php` is removed, without a redirect: the radios take the new links from their API.
 - Station, podcast and episode IDs follow the new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy IDs `1000+i` and `3000+i` are not used.
 - `Recent` is new: the last streams of a radio, newest first (`/recent`, or the Recent directory on the start page). The legacy `/recent` answered the start page. "My Last" is dropped from the Radio-Browser overview.

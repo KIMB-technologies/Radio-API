@@ -45,13 +45,15 @@ type User struct {
 	IsAdmin      bool   `json:"is_admin"`
 }
 
-// Radio is one radio with its identifiers (MAC, R-ID, GUI code).
+// Radio is one radio with its identifiers (MAC, R-ID, GUI code) and its utility token, which is not
+// exported: an import gives every radio a new one.
 type Radio struct {
-	ID     int     `json:"id"`
-	UserID *int    `json:"user_id"`
-	MAC    *string `json:"mac"`
-	RID    *string `json:"r_id"`
-	Code   string  `json:"code"`
+	ID         int     `json:"id"`
+	UserID     *int    `json:"user_id"`
+	MAC        *string `json:"mac"`
+	RID        *string `json:"r_id"`
+	Code       string  `json:"code"`
+	RadioToken string  `json:"-"`
 }
 
 // RadioMerge makes a radio use the stations and podcasts of another radio.
@@ -231,8 +233,8 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	}
 	for _, rd := range d.Radios {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO radios (id, user_id, mac, r_id, code) VALUES (?, ?, ?, ?, ?)`,
-			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code); err != nil {
+			`INSERT INTO radios (id, user_id, mac, r_id, code, radio_token) VALUES (?, ?, ?, ?, ?, ?)`,
+			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, newRadioToken()); err != nil {
 			return invalidf("import: radio %d: %w", rd.ID, err)
 		}
 	}

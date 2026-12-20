@@ -335,7 +335,7 @@ type RadioList struct {
 	Previous string `json:"previous"`
 }
 
-// RadioStation A station. Its stream is the link the radio plays; a proxied stream carries the identity of the radio
+// RadioStation A station. Its stream is the link the radio plays; a proxied stream carries the radio_token of the radio
 type RadioStation struct {
 	Description string `json:"description"`
 	Id          string `json:"id"`
@@ -345,7 +345,7 @@ type RadioStation struct {
 	Name     string `json:"name"`
 	Previous string `json:"previous"`
 
-	// Stream Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its identity), or an outside URL
+	// Stream Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
 	Stream string           `json:"stream"`
 	Type   RadioStationType `json:"type"`
 }
@@ -407,11 +407,8 @@ type PodcastId = int
 // RadioEpisodeId defines model for RadioEpisodeId.
 type RadioEpisodeId = string
 
-// RadioMac defines model for RadioMac.
-type RadioMac = string
-
-// RadioRid defines model for RadioRid.
-type RadioRid = string
+// RadioToken defines model for RadioToken.
+type RadioToken = string
 
 // StreamId defines model for StreamId.
 type StreamId = string
@@ -485,13 +482,16 @@ type RadioBrowserListParams struct {
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ImageItemParams defines parameters for ImageItem.
+type ImageItemParams struct {
+	// RadioToken The utility token of the radio, as the Radio-API gives it in its stream and logo links (instead of a token)
+	RadioToken *RadioToken `form:"radio_token,omitempty" json:"radio_token,omitempty"`
+}
+
 // StreamItemParams defines parameters for StreamItem.
 type StreamItemParams struct {
-	// Mac MAC of the XML radio, as the radio identifies itself (instead of a token)
-	Mac *RadioMac `form:"mac,omitempty" json:"mac,omitempty"`
-
-	// Rid R-ID of the JSON radio, as the radio identifies itself (instead of a token)
-	Rid *RadioRid `form:"rid,omitempty" json:"rid,omitempty"`
+	// RadioToken The utility token of the radio, as the Radio-API gives it in its stream and logo links (instead of a token)
+	RadioToken *RadioToken `form:"radio_token,omitempty" json:"radio_token,omitempty"`
 }
 
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
@@ -669,7 +669,7 @@ type ServerInterface interface {
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// ImageItem The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG
 	// (GET /api/radios/{id}/utils/image/{imageId})
-	ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId)
+	ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId, params ImageItemParams)
 	// StreamItem The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing
 	// (GET /api/radios/{id}/utils/stream/{streamId})
 	StreamItem(w http.ResponseWriter, r *http.Request, id Id, streamId StreamId, params StreamItemParams)
@@ -1882,8 +1882,24 @@ func (siw *ServerInterfaceWrapper) ImageItem(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ImageItemParams
+
+	// ------------- Optional query parameter "radio_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "radio_token", r.URL.Query(), &params.RadioToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "radio_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "radio_token", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ImageItem(w, r, id, imageId)
+		siw.Handler.ImageItem(w, r, id, imageId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1920,28 +1936,15 @@ func (siw *ServerInterfaceWrapper) StreamItem(w http.ResponseWriter, r *http.Req
 	// Parameter object where we will unmarshal all parameters from the context
 	var params StreamItemParams
 
-	// ------------- Optional query parameter "mac" -------------
+	// ------------- Optional query parameter "radio_token" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "mac", r.URL.Query(), &params.Mac, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "radio_token", r.URL.Query(), &params.RadioToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mac"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "radio_token"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mac", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "rid" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "rid", r.URL.Query(), &params.Rid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rid"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "radio_token", Err: err})
 		}
 		return
 	}

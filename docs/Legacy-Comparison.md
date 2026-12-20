@@ -71,7 +71,7 @@ Other checks from step 8:
 - The stream path (before the utilities change): `stream.php` without `id` or with an unknown or non-numeric `id` answers 200 with an `<Error>` body in the legacy app, and 400 with plain text in the Go app.
 - Since the utilities change, the Go app has no `stream.php`: `/stream.php` answers the XML start page with a MAC and a redirect to `/app/` without identity. Streams are `/api/radios/{id}/utils/stream/{streamId}`, with the errors as JSON (intended).
 - Stream proxy, station: both return `200 audio/mpeg` (the stream never ends, so curl stops at its timeout).
-- Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `/stream.php?id=3000&eid=1`, the Go request `/api/radios/1/utils/stream/1001X1?mac=…` (after the utilities change; before it, `/stream.php?id=1001&eid=1`).
+- Stream proxy, episode: both return `200 audio/mpeg`, and the bytes are identical to the feed file. The legacy request is `/stream.php?id=3000&eid=1`, the Go request `/api/radios/1/utils/stream/1001X1?radio_token=…` (after the utilities change; before it, `/stream.php?id=1001&eid=1`).
 - Stream proxy, upstream unreachable: the Go app answers `502 Bad Gateway` with `stream could not be loaded`, and sends no `200` first.
 
 ## Expected differences
@@ -82,7 +82,7 @@ These are deliberate and are not to be "fixed" to match the legacy output:
 - The Recent directory on the start page and the `/recent` route. The legacy `/recent` answered the start page.
 - "My Last" is dropped from the Radio-Browser overview.
 - Stream errors use HTTP status codes with a JSON body; the legacy `<Error>` bodies are not sent.
-- Stream links point to `/api/radios/{id}/utils/stream/{streamId}` with `?mac=` or `?rid=`, not to `/stream.php?id=&eid=`.
+- Stream links point to `/api/radios/{id}/utils/stream/{streamId}` with `?radio_token=`, not to `/stream.php?id=&eid=`.
 - A request without identity redirects to `/app/`, not to `/gui/`.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.

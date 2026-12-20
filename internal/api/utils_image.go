@@ -21,10 +21,14 @@ func imageURL(img service.Image) string {
 }
 
 // ImageItem answers the logo of the item imageId of radio id as a PNG: the image cache serves it, or the
-// logo outside is redirected to (IMAGE_CACHE off). The route needs no login, as the radios fetch it without
-// one. The default image is answered for an item without a logo, for an unknown item and for a logo that
-// cannot be loaded, so a radio always gets a picture.
-func (s *Server) ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId) {
+// logo outside is redirected to (IMAGE_CACHE off). The route needs the radio_token of the radio, or a token
+// of its owner or an admin, as the streams do: a logo outside may carry a secret link, so it is not given
+// to anyone else. The default image is answered for an item without a logo, for an unknown item and for a
+// logo that cannot be loaded, so a radio always gets a picture.
+func (s *Server) ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageId ImageId, params ImageItemParams) {
+	if _, ok := s.utilityRadio(w, r, id, params.RadioToken); !ok {
+		return
+	}
 	res, err := s.svc.ImageOf(r.Context(), id, imageId)
 	if err != nil {
 		writeStoreError(w, err)

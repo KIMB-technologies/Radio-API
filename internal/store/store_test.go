@@ -82,7 +82,7 @@ func TestForeignKeysEnforced(t *testing.T) {
 
 func TestSchemaChecks(t *testing.T) {
 	s, _ := openTemp(t)
-	if _, err := s.db.Exec(`INSERT INTO radios (id, code) VALUES (1, 'Zabcd'), (10000, 'Zefgh')`); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO radios (id, code, radio_token) VALUES (1, 'Zabcd', 'AAAAAAAAAAAAAAAAAAAAAAAAAA'), (10000, 'Zefgh', 'BBBBBBBBBBBBBBBBBBBBBBBBBB')`); err != nil {
 		t.Fatalf("valid radios rejected (no id limit): %v", err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO items (radio_id, kind, name, url, type) VALUES (1, 'station', 'x', 'http://x', 'radio')`); err != nil {

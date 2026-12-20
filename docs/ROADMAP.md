@@ -13,6 +13,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 7. [x] Radio parts in the JSON API and the Web UI: stations, podcasts, categories, merges, Radio-Browser, proxying, edit page.
 8. [x] Radio-API compatibility (`/` routes, XML and JSON): service layer, radio views at `/api/radios/{id}/radio/...`, preview at `/app/radios/{id}/preview`, comparison with the PHP app. See [Radio-Views.md](Radio-Views.md), [Radio-Tree.md](Radio-Tree.md) and [Legacy-Comparison.md](Legacy-Comparison.md).
 9. [x] Image route `/api/radios/{id}/utils/image/{imageId}` (`image.php`): 256x256 PNG logos, the `IMAGE_CACHE` directory and its admin clear, the default image embedded. Full build (image processing) and minimal build (tag `minimal`). See [History.md](History.md).
+9a. [x] Radio tokens: a `radio_token` per radio for the streams and logos of the radio's links, the only identity the utilities take from a radio; unclaim renews it. See [History.md](History.md).
 
 
 ## Open
@@ -20,10 +21,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Consider changing the way of streaming, see https://github.com/KIMB-technologies/Radio-API/issues/78
 	- Do we need an audio library? Audio should be reserved for the large version compile
 	- Nextcloud (`nc`) stations are listed and answer 501 on play. Open: `getMusicById`, and `LEGACY_NEXTCLOUD` (`CONF_LEGACY_NEXTCLOUD` in the PHP app; the Go app does not read it yet)
-	- Streams are at `/api/radios/{id}/utils/stream/{streamId}` (done, see History). Stream links of the radios still carry the identity (`?mac=` or `?rid=`). Open: can the radios send it in a header, so that it leaves the URL? -> No, the radios cannot do this, we need to use an url param for auth
-		- Idea: Have short lived token in the url for the stream instead of the mac/ r_id
+	- Streams are at `/api/radios/{id}/utils/stream/{streamId}` (done, see History). The radios cannot send a header to them, so their links carry the `radio_token` of the radio (one per radio, renewed by unclaim, see History). The utilities no longer accept `mac` or `rid`.
 		- All the other XML API paths: The radio will send the mac= no other auth supported
-	- `m3u.php` goes under the utilities too: `/api/radios/{id}/utils/`
+	- `m3u.php` goes under the utilities too: `/api/radios/{id}/utils/`, with the `radio_token` as the streams and logos have it
 
 11. [ ] Implement own streams
 	- See the heading "### Own Streams" in `legacy/Setup.md`. The streams are global for the server, and their URLs are defined in the config

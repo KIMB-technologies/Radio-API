@@ -22,7 +22,7 @@ tags:
   - name: radio
     description: The views of a radio, as a Radio-API shows them (GET only)
   - name: utils
-    description: Utilities for all radios, such as the stream of an item. They accept a token or the identity of the radio
+    description: Utilities for all radios, such as the stream of an item. They accept a token of the owner or an admin, or the radio_token of the radio
 
 paths:
   /api/register:
@@ -1079,20 +1079,19 @@ paths:
         - utils
       summary: "The audio of a station, an episode or a Radio-Browser station. A proxied item is streamed through the server; any other item is redirected to its address. Fetching a stream changes nothing"
       description: |
-        Who may call it: the owner of the radio or an admin, with a token (`Authorization: Bearer`, or the login cookie
-        which audio elements send by themselves). Or the radio itself, with `mac` (old XML radios) or `rid` (JSON radios)
-        in the query; then no token is read, and the identity must belong to the radio `{id}`, otherwise the answer is 404.
-        A stream link of an XML or JSON radio carries its identity. Errors of this route are JSON, as on the rest of /api/.
+        Who may call it: the radio itself, with its `radio_token` in the query; the stream links of the Radio-API carry it.
+        Or the owner of the radio or an admin, with a token (`Authorization: Bearer`, or the login cookie which audio
+        elements send by themselves). A radio_token must belong to the radio `{id}`, otherwise the answer is 404; with
+        a radio_token no other token is read. Other query parameters, such as the `mac` an XML radio adds, are ignored.
+        Errors of this route are JSON, as on the rest of /api/.
       security:
+        - radioTokenAuth: []
         - bearerAuth: []
         - cookieAuth: []
-        - macAuth: []
-        - ridAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/StreamId'
-        - $ref: '#/components/parameters/RadioMac'
-        - $ref: '#/components/parameters/RadioRid'
+        - $ref: '#/components/parameters/RadioToken'
       responses:
         '200':
           description: The audio of a proxied item
@@ -1125,14 +1124,20 @@ paths:
         - utils
       summary: "The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG"
       description: |
-        No login: the radios fetch it without one. The image is downloaded once and kept in the image cache (IMAGE_CACHE),
-        which is shared by all radios. An item without a logo, a logo that cannot be loaded, and an unknown item all give
-        the default image (media/default.png), also when the cache is off. With the cache off, a logo outside is redirected to.
+        Who may call it: the radio itself, with its `radio_token` in the query (the logo links of the Radio-API carry it),
+        or the owner of the radio or an admin, with a token, as for the streams. The image is downloaded once and kept in
+        the image cache (IMAGE_CACHE), which is shared by all radios. An item without a logo, a logo that cannot be loaded,
+        and an unknown item all give the default image (media/default.png), also when the cache is off. With the cache off,
+        a logo outside is redirected to, which only these callers get: the logo may carry a secret link.
         Only available in the full build; the minimal build answers 501.
-      security: []
+      security:
+        - radioTokenAuth: []
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/ImageId'
+        - $ref: '#/components/parameters/RadioToken'
       responses:
         '200':
           description: The logo as PNG, or the default image
@@ -1149,6 +1154,8 @@ paths:
                 type: string
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '501':
@@ -1165,16 +1172,11 @@ components:
       in: cookie
       name: radio_api_token
       description: The token as the Web UI keeps it, set by /api/login
-    macAuth:
+    radioTokenAuth:
       type: apiKey
       in: query
-      name: mac
-      description: MAC of an old XML radio, its identity (with the radio's own stream links)
-    ridAuth:
-      type: apiKey
-      in: query
-      name: rid
-      description: R-ID of a JSON radio, its identity (with the radio's own stream links)
+      name: radio_token
+      description: The utility token of a radio, as the Radio-API gives it in the stream and logo links of that radio. It works for the streams and logos of this radio only
 
   parameters:
     Id:
@@ -1241,18 +1243,11 @@ components:
       schema:
         type: string
         pattern: '^([0-9]+|[0-9]+X[0-9]+|[0-9a-f]{32})$'
-    RadioMac:
-      name: mac
+    RadioToken:
+      name: radio_token
       in: query
       required: false
-      description: MAC of the XML radio, as the radio identifies itself (instead of a token)
-      schema:
-        type: string
-    RadioRid:
-      name: rid
-      in: query
-      required: false
-      description: R-ID of the JSON radio, as the radio identifies itself (instead of a token)
+      description: The utility token of the radio, as the Radio-API gives it in its stream and logo links (instead of a token)
       schema:
         type: string
     RadioEpisodeId:
@@ -1634,7 +1629,7 @@ components:
             $ref: '#/components/schemas/RadioEntry'
     RadioStation:
       type: object
-      description: A station. Its stream is the link the radio plays; a proxied stream carries the identity of the radio
+      description: A station. Its stream is the link the radio plays; a proxied stream carries the radio_token of the radio
       required: [previous, type, id, name, stream, description, logo]
       properties:
         previous:
@@ -1648,7 +1643,7 @@ components:
           type: string
         stream:
           type: string
-          description: Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its identity), or an outside URL
+          description: Path on this server, /api/radios/{id}/utils/stream/{streamId} (the login cookie plays it; the radio's API adds its radio_token), or an outside URL
         description:
           type: string
         logo:

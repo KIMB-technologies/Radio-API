@@ -157,14 +157,8 @@ func ValidMAC(s string) bool { return macPattern.MatchString(s) }
 // ValidRID reports whether s has the form of an R-ID.
 func ValidRID(s string) bool { return ridPattern.MatchString(s) }
 
-// RadioByIdentity returns the radio that identifies itself with mac or rid, exactly one of them set. Unlike
-// RegisterRadio it never creates a radio: an unknown or malformed identity is ErrNotFound.
-func (s *Service) RadioByIdentity(ctx context.Context, mac, rid string) (store.Radio, error) {
-	switch {
-	case mac != "" && rid == "" && ValidMAC(mac):
-		return s.store.RadioByMAC(ctx, mac)
-	case rid != "" && mac == "" && ValidRID(rid):
-		return s.store.RadioByRID(ctx, rid)
-	}
-	return store.Radio{}, ErrNotFound
+// RadioByToken returns the radio of a utility token (radio_token), which the stream and logo routes accept
+// from the radio. Unlike RegisterRadio it never creates a radio: an unknown or malformed token is ErrNotFound.
+func (s *Service) RadioByToken(ctx context.Context, token string) (store.Radio, error) {
+	return s.store.RadioByToken(ctx, token)
 }

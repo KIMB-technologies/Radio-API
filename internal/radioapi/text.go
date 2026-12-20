@@ -19,8 +19,9 @@ type Text struct {
 	Msgs   i18n.Messages // texts of the response language, from the i18n bundle
 	Secure bool          // the request came in over HTTPS
 	Base   string        // radio base URL with trailing slash, e.g. http://host:8080/
-	// Identity is the query that identifies the radio in its stream links, e.g. "mac=…"; empty if none.
-	Identity string
+	// Token is the query that gives the utility token of the radio to its stream and logo links, e.g.
+	// "radio_token=…"; empty if none.
+	Token string
 }
 
 // NewText returns the texts for a response in lang ("de" or "en"). An unknown
@@ -85,14 +86,22 @@ func phpEmpty(s string) bool {
 	return s == "" || s == "0"
 }
 
-// Image returns the URL of a logo: the image route of this server, the logo outside, or the default image
-// for an entry without one. The image route needs no identity, so the radio's links carry none.
+// Image returns the URL of a logo: the image route of this server with the token of the radio, the logo
+// outside, or the default image for an entry without one. The default image needs no token.
 func (t Text) Image(img service.Image) string {
 	switch {
 	case img.ImageID != "":
-		return t.URL(fmt.Sprintf("api/radios/%d/utils/image/%s", img.RadioID, img.ImageID))
+		return t.withToken(t.URL(fmt.Sprintf("api/radios/%d/utils/image/%s", img.RadioID, img.ImageID)))
 	case strings.HasPrefix(img.URL, "http"):
 		return img.URL
 	}
 	return t.URL("logo-default.png")
+}
+
+// withToken adds the token query of the radio to the URL u, when the radio has one.
+func (t Text) withToken(u string) string {
+	if t.Token == "" {
+		return u
+	}
+	return u + "?" + t.Token
 }

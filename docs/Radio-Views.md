@@ -127,7 +127,7 @@ The full view of an episode:
 
 - A proxied station: `/api/radios/{id}/utils/stream/{stationId}`. Otherwise the station's stored URL, Radio-Browser stations too.
 - A proxied episode (full view): `/api/radios/{id}/utils/stream/{podcastId}X{n}`. Otherwise the episode URL, resolved to its final URL when the podcast says so, as the legacy episode view does. If the target cannot be reached, the stored URL is given.
-- The path is the stream route of [the utilities](Architecture.md#stream-route-utilities). It carries no identity here: the logged in client plays it with its login cookie (the web UI does), or with its token. The Radio-API adds `?mac=` or `?rid=` to the same links for its radio (see Architecture).
+- The path is the stream route of [the utilities](Architecture.md#stream-route-utilities). It carries no identity here: the logged in client plays it with its login cookie (the web UI does), or with its token. The Radio-API adds the `?radio_token=` of its radio to the same links (see Architecture).
 
 ## Side effects
 

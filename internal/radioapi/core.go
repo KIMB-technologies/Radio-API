@@ -89,7 +89,7 @@ var (
 
 // Serve answers one request of the radio rd. The returned Page is sorted and cut to MaxItems.
 func (c *Core) Serve(ctx context.Context, rd store.Radio, req Request) (Page, error) {
-	req.Text.Identity = identityQuery(rd)
+	req.Text.Token = tokenQuery(rd)
 	p := newPage(req.Text)
 	q := req.Query
 	var err error
@@ -166,29 +166,22 @@ func kindOf(tid *int) string {
 	return store.KindStation
 }
 
-// streamURL is the URL a station or an episode plays: a stream of this server with the identity of the radio
+// streamURL is the URL a station or an episode plays: a stream of this server with the token of the radio
 // (the stream route of /api/radios/{id}/utils), or an outside URL.
 func streamURL(t Text, l service.Link) string {
 	if l.StreamID == "" {
 		return l.URL
 	}
-	u := t.URL("api/radios/" + strconv.Itoa(l.RadioID) + "/utils/stream/" + l.StreamID)
-	if t.Identity != "" {
-		u += "?" + t.Identity
-	}
-	return u
+	return t.withToken(t.URL("api/radios/" + strconv.Itoa(l.RadioID) + "/utils/stream/" + l.StreamID))
 }
 
-// identityQuery is the query that tells the stream route who the radio is: mac for an old XML radio, rid for
-// a JSON radio, which sends no header to audio streams. A radio without either gets nothing.
-func identityQuery(rd store.Radio) string {
-	switch {
-	case rd.MAC != nil:
-		return "mac=" + url.QueryEscape(*rd.MAC)
-	case rd.RID != nil:
-		return "rid=" + url.QueryEscape(*rd.RID)
+// tokenQuery is the query that gives the utility token of the radio to its links to the stream and logo
+// routes. Both XML and JSON radios send no identity to these routes, so the token is their only one there.
+func tokenQuery(rd store.Radio) string {
+	if rd.RadioToken == "" {
+		return ""
 	}
-	return ""
+	return "radio_token=" + url.QueryEscape(rd.RadioToken)
 }
 
 // stationID is the ID of a station place: its item ID, or the 32 hex ID of a Radio-Browser station.

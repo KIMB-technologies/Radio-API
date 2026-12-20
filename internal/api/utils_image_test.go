@@ -64,7 +64,13 @@ func TestImageRoute(t *testing.T) {
 	withLogo := expectJSON[Item](f, f.do("POST", base+"/items", adminToken, ItemInput{
 		Kind: "station", Name: "Logo", Url: "https://example.com/b.mp3", Type: "radio", Logo: &logo}), http.StatusCreated)
 
-	imagePath := func(id string) string { return base + "/utils/image/" + id }
+	// the logo links of the Radio-API carry the radio_token; a logo is refused without it
+	stored, err := f.st.GetRadio(context.Background(), radio.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenQuery := "?radio_token=" + stored.RadioToken
+	imagePath := func(id string) string { return base + "/utils/image/" + id + tokenQuery }
 
 	if !images.Available {
 		// the minimal build has no image route
@@ -73,7 +79,17 @@ func TestImageRoute(t *testing.T) {
 		return
 	}
 
-	// No login is needed; the default image answers an entry without a logo, and so does an unknown item.
+	// Without the radio_token or a login of the owner the route refuses, whatever the item. Another user's
+	// login is refused as an unknown radio.
+	bobToken := f.login(f.register("bob", "bob-secret").Username, "bob-secret")
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(noLogo.Id), "", nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(noLogo.Id)+"?radio_token=short", "", nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(noLogo.Id)+"?mac="+mac1, "", nil), http.StatusUnauthorized)
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(noLogo.Id), bobToken, nil), http.StatusNotFound)
+
+	// The radio_token, or the owner's login, gets the image; the default image answers an entry without a logo,
+	// and so does an unknown item.
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(noLogo.Id), adminToken, nil), http.StatusOK)
 	rec := f.do("GET", imagePath(itoa(noLogo.Id)), "", nil)
 	f.expect(rec, http.StatusOK)
 	if rec.Header().Get("Content-Type") != "image/png" || !isPNG(rec.Body.Bytes()) {
@@ -110,9 +126,9 @@ func TestImageRoute(t *testing.T) {
 	}
 
 	// Invalid IDs and unknown radios
-	f.expect(f.do("GET", base+"/utils/image/"+itoa(withLogo.Id)+"X1", "", nil), http.StatusBadRequest)
-	f.expect(f.do("GET", base+"/utils/image/not-an-id", "", nil), http.StatusBadRequest)
-	f.expect(f.do("GET", "/api/radios/9999/utils/image/"+itoa(withLogo.Id), "", nil), http.StatusNotFound)
+	f.expect(f.do("GET", imagePath(itoa(withLogo.Id)+"X1"), "", nil), http.StatusBadRequest)
+	f.expect(f.do("GET", imagePath("not-an-id"), "", nil), http.StatusBadRequest)
+	f.expect(f.do("GET", "/api/radios/9999/utils/image/"+itoa(withLogo.Id)+tokenQuery, "", nil), http.StatusNotFound)
 
 	// The JSON view of the station links to the image route, as the cache is on.
 	station := expectJSON[RadioStation](f, f.do("GET", base+"/radio/station/"+itoa(withLogo.Id), adminToken, nil), http.StatusOK)
@@ -146,7 +162,12 @@ func TestImageRouteWithCacheOff(t *testing.T) {
 	item := expectJSON[Item](f, f.do("POST", base+"/items", adminToken, ItemInput{
 		Kind: "station", Name: "Logo", Url: "https://example.com/b.mp3", Type: "radio", Logo: &logo}), http.StatusCreated)
 
-	rec := f.do("GET", base+"/utils/image/"+itoa(item.Id), "", nil)
+	f.expect(f.do("GET", base+"/utils/image/"+itoa(item.Id), "", nil), http.StatusUnauthorized)
+	stored, err := f.st.GetRadio(context.Background(), radio.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := f.do("GET", base+"/utils/image/"+itoa(item.Id)+"?radio_token="+stored.RadioToken, "", nil)
 	f.expect(rec, http.StatusSeeOther)
 	if got := rec.Header().Get("Location"); got != logo {
 		t.Errorf("Location = %q, want %q", got, logo)

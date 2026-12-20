@@ -175,9 +175,11 @@ func TestLegacyOutputGolden(t *testing.T) {
 				header["Accept-Language"] = "de-DE,de;q=0.9"
 			}
 			rec := f.do(path, header)
-			// The fake host has a random port and a radio a random GUI-Code: the golden files name them fixed.
+			// The fake host has a random port, a radio a random GUI-Code and a random utility token: the golden
+			// files name them fixed.
 			body := strings.ReplaceAll(rec.Body.String(), f.host.URL, "http://host.test")
 			body = strings.ReplaceAll(body, r.rd.Code, "GUI-CODE")
+			body = strings.ReplaceAll(body, r.rd.RadioToken, "RADIO-TOKEN")
 			if !images.Available {
 				// The minimal build has no image route: an entry without a logo gets the default image, as the
 				// legacy app gave it. The golden files hold the full build's links, where that entry links the route.

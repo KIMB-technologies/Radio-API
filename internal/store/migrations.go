@@ -28,7 +28,10 @@ CREATE TABLE radios (
 	mac       TEXT UNIQUE,
 	-- RID as sent by JSON radios in the login headers
 	r_id      TEXT UNIQUE,
-	code      TEXT NOT NULL UNIQUE
+	code      TEXT NOT NULL UNIQUE,
+	-- secret of the utility routes (streams, logos): random when the radio is created, renewed on unclaim;
+	-- never part of the JSON dump
+	radio_token TEXT NOT NULL UNIQUE
 );
 
 -- a radio that uses the stations, podcasts, finished episodes and last streams of target_radio_id;

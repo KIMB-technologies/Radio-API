@@ -5,9 +5,10 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"regexp"
 )
 
-const radioColumns = `id, user_id, mac, r_id, code`
+const radioColumns = `id, user_id, mac, r_id, code, radio_token`
 
 // codeAttempts bounds the retries when a random GUI code is already taken.
 const codeAttempts = 5
@@ -15,7 +16,7 @@ const codeAttempts = 5
 // scanRadio reads one row selected with radioColumns.
 func scanRadio(sc interface{ Scan(...any) error }) (Radio, error) {
 	var rd Radio
-	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code)
+	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.RadioToken)
 	return rd, err
 }
 
@@ -46,7 +47,7 @@ func (s *Store) GetRadio(ctx context.Context, id int) (Radio, error) {
 	return radioOne(s.db.QueryRowContext(ctx, `SELECT `+radioColumns+` FROM radios WHERE id = ?`, id))
 }
 
-// CreateRadio adds a radio with a newly generated GUI code. Only UserID, MAC and RID of rd are used.
+// CreateRadio adds a radio with a newly generated GUI code and utility token. Only UserID, MAC and RID of rd are used.
 // It returns ErrConflict if the MAC or R-ID is already registered, and ErrInvalid for bad values or an unknown user.
 func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	if err := validateRadio(rd); err != nil {
@@ -54,9 +55,10 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	}
 	for attempt := 0; attempt < codeAttempts; attempt++ {
 		code := newCode()
+		token := newRadioToken()
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO radios (user_id, mac, r_id, code) VALUES (?, ?, ?, ?)`,
-			rd.UserID, rd.MAC, rd.RID, code)
+			`INSERT INTO radios (user_id, mac, r_id, code, radio_token) VALUES (?, ?, ?, ?, ?)`,
+			rd.UserID, rd.MAC, rd.RID, code, token)
 		if isUnique(err) {
 			// the error code does not tell the column: retry only if the generated code is the one taken
 			taken, cerr := s.codeTaken(ctx, code)
@@ -76,6 +78,7 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 		}
 		rd.ID = int(id)
 		rd.Code = code
+		rd.RadioToken = token
 		return rd, nil
 	}
 	return Radio{}, errors.New("create radio: no free GUI code found")
@@ -116,8 +119,9 @@ func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error
 	return s.GetRadio(ctx, id)
 }
 
-// UnclaimRadio removes the user of the radio with id and the merge of the radio. Its stations, podcasts,
-// categories and listening state stay. It returns ErrNotFound for an unknown radio.
+// UnclaimRadio removes the user of the radio with id and the merge of the radio, and renews its utility token,
+// so that the links with the old token stop working. Its stations, podcasts, categories and listening state
+// stay. It returns ErrNotFound for an unknown radio.
 func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -125,7 +129,7 @@ func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx, `UPDATE radios SET user_id = NULL WHERE id = ?`, id)
+	res, err := tx.ExecContext(ctx, `UPDATE radios SET user_id = NULL, radio_token = ? WHERE id = ?`, newRadioToken(), id)
 	if err != nil {
 		return err
 	}
@@ -214,4 +218,20 @@ func (s *Store) codeTaken(ctx context.Context, code string) (bool, error) {
 // newCode returns a random GUI code: "Z" followed by four characters (letters and digits).
 func newCode() string {
 	return "Z" + rand.Text()[:4]
+}
+
+// radioTokenPattern is the form of a utility token: 26 characters of the base32 alphabet of crypto/rand.Text.
+var radioTokenPattern = regexp.MustCompile(`^[A-Z2-7]{26}$`)
+
+// newRadioToken returns a random utility token of a radio (130 bits, URL safe).
+func newRadioToken() string {
+	return rand.Text()
+}
+
+// RadioByToken returns the radio with the utility token, or ErrNotFound. A malformed token is not looked up.
+func (s *Store) RadioByToken(ctx context.Context, token string) (Radio, error) {
+	if !radioTokenPattern.MatchString(token) {
+		return Radio{}, ErrNotFound
+	}
+	return radioOne(s.db.QueryRowContext(ctx, `SELECT `+radioColumns+` FROM radios WHERE radio_token = ?`, token))
 }

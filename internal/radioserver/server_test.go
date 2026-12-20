@@ -261,7 +261,7 @@ func TestZeroPaddedEpisodeKeepsItsIDInTheStreamLink(t *testing.T) {
 	}
 	padded := fmt.Sprintf("00%dX1", show.ID)
 	rec := f.do("/?mac="+testMAC+"&sSearchtype=5&Search="+padded+"&play", nil)
-	want := fmt.Sprintf("/api/radios/%d/utils/stream/%s?mac=%s", f.radio.ID, padded, testMAC)
+	want := fmt.Sprintf("/api/radios/%d/utils/stream/%s?radio_token=%s", f.radio.ID, padded, f.radio.RadioToken)
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("padded episode: body does not contain %q:\n%s", want, rec.Body.String())
 	}

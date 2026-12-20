@@ -87,7 +87,11 @@ func newStreamFixture(t *testing.T) *streamFixture {
 	f.bob = f.login("bob", "bob-password")
 
 	rd := f.createRadio(f.admin, mac1, rid1, intPtr(alice.Id))
-	f.radio = store.Radio{ID: rd.Id}
+	stored, err := f.st.GetRadio(context.Background(), rd.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.radio = stored
 	f.base = fmt.Sprintf("/api/radios/%d/utils/stream/", rd.Id)
 
 	ctx := context.Background()
@@ -168,52 +172,69 @@ func TestStreamWithTokenOrCookie(t *testing.T) {
 	}
 }
 
-func TestStreamWithRadioIdentity(t *testing.T) {
+func TestStreamWithRadioToken(t *testing.T) {
 	f := newStreamFixture(t)
+	ctx := context.Background()
 	station := f.base + strconv.Itoa(f.proxy.ID)
+	token := f.radio.RadioToken
 
-	// the identity of the radio, as the Radio-API puts it into its stream links
-	rec := f.get(station+"?mac="+mac1, "", "")
-	f.expectStatus(rec, http.StatusOK, "mac")
+	// the radio_token of the radio, as the Radio-API puts it into its stream links
+	rec := f.get(station+"?radio_token="+token, "", "")
+	f.expectStatus(rec, http.StatusOK, "radio_token")
 	if rec.Body.String() != streamAudio {
-		t.Errorf("mac: body %q, want the audio", rec.Body.String())
+		t.Errorf("radio_token: body %q, want the audio", rec.Body.String())
 	}
-	rec = f.get(f.base+strconv.Itoa(f.show.ID)+"X1?rid="+rid1, "", "")
-	f.expectStatus(rec, http.StatusOK, "rid, episode")
-	if rec.Body.String() != streamAudio {
-		t.Errorf("rid: body %q, want the audio", rec.Body.String())
-	}
+	f.expectStatus(f.get(f.base+strconv.Itoa(f.show.ID)+"X1?radio_token="+token, "", ""), http.StatusOK, "radio_token, episode")
 
-	// an identity is never registered: unknown or malformed identities are refused and create no radio
+	// an XML radio adds its mac to its requests, a JSON radio its rid: both are ignored next to the token
+	f.expectStatus(f.get(station+"?radio_token="+token+"&mac="+mac1, "", ""), http.StatusOK, "radio_token with mac")
+	f.expectStatus(f.get(station+"?radio_token="+token+"&rid="+rid1, "", ""), http.StatusOK, "radio_token with rid")
+
+	// the identities alone are no way in: the streams take the radio_token or a token of the owner
+	f.expectStatus(f.get(station+"?mac="+mac1, "", ""), http.StatusUnauthorized, "mac alone")
+	f.expectStatus(f.get(station+"?rid="+rid1, "", ""), http.StatusUnauthorized, "rid alone")
+
+	// an unknown or malformed token is refused, and no radio is created for it
 	before := f.radioCount()
 	for _, path := range []string{
-		station + "?mac=cccccccccccccccccccccccccccccccc",
-		station + "?rid=ZZZZZZZZZZZZ",
-		station + "?mac=xyz",
-		station + "?mac=",
+		station + "?radio_token=" + strings.Repeat("A", 26),
+		station + "?radio_token=short",
+		station + "?radio_token=",
 	} {
 		f.expectStatus(f.get(path, "", ""), http.StatusUnauthorized, path)
 	}
 	if after := f.radioCount(); after != before {
-		t.Errorf("radios: %d before, %d after an unknown identity; want no new radio", before, after)
+		t.Errorf("radios: %d before, %d after unknown tokens; want no new radio", before, after)
 	}
 
-	// mac and rid together are one request too many
-	f.expectStatus(f.get(station+"?mac="+mac1+"&rid="+rid1, "", ""), http.StatusBadRequest, "mac and rid")
-
-	// the identity must be the radio of the path: another radio's identity is not found there
+	// the token must belong to the radio of the path
 	other := f.createRadio(f.admin, mac2, rid2, nil)
-	f.expectStatus(f.get(station+"?mac="+mac2, "", ""), http.StatusNotFound, "identity of another radio")
-	f.expectStatus(f.get(fmt.Sprintf("/api/radios/%d/utils/stream/%d?mac=%s", other.Id, f.proxy.ID, mac1), "", ""),
-		http.StatusNotFound, "identity of another radio, other path")
+	otherStored, err := f.st.GetRadio(ctx, other.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.expectStatus(f.get(station+"?radio_token="+otherStored.RadioToken, "", ""), http.StatusNotFound, "token of another radio")
+	f.expectStatus(f.get(fmt.Sprintf("/api/radios/%d/utils/stream/%d?radio_token=%s", other.Id, f.proxy.ID, token), "", ""),
+		http.StatusNotFound, "token of another radio, other path")
 
-	// with an identity the token is not read
-	f.expectStatus(f.get(station+"?mac="+mac1, "not-a-token", ""), http.StatusOK, "identity beats an invalid token")
+	// with a radio_token no other token is read
+	f.expectStatus(f.get(station+"?radio_token="+token, "not-a-token", ""), http.StatusOK, "radio_token beats an invalid bearer")
+
+	// unclaiming renews the token: the old one stops working, the new one works
+	if err := f.st.UnclaimRadio(ctx, f.radio.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.expectStatus(f.get(station+"?radio_token="+token, "", ""), http.StatusUnauthorized, "old token after unclaim")
+	renewed, err := f.st.GetRadio(ctx, f.radio.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.expectStatus(f.get(station+"?radio_token="+renewed.RadioToken, "", ""), http.StatusOK, "new token after unclaim")
 }
 
 func TestStreamRedirectsAndStatusCodes(t *testing.T) {
 	f := newStreamFixture(t)
-	ident := "?mac=" + mac1
+	ident := "?radio_token=" + f.radio.RadioToken
 	cases := []struct {
 		name, path string
 		want       int
@@ -249,7 +270,7 @@ func TestStreamRedirectsAndStatusCodes(t *testing.T) {
 func TestStreamHasNoSideEffects(t *testing.T) {
 	f := newStreamFixture(t)
 	ctx := context.Background()
-	ident := "?mac=" + mac1
+	ident := "?radio_token=" + f.radio.RadioToken
 	// the proxied station and episode stream (200), the others redirect
 	f.expectStatus(f.get(f.base+strconv.Itoa(f.proxy.ID)+ident, "", ""), http.StatusOK, "proxied station")
 	f.expectStatus(f.get(f.base+strconv.Itoa(f.show.ID)+"X1"+ident, "", ""), http.StatusOK, "proxied episode")
