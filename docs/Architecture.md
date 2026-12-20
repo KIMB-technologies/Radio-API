@@ -108,7 +108,8 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 ## Authentication
 
 - Passwords are hashed with PBKDF2 (`crypto/pbkdf2`). Tests lower the work factor with `auth.SetTestIterations`.
-- A login returns a random token with a lifetime (`TOKEN_EXPIRE`). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
+- A login returns a random token with a lifetime (`TOKEN_EXPIRE`, or the `expire` parameter of the login, at most a year). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
+- `GET /api/users/{id}/tokens` lists the unexpired tokens of a user: `created_at` and `expires_at` only. The user itself or an admin may ask; others get 403, also for a user that does not exist. Expired rows are removed at the next login, and the list leaves them out anyway.
 - The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's `radio_token`.
 - The Radio-API does not use tokens. It uses the MAC, the RID and the code, as above.
 - Caveats: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.

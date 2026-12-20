@@ -104,8 +104,35 @@ var dummyHash = sync.OnceValue(func() string {
 	return h
 })
 
-// Login checks the credentials and returns a new token, also set as login cookie.
-func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
+// maxLongLifetime is the longest lifetime that the expire parameter of a login may ask for: a year. A token that
+// lives longer is a password that never expires, so it is not offered.
+const maxLongLifetime = 365 * 24 * time.Hour
+
+// loginLifetime returns the lifetime of a new token: TOKEN_EXPIRE without the expire parameter, else the duration
+// it gives. It writes the error and returns false for a value that is not a duration above zero, or above a year.
+func (s *Server) loginLifetime(w http.ResponseWriter, expire *string) (time.Duration, bool) {
+	if expire == nil {
+		return s.tokenExpire, true
+	}
+	d, err := time.ParseDuration(*expire)
+	switch {
+	case err != nil || d <= 0:
+		writeError(w, http.StatusBadRequest, "expire must be a Go duration above zero, e.g. 720h")
+		return 0, false
+	case d > maxLongLifetime:
+		writeError(w, http.StatusBadRequest, "expire must be at most 8760h")
+		return 0, false
+	}
+	return d, true
+}
+
+// Login checks the credentials and returns a new token, also set as login cookie. The expire parameter sets the
+// lifetime of the token (see loginLifetime).
+func (s *Server) Login(w http.ResponseWriter, r *http.Request, params LoginParams) {
+	lifetime, ok := s.loginLifetime(w, params.Expire)
+	if !ok {
+		return
+	}
 	var body Credentials
 	if !readJSON(w, r, &body) {
 		return
@@ -133,7 +160,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	// stored with second precision, so the returned expiry matches the database
 	now := s.now().Truncate(time.Second)
-	expires := now.Add(s.tokenExpire)
+	expires := now.Add(lifetime)
 	if err := s.store.CreateToken(r.Context(), auth.HashToken(token), user.ID, now, expires); err != nil {
 		writeStoreError(w, err)
 		return
@@ -144,6 +171,34 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	setTokenCookie(w, token, expires)
 	writeJSON(w, http.StatusOK, Session{Token: token, ExpiresAt: expires})
+}
+
+// ListUserTokens lists the tokens of a user that have not expired: when each was made and when it expires. The
+// tokens themselves are never listed. The user itself or an admin may list them; any other caller gets 403, whether
+// or not the user exists, so the ids of the users are not revealed to them.
+func (s *Server) ListUserTokens(w http.ResponseWriter, r *http.Request, id Id) {
+	user, _, ok := s.authenticate(w, r)
+	if !ok {
+		return
+	}
+	if !user.IsAdmin && user.ID != id {
+		writeError(w, http.StatusForbidden, "only the user itself or an admin may list its tokens")
+		return
+	}
+	if _, err := s.store.GetUser(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	list, err := s.store.ListTokens(r.Context(), id, s.now())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	out := make([]TokenInfo, 0, len(list))
+	for _, t := range list {
+		out = append(out, TokenInfo{CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // Logout revokes the token used for the request.

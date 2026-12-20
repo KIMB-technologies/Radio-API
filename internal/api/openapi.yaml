@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     JSON API for users and admins of the Radio-API. Log in with username and password to get a token,
-    and send it as `Authorization: Bearer <token>`. A token expires after the configured `TOKEN_EXPIRE`
+    and send it as `Authorization: Bearer <token>`. A token expires after the configured `TOKEN_EXPIRE` (or the `expire` the login asks for)
     and is revoked by logout or by a password change. The routes of the legacy Radio-API are not part of this document.
   license:
     name: GPL-3.0-or-later
@@ -58,7 +58,18 @@ paths:
       tags:
         - app
       summary: Log in and get a token
-      description: The token is also set as HttpOnly cookie radio_api_token, which the Web UI uses. Other routes accept the cookie in place of the Bearer header.
+      description: |
+        The token is also set as HttpOnly cookie radio_api_token, which the Web UI uses. Other routes accept the cookie in
+        place of the Bearer header. Without `expire` the token lives for the configured `TOKEN_EXPIRE`; `expire` sets its
+        lifetime instead, for example for a tool that manages users. The longest lifetime is a year (`8760h`).
+      parameters:
+        - name: expire
+          in: query
+          required: false
+          description: Lifetime of the new token as a Go duration, e.g. `720h`. Above zero and at most `8760h`; otherwise 400
+          schema:
+            type: string
+            example: 720h
       requestBody:
         required: true
         content:
@@ -192,6 +203,35 @@ paths:
           description: Radio unclaimed
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/users/{id}/tokens:
+    get:
+      operationId: listUserTokens
+      tags:
+        - app
+      summary: List the login tokens of a user that have not expired
+      description: |
+        Gives when each token was made and when it expires, never the tokens themselves. The user itself or an admin
+        may list them; others get 403. Tokens that expired are not listed, and the list is oldest first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The tokens of the user; an empty list if it has none
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TokenInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -1370,6 +1410,18 @@ components:
         token:
           type: string
           description: Send as Bearer token
+        expires_at:
+          type: string
+          format: date-time
+
+    TokenInfo:
+      type: object
+      description: A login token of a user, without the token itself
+      required: [created_at, expires_at]
+      properties:
+        created_at:
+          type: string
+          format: date-time
         expires_at:
           type: string
           format: date-time

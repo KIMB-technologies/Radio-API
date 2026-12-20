@@ -361,6 +361,12 @@ type Session struct {
 	Token string `json:"token"`
 }
 
+// TokenInfo A login token of a user, without the token itself
+type TokenInfo struct {
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 // User defines model for User.
 type User struct {
 	Id       int    `json:"id"`
@@ -448,6 +454,12 @@ type Unauthorized = Error
 
 // AdminImportJSONBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONBody = map[string]any
+
+// LoginParams defines parameters for Login.
+type LoginParams struct {
+	// Expire Lifetime of the new token as a Go duration, e.g. `720h`. Above zero and at most `8760h`; otherwise 400
+	Expire *string `form:"expire,omitempty" json:"expire,omitempty"`
+}
 
 // SearchBrowserStationsParams defines parameters for SearchBrowserStations.
 type SearchBrowserStationsParams struct {
@@ -570,7 +582,7 @@ type ServerInterface interface {
 	AdminUpdateUser(w http.ResponseWriter, r *http.Request, id Id)
 	// Login Log in and get a token
 	// (POST /api/login)
-	Login(w http.ResponseWriter, r *http.Request)
+	Login(w http.ResponseWriter, r *http.Request, params LoginParams)
 	// Logout Revoke the token used for this request
 	// (POST /api/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
@@ -676,6 +688,9 @@ type ServerInterface interface {
 	// Register Create a user account; the account is not an admin
 	// (POST /api/register)
 	Register(w http.ResponseWriter, r *http.Request)
+	// ListUserTokens List the login tokens of a user that have not expired
+	// (GET /api/users/{id}/tokens)
+	ListUserTokens(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -866,8 +881,27 @@ func (siw *ServerInterfaceWrapper) AdminUpdateUser(w http.ResponseWriter, r *htt
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LoginParams
+
+	// ------------- Optional query parameter "expire" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "expire", r.URL.Query(), &params.Expire, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "expire"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expire", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Login(w, r)
+		siw.Handler.Login(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1974,6 +2008,32 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListUserTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListUserTokens(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserTokens(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2102,6 +2162,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/claim", wrapper.ClaimRadio)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}", wrapper.DeleteRadio)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/unclaim", wrapper.UnclaimRadio)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/users/{id}/tokens", wrapper.ListUserTokens)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users", wrapper.AdminCreateUser)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/admin/users/{id}", wrapper.AdminDeleteUser)

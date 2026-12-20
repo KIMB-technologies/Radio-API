@@ -149,6 +149,23 @@ func (s *Store) DeleteToken(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+// TokenInfo is a login token as it is listed for its user: when it was made and when it expires, never the token.
+type TokenInfo struct {
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+// ListTokens returns the tokens of userID that have not expired at now, oldest first.
+func (s *Store) ListTokens(ctx context.Context, userID int, now time.Time) ([]TokenInfo, error) {
+	return queryAll(ctx, s.db,
+		`SELECT created_at, expires_at FROM tokens WHERE user_id = ? AND expires_at > ? ORDER BY created_at, expires_at`,
+		func(r *sql.Rows) (TokenInfo, error) {
+			var created, expires int64
+			err := r.Scan(&created, &expires)
+			return TokenInfo{CreatedAt: time.Unix(created, 0).UTC(), ExpiresAt: time.Unix(expires, 0).UTC()}, err
+		}, userID, now.Unix())
+}
+
 // DeleteExpiredTokens removes all tokens that expired at or before now.
 func (s *Store) DeleteExpiredTokens(ctx context.Context, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM tokens WHERE expires_at <= ?`, now.Unix())
