@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"kimb-technologies.eu/radio-api/internal/images"
@@ -19,10 +20,16 @@ func TestDefaultImageIsServed(t *testing.T) {
 	if !bytes.Equal(rec.Body.Bytes(), images.DefaultPNG) {
 		t.Error("body is not the default image")
 	}
+	if got, want := rec.Header().Get("Content-Length"), strconv.Itoa(len(images.DefaultPNG)); got != want {
+		t.Errorf("Content-Length = %q, want %s", got, want)
+	}
 
 	head := httptest.NewRecorder()
 	serveImage(images.DefaultPNG, "png")(head, httptest.NewRequest(http.MethodHead, "/logo-default.png", nil))
 	if head.Body.Len() != 0 {
 		t.Error("HEAD sent a body")
+	}
+	if got, want := head.Header().Get("Content-Length"), strconv.Itoa(len(images.DefaultPNG)); got != want {
+		t.Errorf("HEAD Content-Length = %q, want %s", got, want)
 	}
 }

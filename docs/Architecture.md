@@ -98,7 +98,7 @@ The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JS
 | --- | --- |
 | `1` to `999` | own streams of the server (`STREAM_JSON`), the same for all radios; read from the list and cached in memory, not in SQL |
 | `1000` and up | stations and podcasts in the database (`items.id`, `CHECK (id >= 1000)`) |
-| 32 hex digits | Radio-Browser station (its UUID; the cache key is `browser.StationID`) |
+| 32 hex digits | Radio-Browser station (its UUID without the dashes; the cache key and the image ID are `browser.StationID`, so the logo URLs have no dashes) |
 | `<podcast ID>X<n>` | episode number `n` of a podcast, e.g. `1001X2` |
 
 Favorites are categories with the `favorite` flag. They are listed after the root entries, sorted with an `A` prefix, as the legacy app did (this replaces `FAVORITE_ITEMS`).
@@ -138,9 +138,9 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 - Passwords are hashed with PBKDF2 (`crypto/pbkdf2`). Tests lower the work factor with `auth.SetTestIterations`.
 - A login returns a random token with a lifetime (`TOKEN_EXPIRE`, or the `expire` parameter of the login, at most a year). It is stored hashed. Logout, a password change, an admin password reset and an import revoke tokens.
 - `GET /api/users/{id}/tokens` lists the unexpired tokens of a user: `created_at` and `expires_at` only. The user itself or an admin may ask; others get 403, also for a user that does not exist. Expired rows are removed at the next login, and the list leaves them out anyway.
-- The Web UI keeps the token in the HttpOnly, Secure, SameSite=Strict cookie `radio_api_token`. The JSON API accepts this cookie and the `Authorization: Bearer` header; the OpenAPI spec lists both as alternatives on every protected operation. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's `radio_token`.
+- The Web UI keeps the token in the HttpOnly, SameSite=Strict cookie `radio_api_token`. It is not Secure: the server runs with or without HTTPS, and a Secure cookie would not come back over plain HTTP. The JSON API accepts this cookie and the `Authorization: Bearer` header; the OpenAPI spec lists both as alternatives on every protected operation. The stream route accepts the cookie too, because audio elements cannot send a Bearer header; it also accepts the radio's `radio_token`.
 - The Radio-API does not use tokens. It uses the MAC, the RID and the code, as above.
-- Caveats: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.
+- Caveats: with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only. The Web UI texts are German and English.
 
 ## Network
 

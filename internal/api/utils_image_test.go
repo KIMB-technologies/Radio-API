@@ -98,6 +98,9 @@ func TestImageRoute(t *testing.T) {
 	if rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("default image Cache-Control = %q, want no-cache", rec.Header().Get("Cache-Control"))
 	}
+	if got, want := rec.Header().Get("Content-Length"), itoa(rec.Body.Len()); got != want || got == "" {
+		t.Errorf("default image Content-Length = %q, want %s", got, want)
+	}
 	f.expect(f.do("GET", imagePath("9999"), "", nil), http.StatusOK)
 
 	// The cache is on: the logo is converted and served as PNG.
@@ -105,6 +108,9 @@ func TestImageRoute(t *testing.T) {
 	f.expect(rec, http.StatusOK)
 	if !isPNG(rec.Body.Bytes()) || rec.Header().Get("Cache-Control") != "public, max-age=86400" {
 		t.Errorf("cached logo: PNG %v, Cache-Control %q", isPNG(rec.Body.Bytes()), rec.Header().Get("Cache-Control"))
+	}
+	if got, want := rec.Header().Get("Content-Length"), itoa(rec.Body.Len()); got != want || got == "" {
+		t.Errorf("cached logo Content-Length = %q, want %s", got, want)
 	}
 
 	// A Radio-Browser station the app has seen: its favicon is the logo. An unknown UUID is the default image.

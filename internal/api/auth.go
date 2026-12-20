@@ -84,14 +84,15 @@ func requestToken(r *http.Request) string {
 	return strings.TrimSpace(header[len("Bearer "):])
 }
 
-// setTokenCookie stores the token in an HttpOnly, Secure, SameSite=Strict cookie.
+// setTokenCookie stores the token in an HttpOnly, SameSite=Strict cookie. It is not Secure: the server runs
+// with or without HTTPS, and a Secure cookie would not come back over plain HTTP.
 func setTokenCookie(w http.ResponseWriter, token string, expires time.Time) {
-	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", Expires: expires, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", Expires: expires, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
 // clearTokenCookie removes the login cookie.
 func clearTokenCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
 // dummyHash is checked for unknown usernames, so that a failed login takes as long as for a known one.

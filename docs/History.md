@@ -47,7 +47,7 @@ What each finished step of the [roadmap](ROADMAP.md) built, the decisions taken,
 - Go HTML templates with clean HTML, CSS and JS. The pages only use the JSON API.
 - Texts are one INI file per language, read through the i18n function.
 - Decisions: `POST /api/login` sets the cookie `radio_api_token` (HttpOnly, Secure, SameSite=Strict), logout clears it, and the API accepts both the Bearer header and the cookie. Pages send a strict Content-Security-Policy and have no inline script; translations are in a JSON block. The language comes from `?lang=`, a saved cookie, then `Accept-Language`. An import revokes all tokens, so the UI sends the user back to the login.
-- Caveats that still hold: the Secure cookie is not sent over plain HTTP except to `localhost`; with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only.
+- Caveats that still hold: with SameSite=Strict, a first navigation from another site may ask for a login again; API error messages are English only.
 - The browser UI was first checked in a browser in step 8.
 
 ## Step 7: radio parts in the JSON API and the Web UI
@@ -258,3 +258,12 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
   - The OpenAPI spec lists `cookieAuth` next to `bearerAuth` on every protected operation. The server already accepted the login cookie without an Authorization header (`requestToken`); the spec did not say so. `TestCookieAuthOnAPI` checks `/api/me` with the cookie alone.
   - The web preview shows the finished mark for IDs of the form `<podcast ID>X<number>` only, which is the ID grammar: own streams never contain an X.
   - The legacy app change was reverted: it keeps its own streams at 2000 to 2999, and the legacy code is unchanged. Checked again with its committed code: the two non-live streams are episodes 2001 and 2003 in the same order as the Go list (episodes, then stations); `sSearchtype=5&Search=2001` plays the first, and `Search=2` and `Search=1` are "No item found". The Go app is the reverse: 1 to 999 play, 2000 is "No item found".
+
+## First real radio test (after step 11)
+
+- Built: three fixes from the first test with one XML and one JSON radio.
+  - The login cookie `radio_api_token` is no longer `Secure`. The server runs with or without HTTPS, and browsers would not send a Secure cookie over plain HTTP. It stays HttpOnly and SameSite=Strict. The test `TestLoginCookie` checks that it is not Secure.
+  - A Radio-Browser station's logo ID is its UUID without the dashes (`browser.StationID`), as the station ID is. The logo URL `/api/radios/{id}/utils/image/{imageId}` had the dashes, which the image route does not accept, so the radios got the default image. The golden files of the legacy output had the dashed URL; they now have the 32 hex digits. Only that changed.
+  - The image route sends `Content-Length` with the PNG, for the cached logo and the default image, as the legacy `image.php` does. The radios check the length. Tests: `TestImageRoute`.
+- Decisions: the cookie is not Secure, so the token is in clear text over plain HTTP. The README says to use HTTPS for remote access. AGENTS.md describes the cookie the same way.
+- The default logo and the favicon (`serveImage` in `internal/server`) send `Content-Length` too. Tests: `TestDefaultImageIsServed`.

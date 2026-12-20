@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/service"
@@ -41,6 +42,8 @@ func (s *Server) ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageI
 	}
 	h := w.Header()
 	h.Set("Content-Type", "image/png")
+	// the radios check the length: send it, as the legacy image.php does
+	h.Set("Content-Length", strconv.Itoa(len(res.Data)))
 	if res.Fallback {
 		// the default image is not cached: a logo that comes later should show
 		h.Set("Cache-Control", "no-cache")

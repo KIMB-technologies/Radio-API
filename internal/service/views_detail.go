@@ -72,6 +72,7 @@ func (s *Service) RadioBrowserStation(ctx context.Context, rd store.Radio, uuid 
 	}
 	e := stationEntry(st.Name, Place{Kind: PlaceStation, UUID: browser.StationID(st.StationUUID)}, Link{URL: st.URL}, "", false)
 	e.Desc = st.Tags + " - " + st.Country
-	e.Logo = s.logo(rd.ID, st.StationUUID, st.Favicon)
+	// the image ID is the station ID: the 32 hex digits, without the dashes of the UUID
+	e.Logo = s.logo(rd.ID, browser.StationID(st.StationUUID), st.Favicon)
 	return Detail{Prev: prev, Entry: e}, nil
 }

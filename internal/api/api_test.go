@@ -219,7 +219,8 @@ func TestLoginCookie(t *testing.T) {
 		t.Fatalf("cookies = %+v, want one %s cookie", cookies, tokenCookie)
 	}
 	c := cookies[0]
-	if c.Value != token || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode {
+	// not Secure: the cookie must come back over plain HTTP too
+	if c.Value != token || !c.HttpOnly || c.Secure || c.SameSite != http.SameSiteStrictMode {
 		t.Errorf("login cookie = %+v", c)
 	}
 
