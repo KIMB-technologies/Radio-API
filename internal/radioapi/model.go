@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"kimb-technologies.eu/radio-api/internal/natural"
+	"kimb-technologies.eu/radio-api/internal/utils/natural"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 

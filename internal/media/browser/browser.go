@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/outbound"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // DefaultURL is the Radio-Browser API. Its name resolves to several servers, so a failed request is retried.

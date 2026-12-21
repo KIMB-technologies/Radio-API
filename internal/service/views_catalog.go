@@ -198,7 +198,7 @@ func categoryListing(cg catalog, name, kind string) Listing {
 }
 
 // PodcastView returns the episodes of the podcast id of rd, unread ones first. Showing the list reverts a
-// started episode of the podcast to unread while its window is open (see playback.Tracker.Listed). The
+// started episode of the podcast to unread while its window is open (see service.Tracker.Listed). The
 // previous page is the category of the podcast, or the section of podcasts. A station, or an unknown
 // item, is ErrNotFound; a feed that cannot be loaded is ErrUpstream. Both errors come with the listing's
 // previous page, so the adapters can show the page as they need.

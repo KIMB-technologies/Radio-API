@@ -11,8 +11,8 @@ import (
 	"time"
 
 	buildinfo "kimb-technologies.eu/radio-api"
-	"kimb-technologies.eu/radio-api/internal/images"
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // TestVersionNeedsNoLogin checks the shape of GET /api/version: every key is there, latest and checked are

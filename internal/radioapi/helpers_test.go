@@ -11,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -87,7 +86,7 @@ func newTestEnv(t *testing.T, browserHandler http.HandlerFunc) (*Core, *store.St
 		Client:      srv.Client(),
 		Podcasts:    podcast.NewLoader(srv.Client(), time.Minute),
 		Browser:     browser.New(srv.Client()),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     service.NewTracker(st, now),
 		CacheExpire: time.Minute,
 		Now:         now,
 	})
@@ -134,7 +133,7 @@ func newStreamsCore(t *testing.T, list string) (*Core, store.Radio) {
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     service.NewTracker(st, now),
 		Streams:     ownstreams.NewLoader(fakeList.URL, client, time.Minute),
 		CacheExpire: time.Minute,
 		Now:         now,

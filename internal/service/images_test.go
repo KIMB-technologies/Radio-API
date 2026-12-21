@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/media/images"
 )
 
 func TestParseImageID(t *testing.T) {

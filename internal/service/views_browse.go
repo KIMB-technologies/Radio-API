@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"sync"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 )
 
 // browseLimit is the number of Radio-Browser results of one page (legacy RADIO_BROWSER_LIMIT).

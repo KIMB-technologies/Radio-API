@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strconv"
 
-	"kimb-technologies.eu/radio-api/internal/natural"
+	"kimb-technologies.eu/radio-api/internal/utils/natural"
 )
 
 // The views of a radio are the pages of its tree: the start page, the sections (all stations or all

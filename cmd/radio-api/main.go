@@ -16,14 +16,12 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
-	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/config"
 	"kimb-technologies.eu/radio-api/internal/i18n"
-	"kimb-technologies.eu/radio-api/internal/images"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/xmlapi"
@@ -31,6 +29,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/server"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 	"kimb-technologies.eu/radio-api/internal/web"
 )
 
@@ -127,7 +126,7 @@ func run(cfgPath string) error {
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, cfg.CacheExpire),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, time.Now),
+		Tracker:     service.NewTracker(st, time.Now),
 		Images:      imageCache,
 		Streams:     streams,
 		CacheExpire: cfg.CacheExpire,

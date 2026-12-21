@@ -6,14 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/auth"
-	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/i18n"
-	"kimb-technologies.eu/radio-api/internal/images"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -49,7 +48,7 @@ func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Ha
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, o.CacheExpire),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     service.NewTracker(st, now),
 		Images:      o.ImageCache,
 		Streams:     streams,
 		CacheExpire: o.CacheExpire,

@@ -15,13 +15,13 @@ import (
 	"net/http"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/cache"
-	"kimb-technologies.eu/radio-api/internal/images"
-	"kimb-technologies.eu/radio-api/internal/music"
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/media"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/music"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -44,15 +44,15 @@ var (
 const NextcloudType = "nc"
 
 // Stream is the audio a play request answers with: see playback.Stream.
-type Stream = playback.Stream
+type Stream = media.Stream
 
 // Options are the shared dependencies of a Service. The caller creates them once.
 type Options struct {
 	Store    *store.Store
-	Client   *http.Client      // outbound client, used to resolve final URLs
-	Podcasts *podcast.Loader   // loads podcast feeds
-	Browser  *browser.Client   // Radio-Browser client
-	Tracker  *playback.Tracker // listening state, shared with all adapters
+	Client   *http.Client     // outbound client, used to resolve final URLs
+	Podcasts *podcast.Loader  // loads podcast feeds
+	Browser  *browser.Client  // Radio-Browser client
+	Tracker  *Tracker // listening state, shared with all adapters
 	// Images caches the logos. Nil turns the image cache off (IMAGE_CACHE = off).
 	Images *images.Cache
 	// Streams loads the own streams (STREAM_JSON). Nil turns them off.
@@ -69,7 +69,7 @@ type Service struct {
 	client   *http.Client
 	podcasts *podcast.Loader
 	browser  *browser.Client
-	tracker  *playback.Tracker
+	tracker  *Tracker
 	images   *images.Cache
 	streams  *ownstreams.Loader // the own streams, nil when off
 	now      func() time.Time

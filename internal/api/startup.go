@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"kimb-technologies.eu/radio-api/internal/auth"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 

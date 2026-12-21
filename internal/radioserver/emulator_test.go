@@ -16,18 +16,17 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
-	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/emulator"
 	"kimb-technologies.eu/radio-api/internal/i18n"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/xmlapi"
 	"kimb-technologies.eu/radio-api/internal/server"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // The emulator tests run the emulator, the radio of the test suite, against the Radio-API as a whole: the
@@ -109,7 +108,7 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 		Store:       st,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     service.NewTracker(st, now),
 		CacheExpire: time.Minute,
 		Now:         now,
 	})

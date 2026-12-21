@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // logoServer serves one PNG logo at /logo.png and counts the requests to it.

@@ -1,10 +1,10 @@
-package playback
+package media
 
 import (
 	"fmt"
 	"net/http"
 
-	"kimb-technologies.eu/radio-api/internal/proxy"
+	"kimb-technologies.eu/radio-api/internal/media/proxy"
 )
 
 // Stream describes the audio a play request answers with.

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 

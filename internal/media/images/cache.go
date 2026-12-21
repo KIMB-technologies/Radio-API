@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // DefaultPNG is the image of a radio without a logo, and of a logo that cannot be loaded. It is the

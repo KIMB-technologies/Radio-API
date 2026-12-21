@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/cache"
-	"kimb-technologies.eu/radio-api/internal/natural"
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/natural"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // Kinds of podcast sources.

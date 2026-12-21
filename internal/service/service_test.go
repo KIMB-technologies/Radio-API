@@ -12,11 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // feedXML is an RSS feed with two episodes; the two %s are the enclosure URLs.
@@ -90,7 +89,7 @@ func newFixture(t *testing.T) *fixture {
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     NewTracker(st, now),
 		CacheExpire: time.Minute,
 		Now:         now,
 	})

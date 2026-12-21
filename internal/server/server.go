@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/access"
-	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/media/images"
 )
 
 // proxyHeaders are set by a reverse proxy: the client IP and the scheme the client used.

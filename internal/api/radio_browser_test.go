@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // TestNextcloudEpisodeSize checks that the size a share reports is kept with each audio file, so the

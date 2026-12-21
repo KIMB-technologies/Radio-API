@@ -5,7 +5,7 @@ import (
 	"log"
 	"strconv"
 
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 

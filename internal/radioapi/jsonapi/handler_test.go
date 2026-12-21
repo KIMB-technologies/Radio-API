@@ -10,9 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -56,7 +55,7 @@ func testHandler(t *testing.T) (http.Handler, store.Radio, int) {
 		Client:   http.DefaultClient,
 		Podcasts: podcast.NewLoader(http.DefaultClient, time.Minute),
 		Browser:  browser.New(http.DefaultClient),
-		Tracker:  playback.NewTracker(st, now),
+		Tracker:  service.NewTracker(st, now),
 		Now:      now,
 	})
 	core := radioapi.New(radioapi.Options{Service: svc})

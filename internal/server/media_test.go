@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/media/images"
 )
 
 // The default logo is served at /logo-default.png, the path the radio links use for an entry without a logo.

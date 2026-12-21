@@ -10,11 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // ncShare serves a Nextcloud share of two MP3 files of 2000 and 3000 bytes.
@@ -75,7 +74,7 @@ func newNCFixture(t *testing.T) *ncFixture {
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(f.st, clock.Now),
+		Tracker:     NewTracker(f.st, clock.Now),
 		CacheExpire: time.Minute,
 		Now:         clock.Now,
 	})

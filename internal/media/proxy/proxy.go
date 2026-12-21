@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // forwardedRequestHeaders are sent from the client to the upstream host.

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/service"
-	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/store"	
 )
 
 // StreamItem plays the item streamId of radio id: its audio is streamed through the server when the item is
@@ -37,7 +37,7 @@ func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, strea
 		writeStoreError(w, err)
 		return
 	}
-	if err := playback.Play(w, r, s.client, st); err != nil {
+	if err := media.Play(w, r, s.client, st); err != nil {
 		// Play writes nothing when it fails, so the error can still be answered
 		log.Printf("api: stream %s of radio %d: %v", streamId, id, err)
 		writeError(w, http.StatusBadGateway, "stream could not be loaded")

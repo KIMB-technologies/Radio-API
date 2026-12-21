@@ -13,16 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
 	"kimb-technologies.eu/radio-api/internal/i18n"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/xmlapi"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 const (
@@ -129,7 +128,7 @@ func newFixture(t *testing.T) *fixture {
 		Store:       st,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(st, now),
+		Tracker:     service.NewTracker(st, now),
 		CacheExpire: time.Minute,
 		Now:         now,
 	})

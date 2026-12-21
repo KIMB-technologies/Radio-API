@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"strconv"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/playback"
+	"kimb-technologies.eu/radio-api/internal/media"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -91,7 +91,7 @@ func (id StreamID) String() string {
 // Errors: ErrNotFound for an unknown item, ErrInvalid for an item of another kind, ErrOtherRoute for a
 // Nextcloud station (it is played through its own route, see NextcloudStream), ErrUpstream when a podcast
 // feed cannot be loaded.
-func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (playback.Stream, error) {
+func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (media.Stream, error) {
 	if id.Kind == StreamBrowser {
 		return s.browserStream(ctx, id.UUID)
 	}
@@ -100,60 +100,60 @@ func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (pl
 	}
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
-		return playback.Stream{}, err
+		return media.Stream{}, err
 	}
 	if id.Kind == StreamStation {
 		it, err := s.store.GetItem(ctx, key, id.ID)
 		if err != nil {
-			return playback.Stream{}, err
+			return media.Stream{}, err
 		}
 		if it.Kind != store.KindStation {
-			return playback.Stream{}, fail(ErrInvalid, "item is not a station", nil)
+			return media.Stream{}, fail(ErrInvalid, "item is not a station", nil)
 		}
 		if it.Type == NextcloudType {
-			return playback.Stream{}, ErrOtherRoute
+			return media.Stream{}, ErrOtherRoute
 		}
-		return playback.Stream{URL: it.URL, Proxy: it.Proxy}, nil
+		return media.Stream{URL: it.URL, Proxy: it.Proxy}, nil
 	}
 
 	pod, err := s.podcast(ctx, key, id.ID)
 	if err != nil {
-		return playback.Stream{}, err
+		return media.Stream{}, err
 	}
 	ep, ok := EpisodeAt(pod.Feed, id.Episode)
 	if !ok {
-		return playback.Stream{}, ErrNotFound
+		return media.Stream{}, ErrNotFound
 	}
 	switch {
 	case pod.Item.Proxy:
-		return playback.Stream{URL: ep.URL, Proxy: true}, nil
+		return media.Stream{URL: ep.URL, Proxy: true}, nil
 	case pod.Item.FinalURL:
 		// as the episode view does: an address that cannot be resolved keeps the stored URL
 		final, err := s.FinalURL(ctx, ep.URL)
 		if err != nil {
 			log.Printf("service: stream of episode %d of %d: %v", id.Episode, id.ID, err)
-			return playback.Stream{URL: ep.URL}, nil
+			return media.Stream{URL: ep.URL}, nil
 		}
-		return playback.Stream{URL: final}, nil
+		return media.Stream{URL: final}, nil
 	}
-	return playback.Stream{URL: ep.URL}, nil
+	return media.Stream{URL: ep.URL}, nil
 }
 
 // browserStream returns the URL of the Radio-Browser station with the UUID uuid. Unlike PlayBrowserStation
 // it stores nothing and counts no click. An unknown or unplayable station is ErrNotFound.
-func (s *Service) browserStream(ctx context.Context, uuid string) (playback.Stream, error) {
+func (s *Service) browserStream(ctx context.Context, uuid string) (media.Stream, error) {
 	found, err := s.stationList(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
 	if err != nil {
-		return playback.Stream{}, err
+		return media.Stream{}, err
 	}
 	if len(found) == 0 {
-		return playback.Stream{}, ErrNotFound
+		return media.Stream{}, ErrNotFound
 	}
 	cached := browser.Cache(found[:1], s.now().Unix())
 	if len(cached) == 0 {
-		return playback.Stream{}, ErrNotFound
+		return media.Stream{}, ErrNotFound
 	}
-	return playback.Stream{URL: cached[0].URL}, nil
+	return media.Stream{URL: cached[0].URL}, nil
 }
 
 // Identity patterns: the MAC of an old radio (XML) and the R-ID of a new radio (JSON), as the legacy app

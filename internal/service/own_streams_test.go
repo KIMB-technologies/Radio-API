@@ -8,12 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/browser"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/ownstreams"
-	"kimb-technologies.eu/radio-api/internal/playback"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // streamList is an own streams list: a live station with a proxy, a live station with a logo, a file that is not
@@ -44,7 +43,7 @@ func (f *fixture) withOwnStreams(t *testing.T, status int, body string) *int {
 		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
-		Tracker:     playback.NewTracker(f.st, now),
+		Tracker:     NewTracker(f.st, now),
 		Streams:     ownstreams.NewLoader(srv.URL+"/streams.json", client, time.Minute),
 		CacheExpire: time.Minute,
 		Now:         now,

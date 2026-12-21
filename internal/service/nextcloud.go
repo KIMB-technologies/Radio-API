@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/music"
-	"kimb-technologies.eu/radio-api/internal/outbound"
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/music"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // ErrOtherRoute means the station is played through its own route, not through the stream route: a

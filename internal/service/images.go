@@ -6,7 +6,7 @@ import (
 	"log"
 	"strings"
 
-	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/media/images"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 

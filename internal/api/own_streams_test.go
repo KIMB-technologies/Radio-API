@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/images"
+	"kimb-technologies.eu/radio-api/internal/media/images"
 )
 
 // ownStreamsList is the list of own streams that the tests serve as STREAM_JSON.

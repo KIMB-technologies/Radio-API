@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	"kimb-technologies.eu/radio-api/internal/podcast"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -33,7 +33,7 @@ func EpisodeAt(feed podcast.Feed, n int) (podcast.Episode, bool) {
 
 // Podcast returns the podcast with id of the content radio of rd, with its feed loaded, as the episode
 // list of the radio shows it: a started episode of this podcast is reverted to unread (see
-// playback.Tracker.Listed). A station is ErrInvalid; a feed that cannot be loaded is ErrUpstream.
+// service.Tracker.Listed). A station is ErrInvalid; a feed that cannot be loaded is ErrUpstream.
 func (s *Service) Podcast(ctx context.Context, rd store.Radio, id int) (Podcast, error) {
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
@@ -73,7 +73,7 @@ func (s *Service) Finished(ctx context.Context, rd store.Radio) (map[string]bool
 }
 
 // PlayEpisode starts the episode n of the podcast id of rd and returns what plays it. The episode becomes
-// the started one of its podcast in the listening state (see playback.Tracker.Start).
+// the started one of its podcast in the listening state (see service.Tracker.Start).
 func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (Playing, error) {
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {

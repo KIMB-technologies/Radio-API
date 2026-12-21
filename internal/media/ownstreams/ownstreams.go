@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/cache"
-	"kimb-technologies.eu/radio-api/internal/outbound"
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // MaxStreams is the number of own streams: IDs 1 to 999.
