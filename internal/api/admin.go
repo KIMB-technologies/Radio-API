@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"kimb-technologies.eu/radio-api/internal/utils/auth"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
 
 // AdminListUsers returns all users.

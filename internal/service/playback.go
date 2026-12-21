@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/media/proxy"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // Window is how long a played episode stays started. A started episode is reverted to unread when the
@@ -150,4 +150,3 @@ func (t *Tracker) drop(key, podcastID int) {
 		}
 	}
 }
-

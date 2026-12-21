@@ -15,14 +15,14 @@ import (
 	"net/http"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/utils/cache"
 	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/media/music"
 	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
-	"kimb-technologies.eu/radio-api/internal/media/music"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
 )
 
 // Errors of the service. The adapters map them to their own answers with errors.Is. Errors with a
@@ -49,10 +49,10 @@ type Stream = media.Stream
 // Options are the shared dependencies of a Service. The caller creates them once.
 type Options struct {
 	Store    *store.Store
-	Client   *http.Client     // outbound client, used to resolve final URLs
-	Podcasts *podcast.Loader  // loads podcast feeds
-	Browser  *browser.Client  // Radio-Browser client
-	Tracker  *Tracker // listening state, shared with all adapters
+	Client   *http.Client    // outbound client, used to resolve final URLs
+	Podcasts *podcast.Loader // loads podcast feeds
+	Browser  *browser.Client // Radio-Browser client
+	Tracker  *Tracker        // listening state, shared with all adapters
 	// Images caches the logos. Nil turns the image cache off (IMAGE_CACHE = off).
 	Images *images.Cache
 	// Streams loads the own streams (STREAM_JSON). Nil turns them off.

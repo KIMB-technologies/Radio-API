@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/utils/auth"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
 
 // openapiSpec is the API description, served at /api/openapi.yaml.

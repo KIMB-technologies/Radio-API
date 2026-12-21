@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kimb-technologies.eu/radio-api/internal/utils/auth"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)

@@ -8,7 +8,7 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/service"
-	"kimb-technologies.eu/radio-api/internal/store"	
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // StreamItem plays the item streamId of radio id: its audio is streamed through the server when the item is

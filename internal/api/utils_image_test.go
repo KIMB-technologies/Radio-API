@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/media/images"
-	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // logoSite serves a PNG logo at /logo.png, and 404 elsewhere.

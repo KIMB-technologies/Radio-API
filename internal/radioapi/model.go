@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strconv"
 
-	"kimb-technologies.eu/radio-api/internal/utils/natural"
 	"kimb-technologies.eu/radio-api/internal/service"
+	"kimb-technologies.eu/radio-api/internal/utils/natural"
 )
 
 // MaxItems is the most entries of one page. More entries make the radio crash.

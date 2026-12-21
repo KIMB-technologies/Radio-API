@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"kimb-technologies.eu/radio-api/internal/utils/auth"
-	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/media/images"
-	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // TestMain lowers the PBKDF2 work factor: the tests log in many times, and the real count takes about 0.3 s per hash.
