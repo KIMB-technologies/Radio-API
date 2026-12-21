@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	radio-emulator api-url|dns-server [-lang en|de] [-radio xml|json] [-mac mac] [-rid rid] [-run-test] [-script file]
+//	radio-emulator api-url|dns-server [-lang en|de] [-radio xml|json] [-mac mac] [-rid rid] [-run-test] [-script file] [-allow-real]
 //
 // The server argument and the flags can be given in any order. An http:// or https:// URL names the server
 // (http is an XML radio, https a JSON radio). A bare IP address is a DNS server, through which the radio
@@ -10,6 +10,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -17,6 +18,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -53,6 +56,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	runTest := fs.Bool("run-test", false, "walk the server with the default script and report the failed checks")
 	script := fs.String("script", "", "run the script in this file instead of the default one (implies -run-test)")
 	verbose := fs.Bool("v", false, "show every request with its Host and address, and the answer's headers")
+	allowReal := fs.Bool("allow-real", false, "run against the real Silicon Frontier servers without asking (needed without a terminal to ask on)")
 
 	// the server argument and the flags may come in any order: parse, take one argument, parse the rest
 	var positional []string
@@ -122,6 +126,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
+	// Before anything runs: the names may reach the real Silicon Frontier servers, which must be asked first.
+	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	rc, checkErr := emulator.CheckReal(checkCtx, t)
+	cancel()
+	if !askReal(rc, checkErr, *allowReal, isTerminal(os.Stdin), os.Stdin, stderr) {
+		return 2
+	}
+
 	if *runTest || *script != "" {
 		src := emulator.DefaultScript()
 		if *script != "" {
@@ -152,6 +164,38 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// askReal decides whether the run goes on, given the real-server check. If the names reach the real
+// Silicon Frontier servers, the emulator asks in a terminal, and without one it stops unless allow (-allow-real)
+// is set. checkErr is reported and the run goes on, since nothing shows the server is the real one.
+func askReal(rc emulator.RealCheck, checkErr error, allow, interactive bool, in io.Reader, stderr io.Writer) bool {
+	if checkErr != nil {
+		fmt.Fprintf(stderr, "note: could not check whether %s is the real Silicon Frontier server: %v\n", rc.Name, checkErr)
+		return true
+	}
+	if !rc.Real {
+		return true
+	}
+	where := fmt.Sprintf("%s resolves to %s, the address of the real Silicon Frontier server (8.8.8.8 gives the same).", rc.Name, rc.IP)
+	if allow {
+		fmt.Fprintln(stderr, "warning: "+where+" Running against it because -allow-real is set.")
+		return true
+	}
+	if !interactive {
+		fmt.Fprintln(stderr, where)
+		fmt.Fprintln(stderr, "The emulator sends its requests to the real service. Add -allow-real to run against it.")
+		return false
+	}
+	fmt.Fprintln(stderr, where)
+	fmt.Fprint(stderr, "Do you really want to run against the real server? [y/N] ")
+	line, _ := bufio.NewReader(in).ReadString('\n')
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "y", "yes":
+		return true
+	}
+	fmt.Fprintln(stderr, "not run: no request was sent to the server.")
+	return false
 }
 
 // defaultIdentityPath is the default of -identity, as shown in the help.

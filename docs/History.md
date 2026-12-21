@@ -343,3 +343,17 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
   - Windows: not checked (no Windows machine; the user will report problems as issues).
   - The walk opens directories (`Dir`) only. An XML podcast is a `ShowOnDemand` item, so the walk does not open podcasts; the scripts do.
   - No script yet for a proxied podcast on the JSON radio; the walk does not cover podcasts of the JSON radio either.
+
+## Radio emulator, real-server guard (step 12)
+
+- Built: before any request, `radio-emulator` checks whether the radio names reach the real Silicon Frontier servers (`internal/emulator/realcheck.go`, `askReal` in `cmd/radio-emulator`). The address is the one the target gives: the DNS server's answer (`192.168.1.1`), the system's answer for a name, or the IP of a URL. If that address is public and 8.8.8.8 gives the same address for the name, the run asks `Do you really want to run against the real server? [y/N]`. Only y or yes goes on. Without a terminal the run stops with exit 2, unless `-allow-real` is given. A private, loopback or link-local address skips the 8.8.8.8 query, since the real service is never there.
+  - Found by the user: with the default DNS server (a router), the emulator ran against the real Silicon Frontier servers.
+- Decisions:
+  - The question is asked before the start page, the walk and the terminal view, since all of them send requests.
+  - The only traffic of the check is DNS queries (the radio name through the target's resolver and through 8.8.8.8). No request goes to the radio server.
+  - If 8.8.8.8 cannot be asked, the check reports that it could not decide and the run goes on. A refusal on every offline run was judged worse than the note; the note is on stderr.
+  - A declined run and a refused run exit 2, the code of a run that was not started.
+- Checks:
+  - `realcheck_test.go` with a fake resolver (no network): the same address as 8.8.8.8 is the real server; a different one is not; a private address (the DNS server of a test network) is not, and 8.8.8.8 is not asked; an IP URL with a public address is checked against 8.8.8.8 for the radio name; a local URL is not; a name uses the system resolver; no answer from 8.8.8.8 is an error; `isPublic` for IPv4 and IPv6.
+  - `main_test.go`: `askReal` for each case: not real, check failed (note, run goes on), real with `-allow-real`, real without a terminal (refused, with the hint), terminal with yes, YES, enter, no, closed input.
+  - Not run end to end: the one run that would show it (`radio-emulator 8.8.8.8 -run-test`, without a terminal) was refused by the auto-mode classifier in this session, since it would send requests to the real servers if the check did not stop it. Please run it once yourself: it should print the two lines and exit 2 without sending any request.
