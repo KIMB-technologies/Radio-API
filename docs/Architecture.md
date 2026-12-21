@@ -144,7 +144,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 
 ## Network
 
-- `internal/access` implements `ALLOWED_DOMAIN`: `all`, or the resolved IPs of the listed domains. It applies to all web requests.
+- `internal/access` implements `ALLOWED_DOMAIN`: `all`, or the resolved IPs of the listed domains. It applies to all web requests, with one exception: `/api/healthz` asked from a loopback address (the local healthcheck, see [Version and health](#version-and-health)).
 - `TRUST_X_IP_PROTO`: only when `true` are `X-Real-IP` and `X-Forwarded-Proto` read. With `false`, both headers are removed from every request, so the client IP is the TCP peer address and the scheme is the TLS state of the connection.
 - HTTPS is optional (`LISTEN_ADDR_TLS`, default `off`). `cmd/radio-api` binds the HTTP address and, if on, the HTTPS address before any server starts, then serves both with the same handler, so the filter, the request log and the proxy-header rules apply to both. A failed bind, or a certificate file that cannot be read, stops the app before it listens. SIGINT or SIGTERM shuts both down; a server that fails stops the other one too, and both results are reported.
 - `internal/server/tls.go` (`TLSConfig`): with `CERT_FILE` and `KEY_FILE` both `self`, it makes an RSA 2048 certificate for `localhost`, the host name and the loopback addresses, valid for ten years, in memory only; it is new on each start and never written to disk. Otherwise the PEM pair is loaded. The minimum is TLS 1.2 with Go's default cipher suites. Checked with `openssl s_client`: TLS 1.2 with `TLS_RSA_WITH_AES_128_CBC_SHA` fails the handshake, so RSA key exchange is not offered (a real JSON radio connects with Go's default suites; see [ROADMAP.md](ROADMAP.md), step 16).
@@ -169,6 +169,17 @@ The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec i
 - `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark
 - `app_admin`: users, radios, export and import
 - `radio`: the views of a radio, `/api/radios/{id}/radio/...`, GET only (see [Radio-Views.md](Radio-Views.md))
+- `general`: `/api/version` and `/api/healthz`, without a login (see below)
+
+## Version and health
+
+- `buildinfo.go` (the repo root, package `buildinfo`) embeds the `VERSION` file with `go:embed`, so every build has it. The version is the first line that is not empty and not a `#` comment, trimmed. `Development` is false only for `vX.Y.Z`; the current file says `ng-golang-dev`, a development build. The file is parsed once at start, and a file without a version line makes the app panic; `TestEmbeddedVersion` checks the repo's file.
+- `GET /api/version` answers `version` and `development`. `latest` (the newest release) and `checked` (when it was checked) are null until the update check exists.
+- `GET /api/healthz` runs the checks and answers 200 with `status: ok`, or 503 with `status: error`; `checks` has one result per check. The checks are in `service.Health`: the database (`Store.Ping`, `SELECT 1`, a read-only query, within two seconds, `healthTimeout` in `internal/api/general.go`) and, when `IMAGE_CACHE` is a directory, the cache directory (`images.Cache.Check` asks the OS with access(2) whether it is writable; on Windows it only checks that it is a directory). Nothing is written by the checks. Outside services are not checked. A failing check is logged on stderr.
+- `radio-api healthz [-config file]` (`cmd/radio-api/healthz.go`) is the Docker healthcheck: it reads the config (`config.Load`, nothing is written), asks `/api/healthz` on `LISTEN_ADDR` (the loopback address when the listener is on all addresses) and exits 0 if the answer is 200, 1 otherwise. `main` dispatches it before the server's own flags are parsed.
+- The filter lets `/api/healthz` through without `ALLOWED_DOMAIN` when the TCP peer is loopback (`isLocalHealthCheck` in `internal/server/server.go`). Only that path and only the TCP peer count, never `X-Real-IP`.
+- The subcommand asks the address of `LISTEN_ADDR`. Only a listener on all addresses (`:8080`, `0.0.0.0`, `[::]`) or on the loopback address makes the request come from loopback. If `LISTEN_ADDR` names another address of the machine, such as `192.168.1.5:8080`, the peer is not loopback, so with a domain list in `ALLOWED_DOMAIN` the check gets 403 and reports unhealthy. Docker uses the default `:8080`.
+- Each healthcheck is one request in `LOG_FILE`.
 
 ## Radio emulator
 

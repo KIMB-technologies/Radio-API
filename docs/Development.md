@@ -20,6 +20,8 @@ From the repo root:
 go build -o radio-api ./cmd/radio-api
 ```
 
+The version of the build comes from the `VERSION` file of the repo, which is embedded in every build (the first line that is not empty and not a `#` comment). See [Architecture.md](Architecture.md#version-and-health).
+
 ## Run
 
 On the first start without a config file, the app writes `radio-api.ini` (or the `-config` path) with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in the file (it is written as `all`), or copy and adjust a `config.ini` yourself. The keys are listed in [../README.md](../README.md).

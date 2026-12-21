@@ -201,3 +201,52 @@ func TestDefaultImageIsPNG(t *testing.T) {
 		t.Fatalf("default image: %v", err)
 	}
 }
+
+// TestCheckWritable: the health check fails when the cache directory is gone or read-only, and a disabled
+// cache passes.
+func TestCheckWritable(t *testing.T) {
+	if !Available {
+		t.Skip("minimal build: no cache")
+	}
+	if err := (*Cache)(nil).Check(); err != nil {
+		t.Errorf("disabled cache: Check = %v, want nil", err)
+	}
+
+	dir := filepath.Join(t.TempDir(), "logos")
+	c, err := New(dir, nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Check(); err != nil {
+		t.Errorf("writable directory: Check = %v", err)
+	}
+	if err := c.Check(); err != nil {
+		t.Errorf("second check: %v", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("Check left %d files in the cache directory", len(entries))
+	}
+
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Check(); err == nil {
+		t.Error("missing directory: Check gave no error")
+	}
+
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to a read-only directory")
+	}
+	ro := t.TempDir()
+	c, err = New(ro, nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(ro, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(ro, 0o755) })
+	if err := c.Check(); err == nil {
+		t.Error("read-only directory: Check gave no error")
+	}
+}

@@ -71,12 +71,9 @@ func New(dir string, client *http.Client, ttl time.Duration) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("image cache: %w", err)
 	}
-	probe, err := os.CreateTemp(dir, "tmp-*.part")
-	if err != nil {
+	if err := writable(dir); err != nil {
 		return nil, fmt.Errorf("image cache %s is not writable: %w", dir, err)
 	}
-	probe.Close()
-	os.Remove(probe.Name())
 	return &Cache{
 		dir:      dir,
 		client:   client,
@@ -89,6 +86,18 @@ func New(dir string, client *http.Client, ttl time.Duration) (*Cache, error) {
 // Enabled reports whether logos are cached: the cache exists.
 func (c *Cache) Enabled() bool {
 	return c != nil
+}
+
+// Check reports whether the cache directory can still be written to, for the health check. It writes nothing
+// (see writable). A disabled cache passes.
+func (c *Cache) Check() error {
+	if c == nil {
+		return nil
+	}
+	if err := writable(c.dir); err != nil {
+		return fmt.Errorf("image cache %s is not writable: %w", c.dir, err)
+	}
+	return nil
 }
 
 // Get returns the PNG of the logo at url: from the cache if it is there, else downloaded, converted and

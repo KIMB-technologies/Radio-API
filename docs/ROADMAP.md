@@ -19,6 +19,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Open: the radio must follow the 302 that starts a stream again. A radio that does not follow redirects cannot restart a stream from the middle.
 11. [x] Own streams: `STREAM_JSON` names a JSON list of audio URLs, shared by all radios, with the IDs 1 to 999; live entries are stations, the others episodes without a number. The PHP app keeps its IDs (2000 to 2999). See [Architecture.md](Architecture.md#own-streams) and [History.md](History.md).
 	- Open: a radio with a list that mixes live and not live entries (the known issue in `legacy/Setup.md`) is not tried on a real radio. The XML answers match the PHP app in the pages checked. The JSON radio pages were checked on the Go side only.
+11a. [x] Version and health: `/api/version` (from the embedded `VERSION` file), `/api/healthz` (database and, with `IMAGE_CACHE` on, the cache directory; 200 or 503) and `radio-api healthz` for the Docker healthcheck. See [Architecture.md](Architecture.md#version-and-health) and [History.md](History.md).
+	- Open: the update check, which fills `latest` and `checked`, is not built; both are null.
+	- Open: `/api/healthz` from a loopback address skips `ALLOWED_DOMAIN`, so the local healthcheck works. This departs from "the filter applies to all web requests" in AGENTS.md; confirm or change it.
 
 
 ## Open
@@ -47,7 +50,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Update `README.md` and `VERSION` for the new version
 	- Docker image and CI workflow in `.github`
 	- Do GitHub tags with v.0.x.x-alpha etc.?
-	- We will need a way to have the version of the running build; bundle VERSION?
+	- We will need a way to have the version of the running build; bundle VERSION? (Done in step 11a: `VERSION` is embedded, and `/api/version` shows it)
 	- Update check: look on GitHub whether a newer release exists and show a note in `/app/` (admins only, or all visitors via config value). Needs the release tags of this step
 		- How often to check (every three days?). Cache the result in memory: the first check after a day of running, so frequent restarts do not cause many requests. A config key turns it off, so the server does not contact GitHub
 		- Make sure this does not break the update check of the older PHP version, which uses the GitHub tags

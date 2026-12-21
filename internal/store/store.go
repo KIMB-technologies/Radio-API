@@ -33,6 +33,13 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// Ping runs a query on the database, so it reports an unusable database (closed, locked too long, broken file).
+func (s *Store) Ping(ctx context.Context) error {
+	var one int
+	return s.db.QueryRowContext(ctx, "SELECT 1").Scan(&one)
+}
+
+// Close closes the database.
 // Close closes the database.
 func (s *Store) Close() error {
 	return s.db.Close()

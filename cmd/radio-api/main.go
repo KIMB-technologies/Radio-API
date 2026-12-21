@@ -39,6 +39,10 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 func main() {
+	// The subcommand is checked before the flags: "radio-api healthz" has its own flags.
+	if len(os.Args) > 1 && os.Args[1] == "healthz" {
+		os.Exit(runHealthz(os.Args[2:], os.Stderr))
+	}
 	cfgPath := flag.String("config", "radio-api.ini", "path to the INI config file")
 	flag.Parse()
 

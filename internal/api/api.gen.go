@@ -15,6 +15,42 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for HealthChecks.
+const (
+	HealthChecksError HealthChecks = "error"
+	HealthChecksOk    HealthChecks = "ok"
+)
+
+// Valid indicates whether the value is a known member of the HealthChecks enum.
+func (e HealthChecks) Valid() bool {
+	switch e {
+	case HealthChecksError:
+		return true
+	case HealthChecksOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthStatus.
+const (
+	HealthStatusError HealthStatus = "error"
+	HealthStatusOk    HealthStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the HealthStatus enum.
+func (e HealthStatus) Valid() bool {
+	switch e {
+	case HealthStatusError:
+		return true
+	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ItemKind.
 const (
 	ItemKindPodcast ItemKind = "podcast"
@@ -189,6 +225,21 @@ type EpisodeFinished struct {
 type Error struct {
 	Error string `json:"error"`
 }
+
+// Health defines model for Health.
+type Health struct {
+	// Checks The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
+	Checks map[string]HealthChecks `json:"checks"`
+
+	// Status ok if every check passes, else error
+	Status HealthStatus `json:"status"`
+}
+
+// HealthChecks defines model for Health.Checks.
+type HealthChecks string
+
+// HealthStatus ok if every check passes, else error
+type HealthStatus string
 
 // ImageCacheCleared defines model for ImageCacheCleared.
 type ImageCacheCleared struct {
@@ -386,6 +437,23 @@ type UserUpdate struct {
 
 // Username defines model for Username.
 type Username = string
+
+// Version defines model for Version.
+type Version struct {
+	// Checked When the newest release was checked (null until the update check exists)
+	Checked *time.Time `json:"checked"`
+
+	// Development True unless the version is a release of the form vX.Y.Z
+	Development bool `json:"development"`
+
+	// Latest The newest release (null until the update check exists)
+	Latest *string `json:"latest"`
+
+	// Version The version of the build, e.g. v3.0.2, or the development name from the VERSION file
+	//
+	// Example: v3.0.2
+	Version string `json:"version"`
+}
 
 // By defines model for By.
 type By = string
@@ -724,6 +792,9 @@ type ServerInterface interface {
 	// AdminUpdateUser Change username, admin flag and, if given, password (admin). A password change revokes all tokens of the user
 	// (PUT /api/admin/users/{id})
 	AdminUpdateUser(w http.ResponseWriter, r *http.Request, id Id)
+	// GetHealthz Check that the app is healthy
+	// (GET /api/healthz)
+	GetHealthz(w http.ResponseWriter, r *http.Request)
 	// Login Log in and get a token
 	// (POST /api/login)
 	Login(w http.ResponseWriter, r *http.Request, params LoginParams)
@@ -841,6 +912,9 @@ type ServerInterface interface {
 	// ListUserTokens List the login tokens of a user that have not expired
 	// (GET /api/users/{id}/tokens)
 	ListUserTokens(w http.ResponseWriter, r *http.Request, id Id)
+	// GetVersion Get the version of the app
+	// (GET /api/version)
+	GetVersion(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1019,6 +1093,20 @@ func (siw *ServerInterfaceWrapper) AdminUpdateUser(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminUpdateUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHealthz operation middleware
+func (siw *ServerInterfaceWrapper) GetHealthz(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHealthz(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2274,6 +2362,20 @@ func (siw *ServerInterfaceWrapper) ListUserTokens(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetVersion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVersion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2394,6 +2496,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/version", wrapper.GetVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/healthz", wrapper.GetHealthz)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/register", wrapper.Register)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/logout", wrapper.Logout)

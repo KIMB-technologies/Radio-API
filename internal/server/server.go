@@ -69,12 +69,31 @@ func stripProxyHeaders(trustProxy bool, next http.Handler) http.Handler {
 
 func networkFilter(filter *access.Filter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !filter.Allowed(net.ParseIP(clientAddr(r))) {
+		if !isLocalHealthCheck(r) && !filter.Allowed(net.ParseIP(clientAddr(r))) {
 			http.Error(w, "Not Allowed!", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// localHealthPath is the health route that the local healthcheck (radio-api healthz) calls.
+const localHealthPath = "/api/healthz"
+
+// isLocalHealthCheck reports whether r is the health check from this machine: the route /api/healthz, asked by
+// a loopback address. It is the only request that skips ALLOWED_DOMAIN, so the healthcheck works when the
+// allowed domains do not include the loopback address. The TCP peer is checked, not X-Real-IP, so a remote
+// client cannot make itself look local.
+func isLocalHealthCheck(r *http.Request) bool {
+	if r.URL.Path != localHealthPath {
+		return false
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // clientAddr returns the client IP: X-Real-IP if set (stripProxyHeaders removed it unless trusted), else the TCP peer.

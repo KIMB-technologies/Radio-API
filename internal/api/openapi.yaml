@@ -11,6 +11,8 @@ info:
     url: https://www.gnu.org/licenses/gpl-3.0.html
 
 tags:
+  - name: general
+    description: The version of the app and its health; no login needed
   - name: app
     description: Users and the login; search of Radio-Browser
   - name: app_radios
@@ -25,6 +27,50 @@ tags:
     description: Utilities for all radios, such as the stream of an item. They accept a token of the owner or an admin, or the radio_token of the radio
 
 paths:
+  /api/version:
+    get:
+      operationId: getVersion
+      tags:
+        - general
+      summary: Get the version of the app
+      description: |
+        The version is the first line of the VERSION file of the build that is not empty and not a comment.
+        `development` is false only for a release version of the form vX.Y.Z. `latest` (the newest release) and
+        `checked` (when it was checked) are null until the app checks for updates.
+      security: []
+      responses:
+        '200':
+          description: The version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+
+  /api/healthz:
+    get:
+      operationId: getHealthz
+      tags:
+        - general
+      summary: Check that the app is healthy
+      description: |
+        Runs the checks and answers 200 if all pass, 503 if one fails. The database must answer a query within two
+        seconds. If IMAGE_CACHE is a directory, it must be writable. Outside services, such as Radio-Browser, are not
+        checked. The Docker healthcheck uses it through `radio-api healthz`, which asks the app on LISTEN_ADDR.
+      security: []
+      responses:
+        '200':
+          description: All checks pass
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: A check fails
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
   /api/register:
     post:
       operationId: register
@@ -1522,6 +1568,42 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    Version:
+      type: object
+      required: [version, latest, checked, development]
+      properties:
+        version:
+          type: string
+          example: v3.0.2
+          description: The version of the build, e.g. v3.0.2, or the development name from the VERSION file
+        latest:
+          type: string
+          nullable: true
+          description: The newest release (null until the update check exists)
+        checked:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the newest release was checked (null until the update check exists)
+        development:
+          type: boolean
+          description: True unless the version is a release of the form vX.Y.Z
+
+    Health:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+          description: ok if every check passes, else error
+        checks:
+          type: object
+          description: The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
+          additionalProperties:
+            type: string
+            enum: [ok, error]
+
     Error:
       type: object
       required: [error]

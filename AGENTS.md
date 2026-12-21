@@ -35,7 +35,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `Radio-Views.md`: the `/api/radios/{id}/radio/...` views and their JSON format
 	- `Radio-Tree.md`: the menu tree of a radio, as the preview and the Radio-API show it
 	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
-- `VERSION`: Used by the CI in `.github`
+- `VERSION`: The version of the build (embedded by `buildinfo.go`, shown at `/api/version`); also used by the CI in `.github`
 
 ## Coding rules
 - Use tabs for indentation
@@ -48,7 +48,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - Stay with two languages, German and English as currently. Make it easily translatable into more languages. Translations are one INI file per language (e.g. `de.ini`, `en.ini`), embedded in the binary and read through an i18n function
 - Relevant configuration shall be in an INI file or read from environment (e.g, values from PHP API, database file name, initial admin user credentials). Keys have no `CONF_` prefix, and INI and environment use the same names, e.g. `ALLOWED_DOMAIN`
 - Initial admin: `ADMIN_USER` and `ADMIN_PW` (INI or environment). If the user does not exist, it is created; if it exists, its password is reset to `ADMIN_PW`. If both are empty and a user exists in SQLite, that user is used. If both are empty and no user exists, startup fails with an error that `ADMIN_USER` and `ADMIN_PW` are required
-- We still want the network filter as in ALLOWED_DOMAIN for all web request
+- We still want the network filter as in ALLOWED_DOMAIN for all web request, except `/api/healthz` from a loopback TCP peer, which the local healthcheck (`radio-api healthz`) needs (see docs/Architecture.md, Version and health)
 	- `ALLOWED_DOMAIN` (required): `all`, or a comma-separated list of domains whose resolved IPs are allowed
 	- `TRUST_X_IP_PROTO` (default `false`): if `true`, the client IP is read from the `X-Real-IP` header and the scheme (http or https) from `X-Forwarded-Proto`, both set by a reverse proxy. If `false`, both headers are removed from every request: only the TCP peer address and the TLS state of the connection count, so a client cannot spoof them
 - `LISTEN_ADDR` (default `:8080`): address the app listens on for HTTP

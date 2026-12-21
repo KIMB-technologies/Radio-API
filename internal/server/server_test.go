@@ -121,3 +121,44 @@ func TestFaviconIsServedFromTheBinary(t *testing.T) {
 		t.Error("internal/server/favicon.ico differs from legacy/php/favicon.ico")
 	}
 }
+
+// TestHealthzFromLoopbackSkipsFilter: with ALLOWED_DOMAIN not including the loopback address, only the local
+// health check gets through. Everything else is filtered as before, and the peer address decides, not X-Real-IP.
+func TestHealthzFromLoopbackSkipsFilter(t *testing.T) {
+	// 10.0.0.1 is an IP literal, so the filter allows it without a DNS lookup; loopback is not allowed.
+	filter, err := access.New("10.0.0.1", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name      string
+		path      string
+		peer      string
+		trust     bool
+		forwarded string
+		wantCode  int
+	}{
+		{"loopback IPv4 health check", "/api/healthz", "127.0.0.1:5000", false, "", http.StatusNotImplemented},
+		{"loopback IPv6 health check", "/api/healthz", "[::1]:5000", false, "", http.StatusNotImplemented},
+		{"loopback on another API route", "/api/version", "127.0.0.1:5000", false, "", http.StatusForbidden},
+		{"loopback on the Radio-API", "/some/radio/route", "127.0.0.1:5000", false, "", http.StatusForbidden},
+		{"remote health check", "/api/healthz", "192.0.2.7:5000", false, "", http.StatusForbidden},
+		{"remote claims loopback in X-Real-IP", "/api/healthz", "192.0.2.7:5000", true, "127.0.0.1", http.StatusForbidden},
+		{"remote claims allowed address in X-Real-IP", "/api/healthz", "192.0.2.7:5000", true, "10.0.0.1", http.StatusNotImplemented},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := New(filter, log.New(io.Discard, "", 0), tc.trust, placeholder("JSON API"), placeholder("web interface"), placeholder("Radio-API"))
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.RemoteAddr = tc.peer
+			if tc.forwarded != "" {
+				req.Header.Set("X-Real-IP", tc.forwarded)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.wantCode {
+				t.Errorf("status = %d, want %d", rec.Code, tc.wantCode)
+			}
+		})
+	}
+}
