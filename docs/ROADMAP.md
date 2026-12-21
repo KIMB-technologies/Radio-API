@@ -23,16 +23,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Open: the update check, which fills `latest` and `checked`, is not built; both are null.
 	- Open: `/api/healthz` from a loopback address skips `ALLOWED_DOMAIN`, so the local healthcheck works. This departs from "the filter applies to all web requests" in AGENTS.md; confirm or change it.
 
+12. [x] Testing approaches: the radio emulator for the XML and JSON radio (`cmd/radio-emulator/`, terminal view, checks, scripts, tests against the Radio-API) and the routes as `/xml/...` and `/frontiersmart/...`. Both real radios work (the owner's report). Windows is not checked. See [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md).
 
 ## Open
-12. [ ] Testing approaches
-	- Real tests and more radio-like test cases, to be defined in detail
-	- Radio emulator: a small tool that behaves like a radio and talks to the API (XML and JSON), e.g. as a terminal app
-		- Lives in the same repo as its own command (e.g. `cmd/radio-emulator/`), so it can reuse the internal packages
-	- Status: the emulator is built for the XML and the JSON radio, with the terminal view, the checks, scripts (`-script`, `-run-test`) and tests against the Radio-API as a whole (`internal/radioserver/emulator_test.go`). A run in a real terminal is done. Windows is not checked (no Windows machine; problems will come in as issues). See [History.md](History.md).
-	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
-		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
-		- Status: the routes are changed to `/xml/...` and `/frontiersmart/...`, with the legacy paths removed, and built (see [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md)). Open: the checks with a real radio listed in Radio-Routes.md; this step stays open until they are done.
 
 13. [ ] Code quality
 	- Optimize code layout, structure and quality
@@ -70,6 +63,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 18. [ ] More features
 	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
+	- Open: the XML radio shows no logos since the `Content-Length` header was added in step 9; it fetches one logo and does not show it. The JSON radio shows them. A large logo converted by both apps looks the same (256x256 PNG, about 100 KB each), so size alone does not explain it. Not yet checked on the radio; see [History.md](History.md), section "Logos on the XML radio".
 		- Open: should the database logo of a podcast be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
 	- Update the `r_id` parsing and the docs at https://github.com/kimbtech/WiFi-RadioAPI

@@ -118,11 +118,10 @@ Chosen while building (not in the owner's list; each can be changed in the code)
 
 The radio appends its parameters with `?` after a bare path and with `&` after a path that has a query. If the radio always used `&`, a bare link such as `/xml/recent` would arrive as `/xml/recent&mac=…`, and the identity would not be found. The fallback, if a real radio shows it, is that the XML writer adds a harmless `go` query to its links and the server ignores it. Only the XML output would change.
 
-## Checks with real radios (open)
+## Checks with real radios
 
-These need a radio; the emulator cannot answer them.
+The owner reports that both real radios work with these routes. The access-log lines of the individual checks were not recorded here, so none of them is ticked off in detail.
 
-- XML radio: the server's access log shows the path with the appended parameter. For a bare link such as `/xml/recent`, is the parameter `?mac=` or `&mac=`? If `&mac=`, the fallback above applies.
-- XML radio: a station (`Search.asp`), an episode, an own stream and a podcast play with the new links.
-- JSON radio: a station and an episode play. The access log shows `/frontiersmart/radio/<id>` and `/frontiersmart/episode/<id>` (and `/play`).
+- XML radio: the form of the appended parameter on a bare link (`?mac=` or `&mac=`) was not written down. The fallback above is not built and is not needed.
+- Open: the XML radio shows no logos since the `Content-Length` header was added. It fetches one logo and does not show it. See [History.md](History.md), section "Logos on the XML radio", and ROADMAP step 18.
 - JSON radio: the presets and favorites stored before the change stop working, as decided.

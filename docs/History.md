@@ -492,3 +492,42 @@ The owner moved the packages in two commits (`6c1e799`, `2ac0738`). The docs fol
 - Code comments that named the old packages (`playback.Stream`, the floating package comment in `service/playback.go`) now name the new ones.
 - Architecture.md, Development.md and Radio-Views.md name the new paths. Older History entries keep the paths they had when they were written.
 - Checks: `gofmt -l internal cmd` is empty, `go build ./...` and `go vet ./internal/service/` pass, and `go test ./...` and `go test -tags minimal ./...` pass after the comment and doc edits.
+
+## Step 12 closed (after the second real radio test)
+
+- Built: no code change. The owner reports that both real radios work with the routes as built, so step 12 is closed in ROADMAP.md.
+- Open, moved to ROADMAP step 18: the XML radio shows no logos since the `Content-Length` header was added in step 9. The JSON radio shows them. The check is below.
+- Radio-Routes.md: the real-radio checks are marked as the owner's report. The access-log details (for example the form of the parameter on a bare XML link) were not recorded, so the `&mac=` fallback stays unbuilt and is not needed.
+- Open: Windows is not checked (no Windows machine).
+
+## Logos on the XML radio (open, after step 12)
+
+The XML radio fetches a logo once after the `Content-Length` fix and does not show it. The JSON radio shows the same logos. Checked without the radio:
+
+- PNG layout: Go's encoder writes 8-bit RGB, not interlaced, the same layout as the embedded default image (`internal/media/images/default.png`, 200x200). The layout does not explain the failure.
+- One large logo, converted by legacy and by Go (example files `php_image.png` and `go_image.png` in the repo root, untracked, not committed): both are 256x256 RGB PNGs. Legacy is 97,160 bytes with a `bKGD` chunk and 12 IDAT chunks; Go is 101,466 bytes without `bKGD` and with 4 IDAT chunks. They look the same. The PHP capture `php_image.txt` shows `Content-Type: image/png` and `Content-Length: 97160`. So a size limit between 97 KB and 101 KB is not a likely cause.
+- Sizes of small logos, from a temporary test of `images.Convert` (removed afterwards). Small originals grow a lot; legacy keeps them unchanged, while Go upscales them to 256x256:
+
+| Source | Original | Converted (256x256 PNG) |
+| --- | --- | --- |
+| 64 px PNG, flat colours | 299 B | 6.7 KB |
+| 64 px JPEG | 1.6 KB | 56.7 KB |
+| 200 px PNG (the default image) | 20.5 KB | 38.6 KB (the route serves the 20.5 KB original) |
+| 300x225 PNG (legacy `metal.png`) | 37.0 KB | 21.6 KB |
+| 40x20 WebP | 132 B | 1.8 KB |
+
+- Headers, from the code: legacy `image.php` sends the type of the stored file, `Content-Disposition: inline` and `Content-Length`. The Go route sends `image/png`, `Content-Length` and `Cache-Control` (`public, max-age=86400`, or `no-cache` for the default image). No middleware in `internal/server` changes the answer.
+- URL: the Go URL is about 15 characters longer than legacy's (`radio_token`, 26 characters, against the 40-hex `hash`). The owner reports that the request reaches the server, so the length is an unlikely cause.
+- Not changed: upscaling small logos is the step 9 rule ("every logo has the same size"). Keeping small originals as legacy does is a change for the owner to decide after the test below.
+
+Test that splits the problem (needs the XML radio):
+
+1. Serve the two example files from a plain static server (for example `python3 -m http.server` in a folder with copies of `php_image.png` and `go_image.png`), and set a station's logo to each URL with `IMAGE_CACHE` off. If the radio shows the PHP file but not the Go file, the bytes differ. If it shows both or neither, the Go route's headers or URL are the cause.
+2. The default image through the Go route (a station without a logo, `IMAGE_CACHE` on): does it show? If not, the route's answer (headers or URL) is the cause, whatever the logo.
+3. The access-log line of the logo request: status and bytes sent.
+
+Result of the first try (owner): the static server test showed no image, for the Go file, the PHP file and a direct link to the PHP server. So the test setup (the radio reaching that server, or the fetch itself) is in doubt and the test is inconclusive. Skipped for now at the owner's request. The owner reports the logos on the JSON radio are valid, and that the XML radio sometimes does not show images, without a pattern found yet.
+
+Concurrency, for the question whether the server answers requests in parallel: each connection is served in its own goroutine (`http.Server` in `cmd/radio-api`). The database has one connection (`SetMaxOpenConns(1)`), so database queries run one at a time. The image cache locks per logo: one download of a logo runs at a time, and other logos download in parallel. An uncached logo is fetched and converted while its request waits (up to 20 s for the download), so the first request for a logo can be slow, and later ones are fast. Ruled out for the owner's later run: the JSON radio downloaded the logos first, so they were all in the cache when the XML radio asked, and the XML radio still showed no image. The owner also reports that without the `Content-Length` header the XML radio polls the server, so with the header it fetches the logo once. So the radio gets the logo and the failure is in the display, not in the fetch.
+
+Next check, to find what the XML radio does not display (it uses the same server for every file, so the server is not the variable): serve a set of files from a static server, one per case, and see which the radio shows: a small original (a JPEG of 64 px, a PNG of 64 px), a 256x256 PNG of a small logo, and a 256x256 PNG of a large logo (`php_image.png`). A file that fails in every case points to the radio's decoder or the link. A file that works in the small cases and fails in the large ones points to the size (dimensions or decoded memory).
