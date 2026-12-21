@@ -72,7 +72,7 @@ func TestCheckListingForeignHost(t *testing.T) {
 	tgt := Target{Host: "my-radio.com:8080"}
 	ok := Exchange{Status: 200, StatusText: "200 OK", Received: headers("Content-Length", "10")}
 	l := Listing{Count: "1", Items: []Item{
-		{Type: "Dir", Fields: []Field{{Name: "Title", Value: "A"}, {Name: "UrlDir", Value: "http://radio.example.net/list?tid=1"}}},
+		{Type: "Dir", Fields: []Field{{Name: "Title", Value: "A"}, {Name: "UrlDir", Value: "http://radio.example.net/xml/stations"}}},
 	}}
 	fs := checkListing(tgt, ok, l, nil)
 	if !containsText(findingTexts(fs), "point to radio.example.net") {
@@ -117,4 +117,19 @@ func headers(kv ...string) map[string][]string {
 		h[kv[i]] = []string{kv[i+1]}
 	}
 	return h
+}
+
+// A station or an episode is requested by the path of its id, and its url is that path: a url elsewhere is a
+// finding, a url that is the same path is not.
+func TestJSONStationURLIsItsIDPath(t *testing.T) {
+	tgt := Target{Base: "https://radio.example", Host: "radio.example", Scheme: "https"}
+	a := jsonAnswer{Entries: []jsonEntry{
+		{ID: []string{"frontiersmart", "radio", "1000"}, Title: "Same", URL: "https://radio.example/frontiersmart/radio/1000"},
+		{ID: []string{"frontiersmart", "episode", "2000X1"}, Title: "Episode", URL: "https://radio.example/frontiersmart/episode/2000X1"},
+		{ID: []string{"frontiersmart", "radio", "1001"}, Title: "Elsewhere", URL: "https://radio.example/?sSearchtype=3&Search=1001"},
+	}}
+	fs := checkJSONEntries(tgt, a)
+	if len(fs) != 1 || !containsText(findingTexts(fs), `"Elsewhere" has the url`) {
+		t.Fatalf("findings = %v, want one finding for the station with another url", findingTexts(fs))
+	}
 }

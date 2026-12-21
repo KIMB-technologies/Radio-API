@@ -229,7 +229,7 @@ func TestBrowseOverviewMenusAndPages(t *testing.T) {
 		t.Errorf("countries menu place = %+v", over.Entries[0].Place)
 	}
 
-	countries, err := f.svc.Browse(f.ctx, "countries", "none", 0)
+	countries, err := f.svc.Browse(f.ctx, "countries", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

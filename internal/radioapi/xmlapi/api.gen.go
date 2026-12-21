@@ -13,23 +13,26 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
-// By defines model for By.
-type By = string
-
-// Cat defines model for Cat.
-type Cat = string
+// CategoryType defines model for CategoryType.
+type CategoryType = string
 
 // Dlang defines model for Dlang.
 type Dlang = string
 
-// Id defines model for Id.
-type Id = string
-
 // Offset defines model for Offset.
 type Offset = string
 
-// Play defines model for Play.
-type Play = string
+// PathBy defines model for PathBy.
+type PathBy = string
+
+// PathId defines model for PathId.
+type PathId = string
+
+// PathTerm defines model for PathTerm.
+type PathTerm = string
+
+// PathVendor defines model for PathVendor.
+type PathVendor = string
 
 // Search defines model for Search.
 type Search = string
@@ -37,71 +40,51 @@ type Search = string
 // SearchType defines model for SearchType.
 type SearchType = string
 
-// Term defines model for Term.
-type Term = string
+// RadioSearchParams defines parameters for RadioSearch.
+type RadioSearchParams struct {
+	// SSearchtype 3 for a station, 5 for an episode. Other values answer the start page.
+	SSearchtype *SearchType `form:"sSearchtype,omitempty" json:"sSearchtype,omitempty"`
 
-// Tid defines model for Tid.
-type Tid = string
+	// Search ID to play: a station (an item ID from 1000 on, a number from 1 to 999 for
+	// an own stream, or 32 hex characters for a Radio-Browser station) or an
+	// episode (podcast ID, the letter X and the episode number).
+	Search *Search `form:"Search,omitempty" json:"Search,omitempty"`
+
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
 
 // RadioStartParams defines parameters for RadioStart.
 type RadioStartParams struct {
 	// Dlang Language of the texts. ger gives German, any other value English.
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
-
-	// Tid Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
-	Tid *Tid `form:"tid,omitempty" json:"tid,omitempty"`
-
-	// Id ID of a podcast to list its episodes (with tid 3).
-	Id *Id `form:"id,omitempty" json:"id,omitempty"`
-
-	// Cat Category name to list.
-	Cat *Cat `form:"cat,omitempty" json:"cat,omitempty"`
-
-	// SSearchtype Search type. 3 for stations, 5 for episodes; used with Search.
-	SSearchtype *SearchType `form:"sSearchtype,omitempty" json:"sSearchtype,omitempty"`
-
-	// Search ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
-	// Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
-	// number).
-	Search *Search `form:"Search,omitempty" json:"Search,omitempty"`
-
-	// Play Presence only. Selects the item to play instead of only listing it.
-	Play *Play `form:"play,omitempty" json:"play,omitempty"`
-
-	// By Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
-	By *By `form:"by,omitempty" json:"by,omitempty"`
-
-	// Term Radio-Browser search term for the browse type.
-	Term *Term `form:"term,omitempty" json:"term,omitempty"`
-
-	// Offset Offset of the first Radio-Browser result, for paging.
-	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
-// RadioListParams defines parameters for RadioList.
-type RadioListParams struct {
+// RadioCategoryParams defines parameters for RadioCategory.
+type RadioCategoryParams struct {
+	// Type Items of the category to list, station or podcast. Without it, the favorites.
+	Type *CategoryType `form:"type,omitempty" json:"type,omitempty"`
+
 	// Dlang Language of the texts. ger gives German, any other value English.
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
 
-	// Tid Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
-	Tid *Tid `form:"tid,omitempty" json:"tid,omitempty"`
+// RadioOwnStreamsParams defines parameters for RadioOwnStreams.
+type RadioOwnStreamsParams struct {
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
 
-	// Id ID of a podcast to list its episodes (with tid 3).
-	Id *Id `form:"id,omitempty" json:"id,omitempty"`
+// RadioPodcastParams defines parameters for RadioPodcast.
+type RadioPodcastParams struct {
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
 
-	// Cat Category name to list.
-	Cat *Cat `form:"cat,omitempty" json:"cat,omitempty"`
-
-	// SSearchtype Search type. 3 for stations, 5 for episodes; used with Search.
-	SSearchtype *SearchType `form:"sSearchtype,omitempty" json:"sSearchtype,omitempty"`
-
-	// Search ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
-	// Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
-	// number).
-	Search *Search `form:"Search,omitempty" json:"Search,omitempty"`
-
-	// Play Presence only. Selects the item to play instead of only listing it.
-	Play *Play `form:"play,omitempty" json:"play,omitempty"`
+// RadioPodcastsParams defines parameters for RadioPodcasts.
+type RadioPodcastsParams struct {
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 }
 
 // RadioBrowseParams defines parameters for RadioBrowse.
@@ -109,17 +92,26 @@ type RadioBrowseParams struct {
 	// Dlang Language of the texts. ger gives German, any other value English.
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 
-	// By Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
-	By *By `form:"by,omitempty" json:"by,omitempty"`
+	// Offset Offset of the first Radio-Browser result, for paging. A value that is not a number is 0.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
 
-	// Term Radio-Browser search term for the browse type.
-	Term *Term `form:"term,omitempty" json:"term,omitempty"`
-
-	// Offset Offset of the first Radio-Browser result, for paging.
+// RadioBrowseByParams defines parameters for RadioBrowseBy.
+type RadioBrowseByParams struct {
+	// Offset Offset of the first Radio-Browser result, for paging. A value that is not a number is 0.
 	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 
-	// Play Presence only. Selects the item to play instead of only listing it.
-	Play *Play `form:"play,omitempty" json:"play,omitempty"`
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
+
+// RadioBrowseTermParams defines parameters for RadioBrowseTerm.
+type RadioBrowseTermParams struct {
+	// Offset Offset of the first Radio-Browser result, for paging. A value that is not a number is 0.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 }
 
 // RadioRecentParams defines parameters for RadioRecent.
@@ -128,20 +120,47 @@ type RadioRecentParams struct {
 	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
 }
 
+// RadioStationsParams defines parameters for RadioStations.
+type RadioStationsParams struct {
+	// Dlang Language of the texts. ger gives German, any other value English.
+	Dlang *Dlang `form:"dlang,omitempty" json:"dlang,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// RadioSearch Play an item by its ID
+	// (GET /setupapp/{vendor}/asp/BrowseXML/Search.asp)
+	RadioSearch(w http.ResponseWriter, r *http.Request, vendor PathVendor, params RadioSearchParams)
 	// RadioStart Start page of the radio
-	// (GET /)
+	// (GET /xml)
 	RadioStart(w http.ResponseWriter, r *http.Request, params RadioStartParams)
-	// RadioList Stations, podcasts and categories of the radio
-	// (GET /list)
-	RadioList(w http.ResponseWriter, r *http.Request, params RadioListParams)
+	// RadioCategory Items of a category
+	// (GET /xml/category/{id})
+	RadioCategory(w http.ResponseWriter, r *http.Request, id PathId, params RadioCategoryParams)
+	// RadioOwnStreams Own streams of the server
+	// (GET /xml/own-streams)
+	RadioOwnStreams(w http.ResponseWriter, r *http.Request, params RadioOwnStreamsParams)
+	// RadioPodcast Episodes of a podcast
+	// (GET /xml/podcast/{id})
+	RadioPodcast(w http.ResponseWriter, r *http.Request, id PathId, params RadioPodcastParams)
+	// RadioPodcasts Podcasts of the radio
+	// (GET /xml/podcasts)
+	RadioPodcasts(w http.ResponseWriter, r *http.Request, params RadioPodcastsParams)
 	// RadioBrowse Radio-Browser directory
-	// (GET /radio-browser)
+	// (GET /xml/radio-browser)
 	RadioBrowse(w http.ResponseWriter, r *http.Request, params RadioBrowseParams)
-	// RadioRecent Recently played stations, podcasts and Radio-Browser stations
-	// (GET /recent)
+	// RadioBrowseBy Radio-Browser list of a browse type
+	// (GET /xml/radio-browser/{by})
+	RadioBrowseBy(w http.ResponseWriter, r *http.Request, by PathBy, params RadioBrowseByParams)
+	// RadioBrowseTerm Radio-Browser stations for a value
+	// (GET /xml/radio-browser/{by}/{term})
+	RadioBrowseTerm(w http.ResponseWriter, r *http.Request, by PathBy, term PathTerm, params RadioBrowseTermParams)
+	// RadioRecent Recently played streams
+	// (GET /xml/recent)
 	RadioRecent(w http.ResponseWriter, r *http.Request, params RadioRecentParams)
+	// RadioStations Stations of the radio
+	// (GET /xml/stations)
+	RadioStations(w http.ResponseWriter, r *http.Request, params RadioStationsParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -152,6 +171,74 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// RadioSearch operation middleware
+func (siw *ServerInterfaceWrapper) RadioSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendor" -------------
+	var vendor PathVendor
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendor", r.PathValue("vendor"), &vendor, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioSearchParams
+
+	// ------------- Optional query parameter "sSearchtype" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sSearchtype", r.URL.Query(), &params.SSearchtype, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sSearchtype"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sSearchtype", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "Search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "Search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "Search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioSearch(w, r, vendor, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // RadioStart operation middleware
 func (siw *ServerInterfaceWrapper) RadioStart(w http.ResponseWriter, r *http.Request) {
@@ -175,123 +262,6 @@ func (siw *ServerInterfaceWrapper) RadioStart(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// ------------- Optional query parameter "tid" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "tid", r.URL.Query(), &params.Tid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tid"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "cat" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cat", r.URL.Query(), &params.Cat, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cat"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cat", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "sSearchtype" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sSearchtype", r.URL.Query(), &params.SSearchtype, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sSearchtype"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sSearchtype", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "Search" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "Search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "Search"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Search", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "play" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "play", r.URL.Query(), &params.Play, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "play"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "play", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "term" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "term", r.URL.Query(), &params.Term, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "term"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "term", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "offset" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RadioStart(w, r, params)
 	}))
@@ -303,14 +273,36 @@ func (siw *ServerInterfaceWrapper) RadioStart(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// RadioList operation middleware
-func (siw *ServerInterfaceWrapper) RadioList(w http.ResponseWriter, r *http.Request) {
+// RadioCategory operation middleware
+func (siw *ServerInterfaceWrapper) RadioCategory(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
+	// ------------- Path parameter "id" -------------
+	var id PathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
 	// Parameter object where we will unmarshal all parameters from the context
-	var params RadioListParams
+	var params RadioCategoryParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "dlang" -------------
 
@@ -325,86 +317,116 @@ func (siw *ServerInterfaceWrapper) RadioList(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ------------- Optional query parameter "tid" -------------
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioCategory(w, r, id, params)
+	}))
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "tid", r.URL.Query(), &params.Tid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tid"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tid", Err: err})
-		}
-		return
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
 	}
 
-	// ------------- Optional query parameter "id" -------------
+	handler.ServeHTTP(w, r)
+}
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+// RadioOwnStreams operation middleware
+func (siw *ServerInterfaceWrapper) RadioOwnStreams(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioOwnStreamsParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "cat" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cat", r.URL.Query(), &params.Cat, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cat"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cat", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "sSearchtype" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sSearchtype", r.URL.Query(), &params.SSearchtype, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sSearchtype"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sSearchtype", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "Search" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "Search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "Search"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Search", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "play" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "play", r.URL.Query(), &params.Play, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "play"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "play", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
 		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RadioList(w, r, params)
+		siw.Handler.RadioOwnStreams(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioPodcast operation middleware
+func (siw *ServerInterfaceWrapper) RadioPodcast(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioPodcastParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioPodcast(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioPodcasts operation middleware
+func (siw *ServerInterfaceWrapper) RadioPodcasts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioPodcastsParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioPodcasts(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -436,31 +458,47 @@ func (siw *ServerInterfaceWrapper) RadioBrowse(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// ------------- Optional query parameter "by" -------------
+	// ------------- Optional query parameter "offset" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
 		}
 		return
 	}
 
-	// ------------- Optional query parameter "term" -------------
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioBrowse(w, r, params)
+	}))
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "term", r.URL.Query(), &params.Term, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioBrowseBy operation middleware
+func (siw *ServerInterfaceWrapper) RadioBrowseBy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "by" -------------
+	var by PathBy
+
+	err = runtime.BindStyledParameterWithOptions("simple", "by", r.PathValue("by"), &by, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "term"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "term", Err: err})
-		}
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
 		return
 	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioBrowseByParams
 
 	// ------------- Optional query parameter "offset" -------------
 
@@ -475,21 +513,85 @@ func (siw *ServerInterfaceWrapper) RadioBrowse(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// ------------- Optional query parameter "play" -------------
+	// ------------- Optional query parameter "dlang" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "play", r.URL.Query(), &params.Play, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "play"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "play", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
 		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RadioBrowse(w, r, params)
+		siw.Handler.RadioBrowseBy(w, r, by, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioBrowseTerm operation middleware
+func (siw *ServerInterfaceWrapper) RadioBrowseTerm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "by" -------------
+	var by PathBy
+
+	err = runtime.BindStyledParameterWithOptions("simple", "by", r.PathValue("by"), &by, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "term" -------------
+	var term PathTerm
+
+	err = runtime.BindStyledParameterWithOptions("simple", "term", r.PathValue("term"), &term, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "term", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioBrowseTermParams
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioBrowseTerm(w, r, by, term, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -523,6 +625,39 @@ func (siw *ServerInterfaceWrapper) RadioRecent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RadioRecent(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RadioStations operation middleware
+func (siw *ServerInterfaceWrapper) RadioStations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RadioStationsParams
+
+	// ------------- Optional query parameter "dlang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dlang", r.URL.Query(), &params.Dlang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dlang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dlang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RadioStations(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -652,10 +787,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/{$}", wrapper.RadioStart)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/list", wrapper.RadioList)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/radio-browser", wrapper.RadioBrowse)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recent", wrapper.RadioRecent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml", wrapper.RadioStart)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/stations", wrapper.RadioStations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/podcasts", wrapper.RadioPodcasts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/podcast/{id}", wrapper.RadioPodcast)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/category/{id}", wrapper.RadioCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/recent", wrapper.RadioRecent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/own-streams", wrapper.RadioOwnStreams)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/radio-browser", wrapper.RadioBrowse)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/radio-browser/{by}", wrapper.RadioBrowseBy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/xml/radio-browser/{by}/{term}", wrapper.RadioBrowseTerm)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setupapp/{vendor}/asp/BrowseXML/Search.asp", wrapper.RadioSearch)
 
 	return m
 }

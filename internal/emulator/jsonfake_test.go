@@ -58,52 +58,59 @@ func (f *fakeJSON) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f.faults.httpNav {
 		navBase = "http://" + r.Host
 	}
-	q := r.URL.Query()
-	switch {
-	case r.URL.Path == "/stream/radio.mp3":
+	switch p := r.URL.Path; {
+	case p == "/stream/radio.mp3":
 		w.Header().Set("Content-Type", "audio/mpeg")
 		_, _ = w.Write([]byte("ID3 test audio"))
-	case r.URL.Path == "/stream/playlist.m3u8":
+	case p == "/stream/playlist.m3u8":
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		_, _ = w.Write([]byte("#EXTM3U"))
-	case r.URL.Path == "/logo.png":
+	case p == "/logo.png":
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write([]byte("\x89PNG test"))
-	case r.URL.Path == "/" && r.URL.RawQuery == "":
+	case p == "/":
 		f.index(w, base)
-	case q.Get("sSearchtype") == "3":
-		f.station(w, r, base)
-	case q.Get("sSearchtype") == "5":
-		f.episode(w, r, base, q.Get("Search"))
-	case r.URL.Path == "/list" && q.Get("id") != "":
+	case p == "/frontiersmart/radio/1000/play":
+		stream := "/stream/radio.mp3"
+		if f.faults.hls {
+			stream = "/stream/playlist.m3u8"
+		}
+		writeJSON(w, redirect(base+stream, "Test FM"))
+	case p == "/frontiersmart/radio/1000":
+		f.station(w, base)
+	case p == "/frontiersmart/episode/2000X1/play":
+		writeJSON(w, redirect(base+"/stream/radio.mp3", "Episode One"))
+	case p == "/frontiersmart/episode/2000X1":
+		f.episode(w, base)
+	case p == "/frontiersmart/podcast/2000":
 		writeJSON(w, map[string]any{
 			"id": []any{"frontiersmart", "feed", 2000}, "title": "Test Podcast",
-			"url": base + "/list?tid=3&id=2000",
+			"url": base + "/frontiersmart/podcast/2000",
 			"content": map[string]any{"entries": []any{
-				entry([]any{"frontiersmart", "episode", "?sSearchtype=5&Search=2000X1"}, "Episode One", base+"/?sSearchtype=5&Search=2000X1"),
+				entry([]any{"frontiersmart", "episode", "2000X1"}, "Episode One", base+"/frontiersmart/episode/2000X1"),
 			}},
 		})
-	case r.URL.Path == "/list" && q.Get("tid") == "1":
+	case p == "/frontiersmart/stations":
 		writeJSON(w, map[string]any{
-			"id": []any{"frontiersmart", "directory", "list"}, "title": "Stations", "url": base + "/list?tid=1",
+			"id": []any{"frontiersmart", "directory", "list"}, "title": "Stations", "url": base + "/frontiersmart/stations",
 			"content": map[string]any{"entries": []any{
-				entry([]any{"frontiersmart", "radio", "?sSearchtype=3&Search=1000"}, "Test FM", base+"/?sSearchtype=3&Search=1000"),
+				entry([]any{"frontiersmart", "radio", 1000}, "Test FM", base+"/frontiersmart/radio/1000"),
 			}},
 		})
-	case r.URL.Path == "/list" && q.Get("tid") == "3":
+	case p == "/frontiersmart/podcasts":
 		writeJSON(w, map[string]any{
-			"id": []any{"frontiersmart", "directory", "list"}, "title": "Podcasts", "url": base + "/list?tid=3",
+			"id": []any{"frontiersmart", "directory", "list"}, "title": "Podcasts", "url": base + "/frontiersmart/podcasts",
 			"content": map[string]any{"entries": []any{
-				entry([]any{"frontiersmart", "directory", "2000"}, "Test Podcast", navBase+"/list?tid=3&id=2000"),
+				entry([]any{"frontiersmart", "directory", "2000"}, "Test Podcast", navBase+"/frontiersmart/podcast/2000"),
 			}},
 		})
 	default:
 		// the start page, as the radio gets it from the index (the Radio service) and by its own URL
 		writeJSON(w, map[string]any{
-			"id": []any{"frontiersmart", "directory", "list"}, "title": "Liste", "url": base + "/index?go=initial",
+			"id": []any{"frontiersmart", "directory", "list"}, "title": "Liste", "url": base + "/frontiersmart",
 			"content": map[string]any{"entries": []any{
-				entry([]any{"frontiersmart", "directory", "radio"}, "Radiosender", navBase+"/list?tid=1"),
-				entry([]any{"frontiersmart", "directory", "podcast"}, "Podcast", navBase+"/list?tid=3"),
+				entry([]any{"frontiersmart", "directory", "radio"}, "Radiosender", navBase+"/frontiersmart/stations"),
+				entry([]any{"frontiersmart", "directory", "podcast"}, "Podcast", navBase+"/frontiersmart/podcasts"),
 			}},
 		})
 	}
@@ -116,48 +123,35 @@ func (f *fakeJSON) index(w http.ResponseWriter, base string) {
 		id = []any{"airable", "index"}
 	}
 	services := []any{
-		entry([]any{"frontiersmart", "service", "radio"}, "Radio", base+"/index"),
+		entry([]any{"frontiersmart", "service", "radio"}, "Radio", base+"/frontiersmart"),
 	}
 	if !f.faults.noIndexFeed {
-		services = append([]any{entry([]any{"frontiersmart", "service", "feed"}, "Podcast", base+"/index")}, services...)
+		services = append([]any{entry([]any{"frontiersmart", "service", "feed"}, "Podcast", base+"/frontiersmart")}, services...)
 	}
 	writeJSON(w, map[string]any{"id": id, "title": "Index", "url": base + "/", "content": map[string]any{"entries": services}})
 }
 
-// station is a station: its info without a play parameter, or the redirect to the audio with &play.
-func (f *fakeJSON) station(w http.ResponseWriter, r *http.Request, base string) {
-	const logo = "/logo.png"
-	if r.URL.Query().Has("play") {
-		stream := "/stream/radio.mp3"
-		if f.faults.hls {
-			stream = "/stream/playlist.m3u8"
-		}
-		writeJSON(w, redirect(base+stream, "Test FM"))
-		return
-	}
+// station is the info of a station: its url is the path of its id, and its stream is the play path.
+func (f *fakeJSON) station(w http.ResponseWriter, base string) {
 	var streams []any
 	if !f.faults.noStream {
-		streams = []any{map[string]any{"url": base + "/?sSearchtype=3&Search=1000&play", "codec": codec(), "reliability": 1}}
+		streams = []any{map[string]any{"url": base + "/frontiersmart/radio/1000/play", "codec": codec(), "reliability": 1}}
 	}
 	writeJSON(w, map[string]any{
-		"id": []any{"frontiersmart", "radio", 1000}, "title": "Test FM", "url": base + "/?sSearchtype=3&Search=1000",
+		"id": []any{"frontiersmart", "radio", 1000}, "title": "Test FM", "url": base + "/frontiersmart/radio/1000",
 		"description": "a test station",
-		"images":      []any{map[string]any{"url": base + logo, "size": []any{150, 150}, "type": "cover"}},
+		"images":      []any{map[string]any{"url": base + "/logo.png", "size": []any{150, 150}, "type": "cover"}},
 		"streams":     streams,
 	})
 }
 
 // episode is an episode: its info, with a stream to play.
-func (f *fakeJSON) episode(w http.ResponseWriter, r *http.Request, base, search string) {
-	if r.URL.Query().Has("play") {
-		writeJSON(w, redirect(base+"/stream/radio.mp3", "Episode One"))
-		return
-	}
+func (f *fakeJSON) episode(w http.ResponseWriter, base string) {
 	writeJSON(w, map[string]any{
-		"id": []any{"frontiersmart", "episode", "?sSearchtype=5&Search=" + search}, "title": "Episode One",
-		"url": base + "/?sSearchtype=5&Search=" + search, "description": "",
+		"id": []any{"frontiersmart", "episode", "2000X1"}, "title": "Episode One",
+		"url": base + "/frontiersmart/episode/2000X1", "description": "",
 		"images":  []any{map[string]any{"url": base + "/logo.png", "size": []any{150, 150}, "type": "cover"}},
-		"streams": []any{map[string]any{"url": base + "/?sSearchtype=5&Search=" + search + "&play", "codec": codec(), "reliability": 1}},
+		"streams": []any{map[string]any{"url": base + "/frontiersmart/episode/2000X1/play", "codec": codec(), "reliability": 1}},
 	})
 }
 

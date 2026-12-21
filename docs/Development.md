@@ -136,13 +136,15 @@ go test -count=1 ./...
 
 ## Change the APIs
 
-Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand.
+Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand. The specs are embedded and served by the app.
 
 | Spec | Generate |
 | --- | --- |
 | `internal/api/openapi.yaml` (JSON API) | `go generate ./internal/api/` |
 | `internal/radioapi/xmlapi/radio-xml.yaml` (Radio-API, XML) | `go generate ./internal/radioapi/xmlapi/` |
 | `internal/radioapi/jsonapi/radio-json.yaml` (Radio-API, JSON) | `go generate ./internal/radioapi/jsonapi/` |
+
+When a route changes, change its spec and [Radio-Routes.md](Radio-Routes.md) with it, then `go generate`. The search of the XML radio on any path that ends in `Search.asp`, and the start page for unknown paths, are in `api.go`, not in the spec.
 
 The Swagger UI at `/api/` is embedded from `internal/api/docs/`.
 
@@ -170,7 +172,7 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
 - `internal/service/`: all radio tasks (views, items, categories, podcasts, playback, Radio-Browser), without HTTP
 - `internal/api/`: JSON API adapter, OpenAPI spec, generated code, Swagger UI, and the utilities of the radios (`utils.go`: the stream route)
 - `internal/radioapi/`: the Radio-API protocol core (pages, texts, legacy messages)
-- `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API formats (spec, generated code, writer)
+- `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API protocols (spec, generated code, handler, writer)
 - `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
 - `internal/web/`: Web UI under `/app/`
 - `internal/i18n/`: UI texts, one INI file per language in `locales/`

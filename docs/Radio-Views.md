@@ -1,6 +1,6 @@
 # Radio views
 
-The views of a radio: the menu a radio shows, and the way to reach each part of it. The main JSON form is `/api/radios/{id}/radio/...`. The web preview and the two Radio-API formats (XML and JSON) show the same views. The menu as a tree is in [Radio-Tree.md](Radio-Tree.md). How the service builds the views and how the Radio-API maps them is in [Architecture.md](Architecture.md#radio-views).
+The views of a radio: the menu a radio shows, and the way to reach each part of it. The main JSON form is `/api/radios/{id}/radio/...`. The web preview and the two Radio-API formats (XML and JSON) show the same views. The menu as a tree is in [Radio-Tree.md](Radio-Tree.md), and the paths the Radio-API gives for these views are in [Radio-Routes.md](Radio-Routes.md). How the service builds the views and how the Radio-API maps them is in [Architecture.md](Architecture.md#radio-views).
 
 ## Access and format
 

@@ -179,7 +179,7 @@ func TestLoginStubAnswersOldRadios(t *testing.T) {
 
 func TestXMLRadioIdentifiedByMAC(t *testing.T) {
 	f := newFixture(t)
-	rec := f.do("/?mac="+testMAC, nil)
+	rec := f.do("/xml?mac="+testMAC, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -213,9 +213,9 @@ func TestUnknownRadioIsSentToWebUI(t *testing.T) {
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/app/" {
 		t.Fatalf("no radio: %d %q, want 303 to /app/", rec.Code, rec.Header().Get("Location"))
 	}
-	rec = f.do("/?yesStay", nil)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Unauthorized") {
-		t.Fatalf("yesStay: %d %q, want the plain text answer", rec.Code, rec.Body.String())
+	// yesStay is gone: it does not change the answer
+	if rec := f.do("/?yesStay", nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/app/" {
+		t.Fatalf("yesStay: %d %q, want 303 to /app/", rec.Code, rec.Header().Get("Location"))
 	}
 	// streams are not served here any more: the old stream path is an unknown request without identity
 	if rec := f.do("/stream.php?id=1000", nil); rec.Code != http.StatusSeeOther {
@@ -225,22 +225,23 @@ func TestUnknownRadioIsSentToWebUI(t *testing.T) {
 
 func TestOtherPathsAnswerTheStartPage(t *testing.T) {
 	f := newFixture(t)
-	start := f.do("/?mac="+testMAC, nil).Body.String()
-	other := f.do("/index?mac="+testMAC, nil).Body.String()
+	start := f.do("/xml?mac="+testMAC, nil).Body.String()
+	other := f.do("/xml/nothing-here?mac="+testMAC, nil).Body.String()
 	if start != other {
 		t.Fatalf("unknown path differs from the start page:\n%s\n---\n%s", start, other)
 	}
 }
 
-// /recent is a route of its own, not the start page: an empty radio says it has no recent streams.
+// /xml/recent and /frontiersmart/recent are routes of their own, not the start page: an empty radio says it has
+// no recent streams.
 func TestRecentIsARoute(t *testing.T) {
 	f := newFixture(t)
 	for _, c := range []struct {
 		path   string
 		header map[string]string
 	}{
-		{"/recent?mac=" + testMAC, nil},
-		{"/recent", jsonAuth(testRID)},
+		{"/xml/recent?mac=" + testMAC, nil},
+		{"/frontiersmart/recent", jsonAuth(testRID)},
 	} {
 		rec := f.do(c.path, c.header)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "You do not have recent streams.") {
@@ -249,8 +250,9 @@ func TestRecentIsARoute(t *testing.T) {
 	}
 }
 
-// A zero-padded episode ID keeps its padding in the stream link, as the legacy app does.
-func TestZeroPaddedEpisodeKeepsItsIDInTheStreamLink(t *testing.T) {
+// A zero-padded episode ID is the same episode as its canonical form: 00<podcast>X01 plays the stream of
+// <podcast>X1, and the stream link names it canonically.
+func TestZeroPaddedEpisodeIsTheCanonicalEpisode(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	show, err := f.st.CreateItem(ctx, f.radio.ID, store.ItemInput{
@@ -259,10 +261,13 @@ func TestZeroPaddedEpisodeKeepsItsIDInTheStreamLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	padded := fmt.Sprintf("00%dX1", show.ID)
-	rec := f.do("/?mac="+testMAC+"&sSearchtype=5&Search="+padded+"&play", nil)
-	want := fmt.Sprintf("/api/radios/%d/utils/stream/%s?radio_token=%s", f.radio.ID, padded, f.radio.RadioToken)
+	padded := fmt.Sprintf("00%dX01", show.ID)
+	rec := f.do("/xml/Search.asp?mac="+testMAC+"&sSearchtype=5&Search="+padded, nil)
+	want := fmt.Sprintf("/api/radios/%d/utils/stream/%dX1?radio_token=%s", f.radio.ID, show.ID, f.radio.RadioToken)
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("padded episode: body does not contain %q:\n%s", want, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), padded) {
+		t.Errorf("padded episode: the answer names the padded ID %q:\n%s", padded, rec.Body.String())
 	}
 }

@@ -99,7 +99,8 @@ func TestWriteStationFullMergesIntoRoot(t *testing.T) {
 		Self:  "/list?tid=1",
 		Title: "Stations",
 		Entries: []radioapi.Entry{
-			{Kind: radioapi.KindStation, Status: radioapi.StatusFull, ID: "1001", Name: "Test FM", URL: "http://stream.test/a.mp3"},
+			{Kind: radioapi.KindStation, Status: radioapi.StatusFull, ID: "1001", Name: "Test FM", URL: "http://stream.test/a.mp3",
+				Page: "http://radio.example/frontiersmart/radio/1001", Play: "http://radio.example/frontiersmart/radio/1001/play"},
 		},
 	}
 	var doc map[string]any
@@ -116,6 +117,10 @@ func TestWriteStationFullMergesIntoRoot(t *testing.T) {
 	if _, ok := doc["streams"]; !ok {
 		t.Fatalf("missing streams in root: %v", doc)
 	}
+	streams := doc["streams"].([]any)
+	if url := streams[0].(map[string]any)["url"]; url != "http://radio.example/frontiersmart/radio/1001/play" {
+		t.Fatalf("play link = %v, want the play path of the station", url)
+	}
 }
 
 func TestWriteStationInfoIsDirectoryEntry(t *testing.T) {
@@ -123,7 +128,8 @@ func TestWriteStationInfoIsDirectoryEntry(t *testing.T) {
 		Text:  testText(),
 		Title: "Stations",
 		Entries: []radioapi.Entry{
-			{Kind: radioapi.KindStation, Status: radioapi.StatusInfo, ID: "1001", Name: "Test FM"},
+			{Kind: radioapi.KindStation, Status: radioapi.StatusInfo, ID: "1001", Name: "Test FM",
+				Page: "http://radio.example/frontiersmart/radio/1001"},
 		},
 	}
 	var doc map[string]any
@@ -132,25 +138,30 @@ func TestWriteStationInfoIsDirectoryEntry(t *testing.T) {
 	}
 	entry := doc["content"].(map[string]any)["entries"].([]any)[0].(map[string]any)
 	id := entry["id"].([]any)
-	if id[2] != "?sSearchtype=3&Search=1001" {
-		t.Fatalf("entry id = %v", id)
+	// the id is the path of the station: the radio joins the id to its path, and the url is that path too
+	if id[0] != "frontiersmart" || id[1] != "radio" || id[2] != 1001.0 {
+		t.Fatalf("entry id = %v, want frontiersmart/radio/1001", id)
+	}
+	if url := entry["url"]; url != "http://radio.example/frontiersmart/radio/1001" {
+		t.Fatalf("entry url = %v, want the path of its id", url)
 	}
 	if _, ok := entry["streams"]; ok {
 		t.Fatal("Info station must not have streams")
 	}
 }
 
-// An own stream that is not live is an episode without a number: its ID and its query are the stream ID alone.
+// An own stream that is not live is an episode without a number: its ID is the stream ID alone.
 func TestWriteEpisodeWithoutNumberIsItsStreamID(t *testing.T) {
 	for _, status := range []radioapi.Status{radioapi.StatusInfo, radioapi.StatusFull, radioapi.StatusPlay} {
 		p := radioapi.Page{
 			Text: testText(),
 			Entries: []radioapi.Entry{
-				{Kind: radioapi.KindEpisode, Status: status, PodcastID: "5", EpisodeID: 0, Name: "File", Title: "File"},
+				{Kind: radioapi.KindEpisode, Status: status, PodcastID: "5", EpisodeID: 0, Name: "File", Title: "File",
+					Page: "http://radio.example/frontiersmart/episode/5"},
 			},
 		}
 		out := Write(p)
-		if !strings.Contains(out, "Search=5") || strings.Contains(out, "X0") {
+		if !strings.Contains(out, "/frontiersmart/episode/5") || strings.Contains(out, "X0") {
 			t.Errorf("status %d: episode without a number:\n%s", status, out)
 		}
 	}

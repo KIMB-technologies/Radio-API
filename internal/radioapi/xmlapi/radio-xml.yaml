@@ -3,84 +3,95 @@ info:
   title: Radio-API XML radio protocol
   version: 1.0.0
   description: |
-    The XML radio protocol of the Radio-API for WiFi radios, compatible with the
-    legacy PHP Radio-API. A radio sends GET requests to its base URL with the
-    query parameters below. The radio is identified by its MAC address, which
-    the radio server checks before a request reaches these routes.
+    The XML radio protocol of the Radio-API for WiFi radios. A radio sends GET
+    requests to the paths below, with the query parameters of each path. The
+    radio is identified by its MAC address, sent as the query parameter mac
+    (the security scheme mac). The radio server checks it before a request
+    reaches these routes; a valid MAC is registered on the first contact.
 
     The answer is an XML document (ListOfItems) that lists directories, stations,
-    podcasts and episodes. The route GET / is the start page; any other path
-    not listed here is answered like the start page.
+    podcasts and episodes. The Dir links are plain paths: the radio adds its mac
+    to them itself when it opens them. Every path not listed here, and every path
+    that does not end in Search.asp, answers the start page (GET /xml).
+
+    The radio plays an item by a search: a path ending in Search.asp with
+    sSearchtype 3 (station) or 5 (episode) and the ID in Search. The parameters
+    fver and ven, which the radio also sends, are ignored.
   license:
     name: GPL-3.0-or-later
     url: https://www.gnu.org/licenses/gpl-3.0.html
 
+security:
+  - mac: []
+
 paths:
-  /:
+  /xml:
     get:
       operationId: radioStart
       summary: Start page of the radio
       description: |
-        Lists the categories of the radio and its favorites, the Radio-Browser
-        entry and the GUI code. With a search parameter, the radio plays the
-        station or episode with that ID.
+        Lists the stations and podcasts of the radio, the Recent list, the
+        own streams, the Radio-Browser entry and the GUI code.
       parameters:
         - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/Tid'
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/Cat'
-        - $ref: '#/components/parameters/SearchType'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Play'
-        - $ref: '#/components/parameters/By'
-        - $ref: '#/components/parameters/Term'
-        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
           $ref: '#/components/responses/ListOfItems'
 
-  /list:
+  /xml/stations:
     get:
-      operationId: radioList
-      summary: Stations, podcasts and categories of the radio
-      description: |
-        Without tid, the list shows all stations and podcasts. With tid 1 the
-        stations, with tid 3 the podcasts are listed. With id and tid 3, the
-        episodes of that podcast are listed, unread ones first.
+      operationId: radioStations
+      summary: Stations of the radio
       parameters:
         - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/Tid'
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/Cat'
-        - $ref: '#/components/parameters/SearchType'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Play'
       responses:
         '200':
           $ref: '#/components/responses/ListOfItems'
 
-  /radio-browser:
+  /xml/podcasts:
     get:
-      operationId: radioBrowse
-      summary: Radio-Browser directory
-      description: |
-        Browses the Radio-Browser directory by language, tag, country, top
-        clicks or top votes. Results
-        are paged with offset.
+      operationId: radioPodcasts
+      summary: Podcasts of the radio
+      description: Lists the podcasts; a podcast opens its episodes.
       parameters:
         - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/By'
-        - $ref: '#/components/parameters/Term'
-        - $ref: '#/components/parameters/Offset'
-        - $ref: '#/components/parameters/Play'
       responses:
         '200':
           $ref: '#/components/responses/ListOfItems'
 
-  /recent:
+  /xml/podcast/{id}:
+    get:
+      operationId: radioPodcast
+      summary: Episodes of a podcast
+      description: |
+        Lists the episodes of the podcast with the ID, unread ones first. An
+        unknown ID lists nothing.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /xml/category/{id}:
+    get:
+      operationId: radioCategory
+      summary: Items of a category
+      description: |
+        Lists the stations (type station) or the podcasts (type podcast) of the
+        category with the ID. Without type, the favorites of the radio are listed.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/CategoryType'
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /xml/recent:
     get:
       operationId: radioRecent
-      summary: Recently played stations, podcasts and Radio-Browser stations
+      summary: Recently played streams
       description: |
         The last streams of the radio, newest first: its stations and podcasts
         that were played, and the Radio-Browser stations. A podcast opens its
@@ -91,7 +102,94 @@ paths:
         '200':
           $ref: '#/components/responses/ListOfItems'
 
+  /xml/own-streams:
+    get:
+      operationId: radioOwnStreams
+      summary: Own streams of the server
+      description: |
+        The streams the owner of the server has added (IDs 1 to 999). Lists
+        nothing when the own streams are off on the server.
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /xml/radio-browser:
+    get:
+      operationId: radioBrowse
+      summary: Radio-Browser directory
+      description: |
+        Starts the Radio-Browser directory: the browse types (languages,
+        tags, countries, topclick, topvote).
+      parameters:
+        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /xml/radio-browser/{by}:
+    get:
+      operationId: radioBrowseBy
+      summary: Radio-Browser list of a browse type
+      description: |
+        Lists the values of a browse type to choose from (for example the
+        countries, each with a link to its stations). Results are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/PathBy'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /xml/radio-browser/{by}/{term}:
+    get:
+      operationId: radioBrowseTerm
+      summary: Radio-Browser stations for a value
+      description: |
+        Lists the stations of a browse type for one value (for example the
+        country code or a tag). The term is one path segment: a slash in it is
+        escaped. Results are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/PathBy'
+        - $ref: '#/components/parameters/PathTerm'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
+  /setupapp/{vendor}/asp/BrowseXML/Search.asp:
+    get:
+      operationId: radioSearch
+      summary: Play an item by its ID
+      description: |
+        The radio plays a station (sSearchtype 3) or an episode (sSearchtype 5)
+        by its ID. This is the path the firmware calls, with the vendor of the
+        radio in place of {vendor} (for example hama). Any path that ends in
+        Search.asp (the case of the name is not fixed) is answered this way too.
+        Without a valid search, the start page is answered.
+      parameters:
+        - $ref: '#/components/parameters/PathVendor'
+        - $ref: '#/components/parameters/SearchType'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Dlang'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfItems'
+
 components:
+  securitySchemes:
+    mac:
+      type: apiKey
+      in: query
+      name: mac
+      description: |
+        The MAC address of the XML radio (a 32 character hex string). It is
+        appended by the radio to its requests; a valid MAC that is not known
+        is registered on the first contact.
   parameters:
     Dlang:
       name: dlang
@@ -99,62 +197,59 @@ components:
       description: Language of the texts. ger gives German, any other value English.
       schema:
         type: string
-    Tid:
-      name: tid
-      in: query
-      description: Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
+    PathVendor:
+      name: vendor
+      in: path
+      required: true
+      description: The vendor of the radio firmware, for example hama or medion2. The server does not read it.
       schema:
         type: string
-    Id:
+    PathId:
       name: id
-      in: query
-      description: ID of a podcast to list its episodes (with tid 3).
+      in: path
+      required: true
+      description: ID of a category or a podcast.
       schema:
         type: string
-    Cat:
-      name: cat
+    CategoryType:
+      name: type
       in: query
-      description: Category name to list.
+      description: Items of the category to list, station or podcast. Without it, the favorites.
+      schema:
+        type: string
+    PathBy:
+      name: by
+      in: path
+      required: true
+      description: Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
+      schema:
+        type: string
+    PathTerm:
+      name: term
+      in: path
+      required: true
+      description: Radio-Browser value of the browse type, one path segment (percent-encoded).
+      schema:
+        type: string
+    Offset:
+      name: offset
+      in: query
+      description: Offset of the first Radio-Browser result, for paging. A value that is not a number is 0.
       schema:
         type: string
     SearchType:
       name: sSearchtype
       in: query
-      description: Search type. 3 for stations, 5 for episodes; used with Search.
+      description: 3 for a station, 5 for an episode. Other values answer the start page.
       schema:
         type: string
     Search:
       name: Search
       in: query
       description: |
-        ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
-        Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
-        number).
-      schema:
-        type: string
-    Play:
-      name: play
-      in: query
-      description: Presence only. Selects the item to play instead of only listing it.
-      allowEmptyValue: true
-      schema:
-        type: string
-    By:
-      name: by
-      in: query
-      description: Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
-      schema:
-        type: string
-    Term:
-      name: term
-      in: query
-      description: Radio-Browser search term for the browse type.
-      schema:
-        type: string
-    Offset:
-      name: offset
-      in: query
-      description: Offset of the first Radio-Browser result, for paging.
+        ID to play: a station (an item ID from 1000 on, a number from 1 to 999 for
+        an own stream, or 32 hex characters for a Radio-Browser station) or an
+        episode (podcast ID, the letter X and the episode number).
       schema:
         type: string
 
@@ -171,8 +266,8 @@ components:
                 <ItemCount>1</ItemCount>
                 <Item>
                   <ItemType>Dir</ItemType>
-                  <Title>Radio stations</Title>
-                  <UrlDir>http://radio.example/list?tid=1</UrlDir>
-                  <UrlDirBackUp>http://radio.example/list?tid=1</UrlDirBackUp>
+                  <Title>Radio</Title>
+                  <UrlDir>http://radio.example/xml/stations</UrlDir>
+                  <UrlDirBackUp>http://radio.example/xml/stations</UrlDirBackUp>
                 </Item>
               </ListOfItems>

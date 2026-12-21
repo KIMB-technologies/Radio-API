@@ -3,161 +3,257 @@ info:
   title: Radio-API JSON radio protocol
   version: 1.0.0
   description: |
-    The JSON radio protocol of the Radio-API for radios and apps, compatible with
-    the legacy PHP Radio-API. A client sends GET requests to the base URL with
-    the query parameters below. The radio is identified by its RID, which the
-    radio server checks before a request reaches these routes.
+    The JSON radio protocol of the Radio-API for radios and apps. A client sends
+    GET requests to the paths below. The radio is identified by its RID, sent in
+    the Authorization header as base64 of RID:token; the radio server checks it
+    before a request reaches these routes, and a valid RID is registered on the
+    first contact.
 
     The answer is a JSON object in the airable style: an id chain, a title, a
-    url and either the item's own content or a content.entries list. Without a
-    path and without query parameters, GET / answers the airable index with the
-    radio and podcast services. Any other path not listed here is answered like
-    the start page.
+    url and either the item's own content or a content.entries list. GET / is
+    the airable index with the radio and podcast services. Every path under
+    /frontiersmart is the start page or a list of it; a station or an episode
+    is opened by the path of its id: the radio joins the id chain with "/", so
+    url and id are the same path (/frontiersmart/radio/<id> and
+    /frontiersmart/episode/<id>). Play is the same path with /play added, and
+    answers a redirect to the stream. Any other path answers the start page.
   license:
     name: GPL-3.0-or-later
     url: https://www.gnu.org/licenses/gpl-3.0.html
 
+security:
+  - rid: []
+
 paths:
   /:
     get:
+      operationId: radioIndex
+      summary: Airable index
+      description: |
+        The index of the radio with its services: the radio (/frontiersmart)
+        and the podcasts. The radio asks for it first.
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart:
+    get:
       operationId: radioStart
-      summary: Start page of the radio, or the airable index without a path
+      summary: Start page of the radio
       description: |
-        Lists the categories of the radio and its favorites, the Radio-Browser
-        entry and the GUI code. With a search parameter, the client plays the
-        station or episode with that ID. Without a path and without query, the
-        airable index with the radio and podcast services is returned.
-      parameters:
-        - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/Tid'
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/Cat'
-        - $ref: '#/components/parameters/SearchType'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Play'
-        - $ref: '#/components/parameters/By'
-        - $ref: '#/components/parameters/Term'
-        - $ref: '#/components/parameters/Offset'
+        Lists the stations and podcasts of the radio, the Recent list, the
+        own streams, the Radio-Browser entry and the GUI code.
       responses:
         '200':
           $ref: '#/components/responses/Page'
 
-  /list:
+  /frontiersmart/stations:
     get:
-      operationId: radioList
-      summary: Stations, podcasts and categories of the radio
-      description: |
-        Without tid, the list shows all stations and podcasts. With tid 1 the
-        stations, with tid 3 the podcasts are listed. With id and tid 3, the
-        episodes of that podcast are listed, unread ones first.
-      parameters:
-        - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/Tid'
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/Cat'
-        - $ref: '#/components/parameters/SearchType'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Play'
+      operationId: radioStations
+      summary: Stations of the radio
       responses:
         '200':
           $ref: '#/components/responses/Page'
 
-  /radio-browser:
+  /frontiersmart/podcasts:
     get:
-      operationId: radioBrowse
-      summary: Radio-Browser directory
-      description: |
-        Browses the Radio-Browser directory by language, tag, country, top
-        clicks or top votes. Results
-        are paged with offset.
-      parameters:
-        - $ref: '#/components/parameters/Dlang'
-        - $ref: '#/components/parameters/By'
-        - $ref: '#/components/parameters/Term'
-        - $ref: '#/components/parameters/Offset'
-        - $ref: '#/components/parameters/Play'
+      operationId: radioPodcasts
+      summary: Podcasts of the radio
+      description: Lists the podcasts; a podcast opens its episodes.
       responses:
         '200':
           $ref: '#/components/responses/Page'
 
-  /recent:
+  /frontiersmart/podcast/{id}:
+    get:
+      operationId: radioPodcast
+      summary: Episodes of a podcast
+      description: |
+        Lists the episodes of the podcast with the ID, unread ones first. An
+        unknown ID lists nothing.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/category/{id}:
+    get:
+      operationId: radioCategory
+      summary: Items of a category
+      description: |
+        Lists the stations (type station) or the podcasts (type podcast) of the
+        category with the ID. Without type, the favorites of the radio are listed.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+        - $ref: '#/components/parameters/CategoryType'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/recent:
     get:
       operationId: radioRecent
-      summary: Recently played stations, podcasts and Radio-Browser stations
+      summary: Recently played streams
       description: |
         The last streams of the radio, newest first: its stations and podcasts
         that were played, and the Radio-Browser stations. A podcast opens its
         episodes, the others play.
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/own-streams:
+    get:
+      operationId: radioOwnStreams
+      summary: Own streams of the server
+      description: |
+        The streams the owner of the server has added (IDs 1 to 999). Lists
+        nothing when the own streams are off on the server.
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/radio-browser:
+    get:
+      operationId: radioBrowse
+      summary: Radio-Browser directory
+      description: Starts the Radio-Browser directory with its browse types.
       parameters:
-        - $ref: '#/components/parameters/Dlang'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/radio-browser/{by}:
+    get:
+      operationId: radioBrowseBy
+      summary: Radio-Browser list of a browse type
+      description: |
+        Lists the values of a browse type to choose from (for example the
+        countries). Results are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/PathBy'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/radio-browser/{by}/{term}:
+    get:
+      operationId: radioBrowseTerm
+      summary: Radio-Browser stations for a value
+      description: |
+        Lists the stations of a browse type for one value (for example the
+        country code or a tag). The term is one path segment: a slash in it is
+        escaped. Results are paged with offset.
+      parameters:
+        - $ref: '#/components/parameters/PathBy'
+        - $ref: '#/components/parameters/PathTerm'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/radio/{id}:
+    get:
+      operationId: radioStation
+      summary: Details of a station
+      description: |
+        The station with the ID: its name, logo and its streams. The stream
+        link is /frontiersmart/radio/{id}/play. For a Radio-Browser station the
+        ID is its 32 hex characters.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/radio/{id}/play:
+    get:
+      operationId: radioStationPlay
+      summary: Play a station
+      description: Answers a redirect to the stream of the station.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/episode/{id}:
+    get:
+      operationId: radioEpisode
+      summary: Details of an episode
+      description: |
+        The episode with the ID (podcast ID, the letter X and the episode
+        number). Its stream link is /frontiersmart/episode/{id}/play. An own
+        stream (an ID below 1000) is answered by its number, as the station
+        route does: live streams as stations, the others as episodes.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          $ref: '#/components/responses/Page'
+
+  /frontiersmart/episode/{id}/play:
+    get:
+      operationId: radioEpisodePlay
+      summary: Play an episode
+      description: Answers a redirect to the stream of the episode.
+      parameters:
+        - $ref: '#/components/parameters/PathId'
       responses:
         '200':
           $ref: '#/components/responses/Page'
 
 components:
-  parameters:
-    Dlang:
-      name: dlang
-      in: query
-      description: Language of the texts. Only the JSON Accept-Language header decides the language; this parameter is not used.
-      schema:
-        type: string
-    Tid:
-      name: tid
-      in: query
-      description: Type of the list, 1 for stations, 2 for the own streams of the server (STREAM_JSON), 3 for podcasts.
-      schema:
-        type: string
-    Id:
-      name: id
-      in: query
-      description: ID of a podcast to list its episodes (with tid 3).
-      schema:
-        type: string
-    Cat:
-      name: cat
-      in: query
-      description: Category name to list.
-      schema:
-        type: string
-    SearchType:
-      name: sSearchtype
-      in: query
-      description: Search type. 3 for stations, 5 for episodes; used with Search.
-      schema:
-        type: string
-    Search:
-      name: Search
-      in: query
+  securitySchemes:
+    rid:
+      type: apiKey
+      in: header
+      name: Authorization
       description: |
-        ID to play: a station (1xxx or 2xxx for streams, 32 hex characters for
-        Radio-Browser stations) or an episode (3xxxXn, podcast ID and episode
-        number).
+        The radio ID of the JSON radio with a token: the base64 of "RID:token",
+        as the whole header value. It is not the HTTP Basic scheme: there is no
+        scheme word before it, and the token is new for each call. The radio
+        server reads the RID before a request reaches these routes; a valid RID
+        that is not known is registered on the first contact.
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      description: |
+        ID of a station (an item ID from 1000 on, a number from 1 to 999 for an
+        own stream, or 32 hex characters for a Radio-Browser station), of an
+        episode (podcast ID, the letter X and the episode number), or of a
+        category or podcast.
       schema:
         type: string
-    Play:
-      name: play
+    CategoryType:
+      name: type
       in: query
-      description: Presence only. Selects the item to play instead of only listing it.
-      allowEmptyValue: true
+      description: Items of the category to list, station or podcast. Without it, the favorites.
       schema:
         type: string
-    By:
+    PathBy:
       name: by
-      in: query
+      in: path
+      required: true
       description: Radio-Browser browse type, e.g. languages, tags, countries, topclick, topvote.
       schema:
         type: string
-    Term:
+    PathTerm:
       name: term
-      in: query
-      description: Radio-Browser search term for the browse type.
+      in: path
+      required: true
+      description: Radio-Browser value of the browse type, one path segment (percent-encoded).
       schema:
         type: string
     Offset:
       name: offset
       in: query
-      description: Offset of the first Radio-Browser result, for paging.
+      description: Offset of the first Radio-Browser result, for paging. A value that is not a number is 0.
       schema:
         type: string
 
@@ -196,15 +292,15 @@ components:
               - directory
               - stations
             title: Radio stations
-            url: http://radio.example/list?tid=1
+            url: http://radio.example/frontiersmart/stations
             content:
               entries:
                 - id:
                     - frontiersmart
                     - radio
-                    - '?sSearchtype=3&Search=1001'
+                    - 1001
                   title: Example station
-                  url: http://radio.example/?sSearchtype=3&Search=1001
+                  url: http://radio.example/frontiersmart/radio/1001
                   images:
                     - url: http://radio.example/logo-default.png
                       size:

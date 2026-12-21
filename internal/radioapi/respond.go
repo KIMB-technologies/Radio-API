@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -25,57 +26,56 @@ func RadioFrom(ctx context.Context) (store.Radio, bool) {
 	return rd, ok
 }
 
-// Format is one wire format of the legacy protocol. The XML and JSON APIs each
-// define one; another format needs only its language rule and writer.
+// Format is one wire format of the Radio-API: the XML and the JSON protocol each define one. It holds what
+// differs between the protocols: the path of their routes, the paths of the stations and episodes, the
+// language rule and the writer. Everything else is shared.
 type Format struct {
-	JSON        bool                         // JSON format: an empty path shows the airable index
+	// Prefix is the path of the protocol's routes, with a leading slash: "/xml" or "/frontiersmart". The
+	// root page of the protocol is this path.
+	Prefix string
+	// Item returns the path (with a leading slash) of a station or an episode: its details, or with play,
+	// its play. The ID is the item ID, the Radio-Browser UUID (stations) or the episode ID "<podcast>X<nr>",
+	// or the number of an own stream that is not live.
+	Item        func(kind Kind, id string, play bool) string
 	ContentType string                       // Content-Type of the answer
 	Lang        func(r *http.Request) string // language of the texts: "en" or "de"
 	Write       func(p Page) string          // turns the page into the answer body
 }
 
-// Respond answers a legacy request of the radio in the request context with
-// the format f. Without a radio in the context it answers 401.
-func (c *Core) Respond(w http.ResponseWriter, r *http.Request, f Format) {
+// Answer writes the page that build makes for the radio of the request, in the format f. build gets a Builder
+// with the texts and the links of the request. Without a radio in the context it answers 401; an error of
+// build or of the service answers 500.
+func (c *Core) Answer(w http.ResponseWriter, r *http.Request, f Format, build func(b *Builder) (Page, error)) {
 	rd, ok := RadioFrom(r.Context())
 	if !ok {
 		http.Error(w, "no radio", http.StatusUnauthorized)
 		return
 	}
-	path := r.URL.Path
-	if path == "/" {
-		path = "" // the legacy URI of the start page is empty
-	}
-	req := Request{
-		Text:  c.textFor(r, f.Lang(r)),
-		Path:  path,
-		Query: r.URL.Query(),
-		JSON:  f.JSON,
-	}
-	p, err := c.Serve(r.Context(), rd, req)
+	t := c.textFor(r, f.Lang(r))
+	t.Token = tokenQuery(rd)
+	b := &Builder{core: c, ctx: r.Context(), rd: rd, t: t, format: f}
+	p, err := build(b)
 	if err != nil {
 		log.Printf("radioapi: %s %s: %v", r.Method, r.URL.Path, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	p.finish()
 	Send(w, f.ContentType, f.Write(p))
 }
 
-// otherPath is the path a request of an unknown route is answered with. It is neither "" (which the JSON
-// API answers with the airable index) nor "/list" or "/radio-browser", so it gets the start page.
-const otherPath = "/index"
-
-// RespondOther answers a request of a path that is no route of the protocol with the start page, as the
-// legacy router did for every URI it does not know.
-func (c *Core) RespondOther(w http.ResponseWriter, r *http.Request, f Format) {
-	other := r.Clone(r.Context())
-	other.URL.Path = otherPath
-	c.Respond(w, other, f)
+// tokenQuery is the query that gives the utility token of the radio to its links to the stream and logo
+// routes. Both XML and JSON radios send no identity to these routes, so the token is their only one there.
+func tokenQuery(rd store.Radio) string {
+	if rd.RadioToken == "" {
+		return ""
+	}
+	return "radio_token=" + url.QueryEscape(rd.RadioToken)
 }
 
-// textFor returns the texts of a request. The base URL is the host of the
-// request, as the legacy RADIO_DOMAIN is the URL the radio uses. X-Forwarded-Proto
-// reaches this point only if TRUST_X_IP_PROTO is set (server.New removes it otherwise).
+// textFor returns the texts of a request. The base URL is the host of the request, as the legacy
+// RADIO_DOMAIN is the URL the radio uses. X-Forwarded-Proto reaches this point only if TRUST_X_IP_PROTO is
+// set (server.New removes it otherwise).
 func (c *Core) textFor(r *http.Request, lang string) Text {
 	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 	scheme := "http://"
@@ -95,4 +95,30 @@ func Send(w http.ResponseWriter, contentType, body string) {
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.WriteString(w, body)
+}
+
+// TypeOf reads the type of a category page of the query: "station", "podcast", or "" for both kinds (the
+// favorites). Any other value is not a page of the protocols, and ok is false.
+func TypeOf(r *http.Request) (kind string, ok bool) {
+	switch r.URL.Query().Get("type") {
+	case "":
+		return "", true
+	case "station":
+		return "station", true
+	case "podcast":
+		return "podcast", true
+	}
+	return "", false
+}
+
+// OffsetOf reads the offset of a Radio-Browser page from the query. A value that is not a number gives 0.
+func OffsetOf(r *http.Request) int {
+	n := 0
+	for _, c := range r.URL.Query().Get("offset") {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }

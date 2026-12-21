@@ -76,6 +76,7 @@ type Service struct {
 	sessions *music.Cache                    // the streams of Nextcloud stations, see nextcloud.go
 	stations *cache.Cache[[]browser.Station] // Radio-Browser station lists, by path and query
 	entries  *cache.Cache[[]browser.Entry]   // Radio-Browser lists of names, by path and query
+	browses  browseMemory                    // the last Radio-Browser page of each radio, see SetLastBrowse
 }
 
 // New returns a Service with the given dependencies.

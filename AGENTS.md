@@ -7,7 +7,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - Go module: `kimb-technologies.eu/radio-api`
 - SQLite driver: `modernc.org/sqlite` (pure Go, no cgo, so cross-compiling needs no C toolchain)
 - INI parser: `gopkg.in/ini.v1` (used for config and translations)
-- OpenAPI: spec-first. A hand-written `openapi.yaml` covers only the JSON API (`/api/`), not the Radio-API routes. Go types and the server interface are generated with `oapi-codegen`, the spec is embedded and served by the app
+- OpenAPI: spec-first for every API. A hand-written spec for the JSON API (`openapi.yaml`, `/api/`) and for each Radio-API protocol (`radio-xml.yaml`, `radio-json.yaml`). Go types and the server interface are generated from them with `oapi-codegen` (`go generate`), and the specs are embedded and served by the app
 - Go toolchain: 1.27.5 (see `go.mod`), newest release at the time of the bump
 - Password hashing: `crypto/pbkdf2` (standard library, Go 1.24+); tests lower the work factor with `auth.SetTestIterations`
 - Database access is serialized (one SQLite connection). If the app ever has to scale, the plan is to move to another SQL database such as MariaDB, not to tune SQLite
@@ -35,7 +35,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `Radio-Views.md`: the `/api/radios/{id}/radio/...` views and their JSON format
 	- `Radio-Tree.md`: the menu tree of a radio, as the preview and the Radio-API show it
 	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
-	- `Radio-Routes.md`: the paths of the XML and JSON radios, what the radios decide themselves, and the open route decisions (a plan until it is built)
+	- `Radio-Routes.md`: the paths of the XML and JSON radios as built, what the radios decide themselves, and the decisions and open checks with real radios
 - `VERSION`: The version of the build (embedded by `buildinfo.go`, shown at `/api/version`); also used by the CI in `.github`
 
 ## Coding rules

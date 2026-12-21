@@ -32,12 +32,12 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Status: the emulator is built for the XML and the JSON radio, with the terminal view, the checks, scripts (`-script`, `-run-test`) and tests against the Radio-API as a whole (`internal/radioserver/emulator_test.go`). A run in a real terminal is done. Windows is not checked (no Windows machine; problems will come in as issues). See [History.md](History.md).
 	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
 		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
-		- Status: the route plan (`/xml/...` and `/frontiersmart/...`, the constraints of the radios, open decisions) is in [Radio-Routes.md](Radio-Routes.md). Decided, not built yet; waiting for the final go.
+		- Status: the routes are changed to `/xml/...` and `/frontiersmart/...`, with the legacy paths removed, and built (see [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md)). Open: the checks with a real radio listed in Radio-Routes.md; this step stays open until they are done.
 
 13. [ ] Code quality
 	- Optimize code layout, structure and quality
 	- With the emulator from step 12 we can script it and build more real tests
-	- The Radio-API reads its query parameters raw, not through the generated typed params. Open: use the typed params where they fit (asked for in step 8)
+	- The Radio-API reads its query parameters raw, not through the generated typed params. Done with the Radio-API generated code again (see [History.md](History.md), "Generated radio routes"): the typed params are used, and the values the legacy answers depend on (`offset`, `sSearchtype`, `type`) stay strings.
 
 14. [ ] Data migration and import/export
 	- Admins: import a JSON export of the legacy PHP app into the Go app (users, radios with MAC/RID/code, stations, podcasts, categories, finished episodes, last streams), so existing installations can switch. The PHP export is based on its `im-export.php` feature. Stations and podcasts get new IDs when imported (RID, MAC and GUI code are kept); radio merges can be dropped

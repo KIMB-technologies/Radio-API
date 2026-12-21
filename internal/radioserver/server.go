@@ -16,9 +16,6 @@ import (
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 
-// unauthorizedText is the answer of a request without a valid MAC or R-ID (legacy Auth).
-const unauthorizedText = "Unauthorized, no valid Mac or RadioID given!"
-
 // encryptedToken answers the login a legacy XML radio makes before it asks for its list.
 const encryptedToken = "<EncryptedToken>3a3f5ac48a1dab4e</EncryptedToken>"
 
@@ -89,12 +86,7 @@ func identify(r *http.Request) (mac, rid *string) {
 	return nil, nil
 }
 
-// unauthorized answers a request of an unknown radio. Requests are sent to the web interface, unless they
-// say yesStay (then the old plain text answer), as the legacy app did.
+// unauthorized answers a request without a valid MAC or R-ID: it is sent to the web interface.
 func (s *Server) unauthorized(w http.ResponseWriter, r *http.Request) {
-	if !r.URL.Query().Has("yesStay") {
-		http.Redirect(w, r, "/app/", http.StatusSeeOther)
-		return
-	}
-	radioapi.Send(w, "text/plain;charset=UTF-8", unauthorizedText)
+	http.Redirect(w, r, "/app/", http.StatusSeeOther)
 }

@@ -2,7 +2,7 @@
 
 The tree of a radio as the preview (`/app/radios/{id}/preview`) and the radio protocols (XML and JSON) show it. The source of truth is the JSON API `/api/radios/{id}/radio/...` (described in [Radio-Views.md](Radio-Views.md)): each level names its path, and the names are the ones the API returns (German when the page is German, the German name in brackets below). The preview uses only these GET views and the finished route `PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished`, which changes the unread state of an episode.
 
-The order in this tree is for reading. The API returns the root in the legacy order (see [Radio-Views.md](Radio-Views.md)).
+The paths the Radio-API gives for these entries are in [Radio-Routes.md](Radio-Routes.md). The order in this tree is for reading. The API returns the root in the legacy order (see [Radio-Views.md](Radio-Views.md)).
 
 Tree syntax: children are indented with a tab, a parent ends with →, leaves (no →) are items to play or listen to. Hints are in [].
 

@@ -77,6 +77,12 @@ func (s *Service) OwnStreams(ctx context.Context, rd store.Radio) (Listing, erro
 	return l, nil
 }
 
+// IsOwnStreamID reports whether id is the number of an own stream of the server (1 to 999), not an item of the
+// database. The Radio-API answers these numbers from the own streams, see Station.
+func IsOwnStreamID(id int) bool {
+	return id < firstStationID
+}
+
 // ownDetail returns the own stream with the ID id, as its details. The previous page is the list of own streams.
 // An unknown ID, or one that is not in the list, is ErrNotFound.
 func (s *Service) ownDetail(ctx context.Context, rd store.Radio, id int) (Detail, error) {

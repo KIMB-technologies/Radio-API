@@ -55,9 +55,9 @@ func (f *fakeRadio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(path, "/loginXML.asp") && q.Has("token"):
 		send(w, "<EncryptedToken>3a3f5ac48a1dab4e</EncryptedToken>", f.faults.noLength)
-	case path == "/podcast":
+	case path == "/xml/podcast/5":
 		// a podcast: its episodes, with Previous to the podcast directory
-		send(w, listing(`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/list?tid=2</UrlPrevious></Item>`+
+		send(w, listing(`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/xml/podcasts</UrlPrevious></Item>`+
 			`<Item><ItemType>ShowEpisode</ItemType><ShowEpisodeID>5X1</ShowEpisodeID><ShowName>Show</ShowName>`+
 			`<Logo>`+base+`/logo.png</Logo><ShowEpisodeName>Episode 1</ShowEpisodeName>`+
 			`<ShowEpisodeURL>`+base+`/stream/5X1</ShowEpisodeURL><BookmarkShow></BookmarkShow>`+
@@ -68,22 +68,22 @@ func (f *fakeRadio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/app/", http.StatusSeeOther)
 			return
 		}
-		send(w, listing(`<Item><ItemType>Dir</ItemType><Title>Radio</Title><UrlDir>`+base+`/list?tid=1</UrlDir></Item>`+
-			`<Item><ItemType>Dir</ItemType><Title>Podcasts</Title><UrlDir>`+base+`/list?tid=2</UrlDir></Item>`), f.faults.noLength)
-	case path == "/list" && q.Get("tid") == "2":
-		send(w, listing(`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/?go=initial</UrlPrevious></Item>`+
+		send(w, listing(`<Item><ItemType>Dir</ItemType><Title>Radio</Title><UrlDir>`+base+`/xml/stations</UrlDir></Item>`+
+			`<Item><ItemType>Dir</ItemType><Title>Podcasts</Title><UrlDir>`+base+`/xml/podcasts</UrlDir></Item>`), f.faults.noLength)
+	case path == "/xml/podcasts":
+		send(w, listing(`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/xml</UrlPrevious></Item>`+
 			`<Item><ItemType>ShowOnDemand</ItemType><ShowOnDemandID>P5</ShowOnDemandID><ShowOnDemandName>Show</ShowOnDemandName>`+
-			`<ShowOnDemandURL>`+base+`/podcast?id=5</ShowOnDemandURL><ShowOnDemandURLBackUp>`+base+`/podcast?id=5</ShowOnDemandURLBackUp>`+
+			`<ShowOnDemandURL>`+base+`/xml/podcast/5</ShowOnDemandURL><ShowOnDemandURLBackUp>`+base+`/xml/podcast/5</ShowOnDemandURLBackUp>`+
 			`<BookmarkShow></BookmarkShow></Item>`), f.faults.noLength)
-	case path == "/list":
+	case path == "/xml/stations":
 		send(w, listing(
-			`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/?go=initial</UrlPrevious></Item>`+
+			`<Item><ItemType>Previous</ItemType><UrlPrevious>`+base+`/xml</UrlPrevious></Item>`+
 				`<Item><ItemType>Station</ItemType><StationId>1000</StationId><StationName>Test FM</StationName></Item>`+
 				`<Item><ItemType>Station</ItemType><StationId>1001</StationId><StationName>No head</StationName></Item>`+
 				`<Item><ItemType>Station</ItemType><StationId>1002</StationId><StationName>Broken</StationName></Item>`), f.faults.noLength)
-	case path == "/" || (strings.HasSuffix(path, "/loginXML.asp") && q.Has("gofile")):
-		send(w, listing(`<Item><ItemType>Dir</ItemType><Title>Radio</Title><UrlDir>`+base+`/list?tid=1</UrlDir></Item>`+
-			`<Item><ItemType>Dir</ItemType><Title>Podcasts</Title><UrlDir>`+base+`/list?tid=2</UrlDir></Item>`), f.faults.noLength)
+	case path == "/xml" || (strings.HasSuffix(path, "/loginXML.asp") && q.Has("gofile")):
+		send(w, listing(`<Item><ItemType>Dir</ItemType><Title>Radio</Title><UrlDir>`+base+`/xml/stations</UrlDir></Item>`+
+			`<Item><ItemType>Dir</ItemType><Title>Podcasts</Title><UrlDir>`+base+`/xml/podcasts</UrlDir></Item>`), f.faults.noLength)
 	case strings.HasSuffix(path, "/Search.asp") && q.Get("sSearchtype") == "5":
 		id := q.Get("Search")
 		send(w, listing(`<Item><ItemType>ShowEpisode</ItemType><ShowEpisodeID>`+id+`</ShowEpisodeID>`+

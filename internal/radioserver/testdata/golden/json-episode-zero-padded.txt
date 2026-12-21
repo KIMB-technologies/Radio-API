@@ -3,10 +3,10 @@ HTTP 200 application/json
     "id": [
         "frontiersmart",
         "episode",
-        "01007X1"
+        "1007X1"
     ],
     "title": "Episode A",
-    "url": "http://radio.example/frontiersmart/episode/01007X1",
+    "url": "http://radio.example/frontiersmart/episode/1007X1",
     "description": "",
     "images": [
         {
@@ -20,7 +20,7 @@ HTTP 200 application/json
     ],
     "streams": [
         {
-            "url": "http://radio.example/frontiersmart/episode/01007X1/play",
+            "url": "http://radio.example/frontiersmart/episode/1007X1/play",
             "codec": {
                 "name": "MP3",
                 "bitrate": 64

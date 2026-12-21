@@ -9,7 +9,7 @@ HTTP 200 text/plain;charset=UTF-8
   </Item>
   <Item>
     <ItemType>ShowEpisode</ItemType>
-    <ShowEpisodeID>01002X1</ShowEpisodeID>
+    <ShowEpisodeID>1002X1</ShowEpisodeID>
     <ShowName>Two Show</ShowName>
     <Logo>http://radio.example/api/radios/1/utils/image/1002?radio_token=RADIO-TOKEN</Logo>
     <ShowEpisodeName>Episode A</ShowEpisodeName>

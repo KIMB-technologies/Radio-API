@@ -179,16 +179,6 @@ func (s *Service) Category(ctx context.Context, rd store.Radio, id int, kind str
 	return Listing{}, fail(ErrNotFound, "category not found", nil)
 }
 
-// CategoryNamed is Category for a category name, as the legacy app addresses categories. An unknown name
-// lists no items.
-func (s *Service) CategoryNamed(ctx context.Context, rd store.Radio, name, kind string) (Listing, error) {
-	cg, err := s.loadCatalog(ctx, rd)
-	if err != nil {
-		return Listing{}, err
-	}
-	return categoryListing(cg, name, kind), nil
-}
-
 // categoryListing lists the items of kind in the category name.
 func categoryListing(cg catalog, name, kind string) Listing {
 	l := Listing{

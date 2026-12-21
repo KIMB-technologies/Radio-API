@@ -79,8 +79,8 @@ func TestJSONWalkThroughFakeRadio(t *testing.T) {
 	}
 }
 
-// The station entry has the url of the info page, but the radio requests the path of its id chain. That is
-// the request the docs describe, and the one the server answers as the station.
+// The station entry has the url of the info page, which is the path of its id chain: the radio requests that
+// path for the info, and the play path (with /play) for the stream.
 func TestJSONStationIsRequestedByItsIDPath(t *testing.T) {
 	fr, srv := newFakeJSON(t, jsonFaults{})
 	s := session(t, srv.URL)
@@ -89,13 +89,10 @@ func TestJSONStationIsRequestedByItsIDPath(t *testing.T) {
 	stations := openTitled(t, s, openTitled(t, s, s.Start(ctx), "Radio"), "Radiosender")
 	openTitled(t, s, stations, "Test FM")
 
-	if n := len(fr.seen("/frontiersmart/radio/?sSearchtype=3&Search=1000")); n != 1 {
+	if n := len(fr.seen("/frontiersmart/radio/1000")); n != 1 {
 		t.Errorf("the station info was requested %d times by its id path, want 1", n)
 	}
-	if n := len(fr.seen("/?sSearchtype=3&Search=1000")); n != 0 {
-		t.Errorf("the station was requested by its url (%d times); the radio does not follow it", n)
-	}
-	if n := len(fr.seen("/?sSearchtype=3&Search=1000&play")); n != 1 {
+	if n := len(fr.seen("/frontiersmart/radio/1000/play")); n != 1 {
 		t.Errorf("the play link was requested %d times, want 1", n)
 	}
 }
@@ -162,12 +159,12 @@ func TestJSONPodcastEpisodePlays(t *testing.T) {
 	if ep.Detail.Stream == nil || ep.Detail.Stream.ContentType != "audio/mpeg" {
 		t.Errorf("the episode stream is not checked as audio: %+v", ep.Detail.Stream)
 	}
-	// the docs say an episode is followed by its url, unlike a station (not verified with a radio)
-	if n := len(fr.seen("/?sSearchtype=5&Search=2000X1")); n != 1 {
+	// an episode is followed by its url, which is the path of its id (checked with the entries)
+	if n := len(fr.seen("/frontiersmart/episode/2000X1")); n != 1 {
 		t.Errorf("the episode was requested %d times by its url, want 1", n)
 	}
-	if n := len(fr.seen("/frontiersmart/episode/?sSearchtype=5&Search=2000X1")); n != 0 {
-		t.Errorf("the episode was requested by its id path (%d times); the docs say its url is followed", n)
+	if n := len(fr.seen("/frontiersmart/episode/2000X1/play")); n != 1 {
+		t.Errorf("the episode play link was requested %d times, want 1", n)
 	}
 }
 
@@ -178,7 +175,7 @@ func TestJSONBackGoesUpTheHistory(t *testing.T) {
 
 	start := s.Start(ctx)
 	radio := openTitled(t, s, start, "Radio")          // /index
-	stations := openTitled(t, s, radio, "Radiosender") // /list?tid=1
+	stations := openTitled(t, s, radio, "Radiosender") // /frontiersmart/stations
 	if stations.Previous != radio.URL {
 		t.Fatalf("the stations list goes back to %q, want %q", stations.Previous, radio.URL)
 	}
@@ -305,9 +302,9 @@ func TestParseJSONRejectsOtherText(t *testing.T) {
 	}
 }
 
-func TestJSONPathIsConcatenated(t *testing.T) {
-	got := jsonPath("https://radio.example", []string{"frontiersmart", "radio", "?sSearchtype=3&Search=1000"})
-	want := "https://radio.example/frontiersmart/radio/?sSearchtype=3&Search=1000"
+func TestJSONPathIsTheIDChain(t *testing.T) {
+	got := jsonPath("https://radio.example", []string{"frontiersmart", "radio", "1000"})
+	want := "https://radio.example/frontiersmart/radio/1000"
 	if got != want {
 		t.Errorf("path %q, want %q", got, want)
 	}

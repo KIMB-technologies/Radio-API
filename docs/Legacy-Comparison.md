@@ -4,7 +4,7 @@ How to check the Go app against the PHP app in `legacy/php/`, which is the sourc
 
 There are two kinds of check:
 
-- **Golden tests** (`go test ./internal/radioserver`): the Go handler runs in-process against fake feeds and a fake Radio-Browser, and each response is compared with a file in `internal/radioserver/testdata/golden/` (106 files, XML and JSON). They run with `go test`. They change only when the legacy output is meant to change: `go test ./internal/radioserver -run Golden -update`.
+- **Golden tests** (`go test ./internal/radioserver`): the Go handler runs in-process against fake feeds and a fake Radio-Browser, and each response is compared with a file in `internal/radioserver/testdata/golden/` (97 files, XML and JSON). They run with `go test`. They change only when the legacy output is meant to change: `go test ./internal/radioserver -run Golden -update`.
 - **Live comparison** (this document): the same requests go to the PHP app and to the Go app, and the answers are compared by hand or with a diff.
 
 ## Setup
@@ -43,14 +43,14 @@ There are two kinds of check:
 
 ## Requests
 
-The XML radio starts with its MAC on the path:
+The XML radio starts with its MAC in the query. The legacy start page is `/`, the Go one is `/xml` (see [Radio-Routes.md](Radio-Routes.md)):
 
 ```sh
 curl -s "http://localhost:8080/?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-curl -s "http://localhost:8081/?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+curl -s "http://localhost:8081/xml?mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 ```
 
-The JSON radio sends its RID in the `Authorization` header. The exact requests of each case are in the golden test (`internal/radioserver/golden_test.go`), which uses the same paths on both sides.
+The JSON radio sends its RID in the `Authorization` header. The golden test (`internal/radioserver/golden_test.go`) lists the requests of each protocol with their paths on the Go side. Since step 12 the paths differ from the legacy ones on purpose, so the comparison is of the content of the answers, not of the paths.
 
 Compare the answers after replacing the host and the GUI code, and normalise the podcast ID (`3000` legacy, `1001` Go). Nothing else should differ.
 
@@ -78,7 +78,7 @@ Other checks from step 8:
 
 Both apps read the same list (`CONF_STREAM_JSON` and `STREAM_JSON`, a local file) with the local proxy on. An XML radio with the same MAC:
 
-- The start page has the `Stream` directory in both. `list?tid=2` has the same entries in the same order in both: the episodes without a number (IDs 2 and 4), then the stations (IDs 3 and 1). The IDs differ on purpose: the Go app uses 1 to 999, the legacy app 2000 to 2999 (2000 plus the place in its list, so the two episodes are 2001 and 2003). The legacy app is not changed for this.
+- The start page has the `Stream` directory in both. The legacy `list?tid=2` (since step 12 `/xml/own-streams` in the Go app) has the same entries in the same order in both: the episodes without a number (IDs 2 and 4), then the stations (IDs 3 and 1). The IDs differ on purpose: the Go app uses 1 to 999, the legacy app 2000 to 2999 (2000 plus the place in its list, so the two episodes are 2001 and 2003). The legacy app is not changed for this.
 - Play by number (`sSearchtype` 3 and 5) gives a station for a live stream and an episode without a number for the other, in each app with its own IDs. The other app's IDs are "No item found" (the legacy app for 1 to 999, the Go app for 2000). An unknown or zero-padded number is "No item found" in both.
 - A proxied stream plays the same bytes from the same file, through `stream.php` (legacy) and `/api/radios/{id}/utils/stream/{n}` (Go). A direct stream is a redirect in Go and its URL in the XML of the legacy app.
 - Not compared: the JSON radio pages with the legacy app. The Go app's JSON radio pages were checked alone (the Stream directory and its entries).
@@ -88,7 +88,10 @@ Both apps read the same list (`CONF_STREAM_JSON` and `STREAM_JSON`, a local file
 These are deliberate and are not to be "fixed" to match the legacy output:
 
 - The podcast ID: `1001` in Go (the new ID scheme) and `3000` in the legacy app.
-- The Recent directory on the start page and the `/recent` route. The legacy `/recent` answered the start page.
+- The Recent directory on the start page and the `/recent` route (since step 12 `/xml/recent` and `/frontiersmart/recent`). The legacy `/recent` answered the start page.
+- The paths. The routes are `/xml/…` and `/frontiersmart/…` (see [Radio-Routes.md](Radio-Routes.md)). The legacy paths `/list?tid=…`, `/list?cat=…`, `/recent`, `/index`, `?go=initial`, `/radio-browser?by=…`, the `sSearchtype` query on `/`, and `&play` are removed. They answer the start page of their protocol (on JSON, `/` with a search answers the index), so a radio that keeps an old path (in a preset or a favorite) stops working on it.
+- An XML search (`Search.asp`) records the item as played, in Recent. The XML radio sends no `play` flag and plays by the search. The Go app before step 12 did not record a search without `play`.
+- Zero-padded IDs: the Go app reads them as numbers, so `01002X1`, `1002X01` and `1002X1` are the same episode (episode 1 of podcast 1002), and it answers the canonical ID `1002X1`. A station ID `0001000` is station 1000. The legacy router does not accept a zero-padded podcast ID or number: it matches `^(3\d\d\d)X(\d+)$` and `^(1|2)\d\d\d$`, so it answers "No item found". This difference is decided (see [Radio-Routes.md](Radio-Routes.md)).
 - "My Last" is dropped from the Radio-Browser overview.
 - Stream errors use HTTP status codes with a JSON body; the legacy `<Error>` bodies are not sent.
 - Stream links point to `/api/radios/{id}/utils/stream/{streamId}` with `?radio_token=`, not to `/stream.php?id=&eid=`.

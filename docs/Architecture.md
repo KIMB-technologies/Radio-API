@@ -9,8 +9,8 @@ Every external route is an adapter. An adapter only authenticates, parses the re
 ```
 internal/api          JSON API (/api/): OpenAPI, handlers; radio_views.go maps the views to JSON
 internal/radioserver  Radio-API routes: radio identity, the XML login stub
-internal/radioapi     Radio-API core: the legacy pages, previous pages and messages; no wire format
-  xmlapi, jsonapi     the two Radio-API formats: spec, generated code, writer
+internal/radioapi     Radio-API core: builds the pages (paths, previous pages, messages); no wire format
+  xmlapi, jsonapi     the two Radio-API protocols: spec, generated code, handler, writer
 internal/web          Web UI (/app/): templates and static files; it only calls the JSON API
         |
 internal/service      all radio tasks: views, items, categories, podcasts, playback, Radio-Browser, play decisions
@@ -27,17 +27,26 @@ internal/store, podcast, browser, playback, proxy, outbound, cache, access, auth
 
 The service returns the views of a radio as typed values without URLs: directories, lists, station and episode details. A list entry has a typed target (section, category with its type, podcast, station, episode, Radio-Browser list with its term and offset) and the flags the formats need (unread, last entry, service). Each adapter maps the targets to its own paths. The JSON form is described in [Radio-Views.md](Radio-Views.md), the menu tree in [Radio-Tree.md](Radio-Tree.md).
 
-The Radio-API core (`internal/radioapi`) turns the views into the legacy pages: the legacy URLs, the page titles, the previous page and the legacy messages. It is created with `radioapi.New(Options{Service, Bundle})`. The radio comes from the request context (`radioapi.WithRadio`), which the radio server sets after authentication. `Core.Serve` builds a `Page`, and `Core.Respond` writes it with a `Format`:
+The Radio-API core (`internal/radioapi`) turns the views into pages: the paths of the items, the page titles, the previous page and the messages. It is created with `radioapi.New(Options{Service, Bundle})`. The radio comes from the request context (`radioapi.WithRadio`), which the radio server sets after authentication. A `Builder` (`build.go`) builds a `Page` from the service views, and `Core.Answer` writes it with a `Format`:
 
-- `Format{JSON, ContentType, Lang, Write}` is the only format-specific part. `Write` turns the page into the body; `Lang` picks `en` or `de`.
+- `Format{Prefix, Item, ContentType, Lang, Write}` is the only protocol-specific part. `Item` builds the path of a station or an episode (for the JSON protocol the path of its `id`, with `/play` for the stream); `Write` turns the page into the body; `Lang` picks `en` or `de`.
 - A request without a radio gets 401; an error gets 500. Otherwise the legacy headers are sent.
-- The XML and JSON formats each have `radio-*.yaml` (embedded as `Spec`), `api.gen.go` (generated with `oapi-codegen`), `api.go` (the handler and `NewHandler(core)`) and `writer.go`. The JSON writer is an ordered object type with a pretty encoder that matches the PHP output (`legacy/php/classes/OutputJSON.php`).
+- Each protocol has `radio-*.yaml` (embedded as `Spec`, served as documentation), `api.gen.go` (generated from the spec with `go generate`), `api.go` (the handler on the generated interface, `NewHandler(core)`) and `writer.go`. The JSON writer is an ordered object type with a pretty encoder that matches the PHP output (`legacy/php/classes/OutputJSON.php`).
+
+## Radio protocols
+
+- The XML protocol lives under `/xml`, the JSON protocol under `/frontiersmart` (plus the airable index at `/`). The routes are in [Radio-Routes.md](Radio-Routes.md).
+- Each protocol is spec-first, as the JSON API: `radio-xml.yaml` and `radio-json.yaml` describe the routes, and `go generate` makes `api.gen.go` from them with `oapi-codegen` (the server interface, the parameter binding and the routing on the standard `ServeMux`). The specs are embedded and served by the app. A change of a route means a change of its spec, then `go generate`, then the handler in `api.go`.
+- The generated routes cover the paths of the spec. Two things the spec does not express are in `api.go`: the search of the radio on any path that ends in `Search.asp`, and the start page for every other path. The JSON index is the exact path `/`, which `api.go` registers with `{$}` so that the start page can catch the rest.
+- Query values that the legacy answers depend on are read as strings in the spec (`offset`, `sSearchtype`, `type`), so a value that is not a number or a known word gets the legacy answer, not a 400.
+- The protocol is chosen by the identity of the request (a MAC for XML, a RID for JSON), not by the path. A path the protocol does not know answers its start page; a request without identity is sent to `/app/`.
 
 ## Radio identity and stream links
 
 - A radio has one identifier: a MAC (an XML radio) or a RID (a JSON radio). A new radio gets the identifier it was registered with, and the other one stays `NULL`. Legacy radios may have both. `store.RegisterRadio` takes exactly one.
 - An XML radio sends `?mac=` on its XML calls. A JSON radio sends its RID in the `Authorization` header on its calls. Radio routes read that identity. Neither sends an identity to the utilities (streams and logos): an XML radio adds its `mac` to its XML calls only, and a JSON radio sends its header on its API calls only.
 - An unknown MAC on `/` registers the radio on first contact, as the legacy app does. A token on the utilities is only looked up, never registered.
+- The specs describe the identity as security schemes: XML `mac` as an API key in the query, JSON `rid` as an API key in the `Authorization` header. Not HTTP Basic: the header value is the base64 of `RID:token` with no `Basic ` prefix, as the legacy app reads it (see [Radio-Routes.md](Radio-Routes.md#identity)).
 - A request without identity redirects to `/app/`.
 - The stream route is `/api/radios/{id}/utils/stream/{streamId}` (see below). The Radio-API adds the `radio_token` of the radio to its stream links (a proxied station or episode) and to its logo links (see [Logos](#logos-and-the-image-cache)). The JSON views do not add it: the logged in client plays and shows the links with its cookie.
 - Radio tokens: each radio has one `radio_token` (`radios.radio_token`, unique, 26 characters of `crypto/rand.Text`, 130 bits). It is made when the radio is created (on its first connect, or by an admin), and unclaim makes a new one, which revokes the links with the old one. It has no lifetime otherwise. It is not part of the JSON dump: an import gives every radio a new one. The JSON views do not show it.
@@ -77,7 +86,7 @@ The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JS
 
 - The entry at place `n` of the list has the ID `n+1`, so the IDs are 1 to 999; entries past 999 are not read. The list is read as the legacy app reads `CONF_STREAM_JSON`: a wrong type gives the default (`live` true, `proxy` false, no logo), and an invalid `url` (not an absolute http or https URL) keeps its entry, named `(url invalid!)…` with no URL, so the IDs of the other entries do not move.
 - The list is fetched through its own client, which allows local addresses, because the admin sets the URL. The streams in it follow `PROXY_LOCAL_RANGE` when they are played. The list is kept in memory for `CACHE_EXPIRE`. A failed fetch (or a list that is not an array) keeps the last list that was read, and is not retried before the lifetime ends; the legacy app asks again on the next request.
-- Views: with `STREAM_JSON` set, the start page has a `Stream` directory, which is `list?tid=2` in the Radio-API and `/api/radios/{id}/radio/own-streams` in the JSON views (`PlaceOwnStreams`). A live stream is a station. A stream that is not live is an episode with no number (its ID is the stream ID alone), so that a radio can fast forward it. The order is the legacy one: the episodes by ID, then the stations by name.
+- Views: with `STREAM_JSON` set, the start page has a `Stream` directory, which is `/xml/own-streams` or `/frontiersmart/own-streams` in the Radio-API and `/api/radios/{id}/radio/own-streams` in the JSON views (`PlaceOwnStreams`). A live stream is a station. A stream that is not live is an episode with no number (its ID is the stream ID alone), so that a radio can fast forward it. The order is the legacy one: the episodes by ID, then the stations by name.
 - The detail of an own stream (`/radio/station/{n}`) is answered as an episode when it is not live. The episode route `/radio/episodes/{n}` answers an own stream ID the same way, so a radio can play a non-live stream by the ID it sees in the list. Own streams are not recorded in Recent, and fetching one changes nothing.
 - Play: the stream route `/api/radios/{id}/utils/stream/{n}` streams a proxied stream through the server and redirects any other to its URL. The image route `/api/radios/{id}/utils/image/{n}` serves the logo like the other logos (the cache when `IMAGE_CACHE` is on, else the outside logo). The Radio-API adds the `radio_token` of the radio to these links, as it does for the stations.
 - Not supported: Nextcloud shares and podcast feeds. Every entry is a stream address (mp3 or similar).
@@ -189,6 +198,6 @@ The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec i
 - `target.go` reads the argument: a URL names the server (a host name is sent as `Host`; an IP address gets the radio's own names as `Host` and every radio name is connected to that address), a bare IP is a DNS server for the radio names.
 - `client.go` sends the requests like a radio: no compression, no cookies, each connection recorded with its address. The resolver of DNS mode asks only the given server.
 - `session.go` does what the radio does for each user action (start, open, back, play). `xmlparse.go` reads the XML answers leniently; `checks.go` and `media.go` turn the answers and the streams into findings.
-- The JSON radio is in `session_json.go` (headers, the id path of a station, the url of an episode, the back history, the two requests of a play), `jsonparse.go` (the answers, numbers kept as digits) and `checks_json.go`. The session's methods dispatch on the radio, so the views and the walk are the same for both.
+- The JSON radio is in `session_json.go` (headers, the id path of a station and of an episode, the back history, the two requests of a play), `jsonparse.go` (the answers, numbers kept as digits) and `checks_json.go` (the `url` of a station or an episode must be the path of its `id`). The session's methods dispatch on the radio, so the views and the walk are the same for both.
 - The views are on this model, not on URLs. `runtest.go` is the default walk. `internal/emulator/tui` is the terminal view (Bubble Tea): its model only holds the state and calls the session in the background; `view.go` draws the radio's display on the left and the checks and the request on the right. Scripts: `script.go` reads a script (one command per line, its errors with their lines) and runs it on the session, naming items by title or position. `scripts/default.emu` is the embedded default (`-run-test`), `walk` is the built-in walk of `runtest.go`. The emulator's tests run it against the fake radios; `internal/radioserver/emulator_test.go` runs it against the Radio-API as a whole (the radio routes and the JSON API on one server, both radios, over HTTP and HTTPS), so the server's own tests can use the emulator.
 

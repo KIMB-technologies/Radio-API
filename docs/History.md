@@ -388,3 +388,78 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
   - The update check (`latest`, `checked`), roadmap step 16.
   - Each healthcheck writes one line to `LOG_FILE`. With Docker's default interval of about 30 seconds that is about 2,900 lines a day. Not changed here; a quieter log for the loopback healthcheck is a choice for later.
   - The Docker healthcheck itself (`HEALTHCHECK` with `radio-api healthz`) is for the image step, roadmap step 16, which is not changed here.
+
+## Radio routes (step 12, the route change)
+
+The routes of the XML and JSON radios were changed as decided with the owner (plan and decisions in [Radio-Routes.md](Radio-Routes.md)). The legacy paths are removed, not translated.
+
+- Built:
+  - Routes: `/xml` (XML start page), `/xml/stations`, `/xml/podcasts`, `/xml/podcast/{id}`, `/xml/category/{id}?type=station|podcast`, `/xml/recent`, `/xml/own-streams`, `/xml/radio-browser[/{by}[/{term}]]?offset=N`, and any path ending in `Search.asp` (`sSearchtype` 3 or 5, `Search`). JSON: the airable index at `/`, and `/frontiersmart`, `/stations`, `/podcasts`, `/podcast/{id}`, `/category/{id}?type=`, `/recent`, `/own-streams`, `/radio-browser…`, `/radio/{id}` and `/radio/{id}/play`, `/episode/{id}` and `/episode/{id}/play`. A path the protocol does not know answers its start page.
+  - The protocol is chosen by the identity (MAC for XML, RID for JSON). A request without identity is a 303 to `/app/`. `yesStay` is gone.
+  - `internal/radioapi`: `Core` (`New`), a `Builder` (`build.go`) that builds the pages from the service views for both protocols, and `Core.Answer` with a `Format{Prefix, Item, ContentType, Lang, Write}`. `Item` builds the path of a station or an episode: one function per protocol, so `url`, `id` and the page links cannot differ. The legacy dispatch, `browse.go` and the legacy URL functions are removed. `Entry` has `Page`, `Play` and `EpisodeText`.
+  - The routes of each protocol (`api.go`) are written by hand on the standard library mux (`net/http`, method patterns, `r.PathValue`). The `radio-xml.yaml` and `radio-json.yaml` specs describe the new paths; they are served as documents only.
+  - The service: the legacy name lookup (`CategoryNamed`) and the `"none"` browse term are removed. The last Radio-Browser page of a radio is kept in the service (`SetLastBrowse`, `LastBrowse`), so a station played from a browse list links back to it. `IsOwnStreamID` is exported.
+  - The JSON writer takes the station and episode `id` and `url` from the one path function (`id` `["frontiersmart","radio",<id>]`, the Radio-Browser ID as a plain string, the episode ID as text).
+  - The emulator: the XML and JSON fakes answer the new paths. A JSON station is requested by the path of its `id`, its play by `/play`, and an episode by its `url`. A new check: the `url` of every station and episode is the path of its `id` (`checks_json.go`). `searchValue` is gone.
+  - Golden files: 97 files (100 before), regenerated with `-update` after the diff was read (see below). The golden test masks the random GUI-Code also in lower case, where the JSON start page uses it in an ID.
+- Decisions:
+  - Generated code for the radio protocols is removed (`api.gen.go` of both, and their `go:generate` lines). Reverted in the section "Generated radio routes" below. The radio routes are few and fixed by the firmware, so the generator added nothing. AGENTS.md's spec-first rule with `oapi-codegen` stays for the JSON API under `/api/`. The generator could not be run in this sandbox (the module proxy failed its TLS check), so the radio packages could not be regenerated here either.
+  - Chosen while building, not in the owner's list (each can be changed in the code):
+    - A category path with an unknown `type` answers the start page.
+    - An XML search always records the item as played (Recent). The XML radio sends no `play` flag and plays by search. Before, a search without `play` did not record it.
+    - An episode kept the ID text as it was sent (`01002X1`), with the zeros. The follow-up section at the end changed this: the episode is always the canonical number form (`1002X1`). A station ID is the canonical item ID.
+    - A podcast ID that is unknown lists nothing, as before.
+    - Own streams off: `/xml/own-streams` and `/frontiersmart/own-streams` answer the legacy "No Stream Items found" message.
+  - The XML Dir links are plain paths (`/xml/stations`). The radio appends its `mac` itself. The fallback for a radio that always writes `&mac=` is not built (see Radio-Routes.md).
+- Bugs found and fixed while building:
+  - The stream and logo links of the Radio-API lost the `radio_token` in the first version of the core (`Text.Token` was not set). The emulator walk (`TestEmulatorWalkPasses`) showed it as a 401 on the logo. Restored in `Answer` with `tokenQuery`.
+  - The golden start page for JSON had a random GUI-Code in an ID (lower case), so the golden test failed on each run. Masked now.
+- Golden diff, reviewed before `-update` (old and new files compared with the URLs taken out):
+  - URLs only, in every file: the legacy `list?tid=…`, `radio-browser?by=…&term=…`, `recent`, `?go=initial`, `?sSearchtype=…&Search=…` and `&play` forms became the new paths.
+  - Dropped cases, because their paths are gone or they are the same request in the new form: the `list` cases without `tid`, with an unknown `tid`, and with a category by name; the `&play` search cases (replaced by `/play` on JSON and by the search on XML); the `by=none` and bogus-menu cases. New cases: categories by ID (stations, podcasts, favorites, unknown, bad type, empty ID), the own streams, unknown paths, the old root search (answers the index), the escaped term `a%2Fb`, the search with the wrong type and the empty search, a zero-padded episode (kept), and Recent for an XML search.
+  - Content changes beyond the URLs: the JSON `id` of a station or episode is now `["frontiersmart","radio",<id>]` (the bare number, or the bare 32 hex Radio-Browser ID), not the query string; the XML search records a play, so `xml-recent` and `json-recent` list the station `Share` (1004 and 1009 in the golden runs). The Recent count of the XML start page follows.
+  - No change in the item data, the IDs, the logos, the stream routes, the messages or the Radio-Browser answers beyond their paths.
+- Checks:
+  - `go vet ./...`, `gofmt`, `go test ./...` and `go test -tags minimal ./...` pass.
+  - The adapter tests (`xmlapi`, `jsonapi`) use a fake Radio-Browser (`browser.DefaultURL`), so no test leaves the machine. They cover the routes, the Search.asp suffix in any case, the plain Dir links, the mismatched prefix, the escaped term, the old forms, and the 401 without identity.
+  - `internal/radioapi` builder tests cover the paths, the pagination, the escaped terms, the message for an invalid browse and an unknown category, the own streams, and the last-browse link.
+- Open:
+  - The checks with a real radio (Radio-Routes.md, last section). The XML radio's form of the appended parameter on a bare link is the one to look at first. Step 12 stays open until they are done.
+  - Presets and favorites with the old paths stop working; the owner accepted this.
+
+## Generated radio routes (after step 12)
+
+The owner asked for `go:generate` with oapi-codegen for all APIs, so the radio protocols are generated again, as the JSON API is. This reverts the removal in the step 12 section above.
+
+- Built:
+  - `radio-xml.yaml` and `radio-json.yaml` describe the routes as built (operation IDs, path and query parameters). `api.gen.go` of both is generated from them with `oapi-codegen` v2.9.0, `-generate types,std-http-server`, the same flags as `internal/api`. Each `api.go` has the `go:generate` line.
+  - `api.go` of each protocol implements the generated `ServerInterface` (one method per operation) and calls the core. The search of the XML radio is in the spec as `/setupapp/{vendor}/asp/BrowseXML/Search.asp` (changed in the follow-up section at the end); the catch-all answers any path that ends in `Search.asp` and the start page for the rest.
+  - JSON: the index is the exact path `/`. The generated router would register `GET /` as a catch-all, so its base router registers it as `GET /{$}` (`exactRoot` in `api.go`). The start page is the catch-all.
+  - Query values that the legacy answers depend on are strings in the spec: `offset` (not a number is 0), `sSearchtype`, `type`, `mac`, `dlang`. The generated binding therefore cannot answer 400 on them, as the legacy app does not.
+  - The AGENTS.md line on spec-first now covers every API.
+- Checks:
+  - The generated files are reproducible: regenerating from the specs with the same generator gives the committed files (the header of the generated files says `v2.9.0`).
+  - All tests pass with the generated routing and without changing the golden files, so the answers are the same.
+- How it was generated here: `go run ...@v2.9.0` needs the module proxy, which the sandbox does not reach. The generator was built from the copy of v2.9.0 in the module cache (`go build` in that directory with `GOPROXY=off`) and run with the same arguments as the `go:generate` lines. The version line in the header was then set to `v2.9.0` by hand, because the built binary reports `(devel)`. On a machine with network access, `go generate ./internal/radioapi/...` gives the same result; check with `git diff` that only the header differs, if anything.
+- Corrections to earlier sections (the statements were wrong):
+  - Zero-padded IDs: the legacy router does not accept them. Its episode regex is `^(3\d\d\d)X(\d+)$` and its station regex is `^(1|2)\d\d\d$`, so `01002X1` and `01000` answer "No item found for this ID!". The earlier sections said the legacy app keeps the zeros; that was a misreading of the legacy code, and the comment on the test was wrong.
+  - The Go app reads zero-padded IDs as numbers (as the old Go code did too): `01002X1`, `1002X01` and `1002X1` are the same episode, episode 1 of podcast 1002. This differs from the legacy app, and the owner decided to keep it (see the follow-up section at the end).
+
+## Follow-up to the generated radio routes (after step 12)
+
+Three requests from the owner, all in the radio specs and the episode IDs.
+
+- Built:
+  - Zero-padded episode IDs are numbers, and the answer is always the canonical form. `01002X1`, `1002X01` and `1002X1` are the same episode, and it is shown and linked as `1002X1`. The owner decided this; the legacy app's "No item found" for padded IDs is not copied. In `model.go` the `EpisodeText` field is gone; `build.go` builds the episode's `id`, page and stream link from the numbers. A station ID is already canonical.
+  - The XML search is in the spec as `/setupapp/{vendor}/asp/BrowseXML/Search.asp`. `{vendor}` is a path parameter of type string that the server does not read. The generated `RadioSearch` takes it as `vendor PathVendor`; `api.go` ignores it. The login regex in `internal/radioserver` already accepts any vendor name.
+  - The identity is in the specs as security schemes. XML: `mac` as an API key in the query, a global requirement; the `Mac` parameter is gone from its operations. JSON: `rid` as an API key in the `Authorization` header, a global requirement. The header value is base64 of `RID:token` with no scheme word, so the scheme is not `http: basic`, which expects `Basic ` in front. The legacy app reads the whole value as base64 (strict decode), takes the part before `:`, and validates it. The server code is unchanged: it still reads the identity itself, and the generated code does not check the schemes.
+- Changed in tests and goldens:
+  - `TestZeroPaddedEpisodeIsTheCanonicalEpisode` (`internal/radioserver/server_test.go`): a padded `00<show>X01` gives the stream link `<show>X1` and the padded text is not in the answer.
+  - The golden files for the padded episode changed (XML `ShowEpisodeID` `1002X1`; JSON `id` `1007X1`, `url` and `play` with `1007X1`). A diff against the previous goldens showed no other change. Golden test: `-update` run once, reviewed.
+  - The XML search test (`internal/radioapi/xmlapi/handler_test.go`) now also sends a second vendor (`medion2`) and gets the same station.
+- Checks:
+  - `gofmt -l internal cmd` is empty; `go vet ./...` and `go test -count=1 ./...` pass; `go test -count=1 -tags minimal ./...` passes.
+  - Both `api.gen.go` files regenerate exactly from the current specs with the same generator (the built v2.9.0 copy, with the header line set to `v2.9.0`), so `go generate` gives the committed files.
+- Open:
+  - The real-radio check for the `mac` form (`?mac=` or `&mac=` on a bare link) is still open; see Radio-Routes.md.
+  - Whether the server should also accept a `Basic ` prefix on the JSON header: a behaviour change, not made. The owner has not asked for it.

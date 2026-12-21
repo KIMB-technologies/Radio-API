@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 )
 
@@ -73,7 +72,7 @@ func (s *Session) jsonListing(ctx context.Context, rawURL, fallback string, root
 }
 
 // jsonItems maps the entries of a list to items. A directory, a service and an episode are followed by their
-// url. A station is not: the radio requests the path built from its id chain (see jsonPath).
+// url. A station is requested by the path built from its id chain (see jsonPath), which is its url too.
 func jsonItems(base string, a jsonAnswer) []Item {
 	var items []Item
 	for _, e := range a.Entries {
@@ -85,28 +84,19 @@ func jsonItems(base string, a jsonAnswer) []Item {
 			items = append(items, Item{Type: "Dir", Fields: fields("Title", e.Title, "UrlDir", e.URL)})
 		case "radio":
 			items = append(items, Item{Type: "Station", Fields: fields(
-				"Title", e.Title, "StationId", searchValue(e.ID[2]), "Path", jsonPath(base, e.ID))})
+				"Title", e.Title, "StationId", e.ID[2], "Path", jsonPath(base, e.ID))})
 		case "episode":
-			// the docs say the radio follows the url of an episode (not verified with a radio), unlike a station
 			items = append(items, Item{Type: "ShowEpisode", Fields: fields(
-				"Title", e.Title, "ShowEpisodeID", searchValue(e.ID[2]), "Path", e.URL)})
+				"Title", e.Title, "ShowEpisodeID", e.ID[2], "Path", e.URL)})
 		}
 	}
 	return items
 }
 
-// jsonPath is the URL the radio requests for a station: its id chain joined with "/", as the docs describe
-// (frontiersmart/radio/?sSearchtype=3&Search=1000). The query stays as it is in the id, so the string is
-// built by concatenation, not with url.JoinPath, which would escape the "?". An episode is not requested
-// this way: the docs say the radio follows its url.
+// jsonPath is the URL the radio requests for a station: its id chain joined with "/" (frontiersmart/radio/1000),
+// as the radio does it. An episode is followed by its url, which is the same path (checked with the entries).
 func jsonPath(base string, id []string) string {
 	return base + "/" + strings.Join(id, "/")
-}
-
-// searchValue returns the Search parameter of a query part of an id ("?sSearchtype=3&Search=1000").
-func searchValue(part string) string {
-	q, _ := url.ParseQuery(strings.TrimPrefix(part, "?"))
-	return q.Get("Search")
 }
 
 // fields makes fields from name, value pairs.

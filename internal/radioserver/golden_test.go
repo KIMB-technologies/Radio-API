@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ const jazzStation = "0123456789abcdef0123456789abcdef"
 
 // goldenIDs are the IDs of the items a radio of the golden test holds.
 type goldenIDs struct {
-	station, proxied, podcast, nc int
+	category, station, proxied, podcast, nc int
 }
 
 // populate gives rd the content of the golden test: a favorite category, two stations, a podcast with a
@@ -68,70 +69,83 @@ func populate(t *testing.T, f *fixture, rd store.Radio) goldenIDs {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return goldenIDs{station: station.ID, podcast: podcast.ID, proxied: proxied.ID, nc: nc.ID}
+	return goldenIDs{category: cat.ID, station: station.ID, podcast: podcast.ID, proxied: proxied.ID, nc: nc.ID}
 }
 
 // goldenRequest is one request of the golden test. Requests run in order: plays change the recent list and
-// the unread state that later requests show.
+// the unread state that later requests show. An empty path is a request the radio does not make.
 type goldenRequest struct {
 	name string
-	path string
-	de   bool // German texts
+	xml  string // path of an XML radio (its mac is added to the query)
+	json string // path of a JSON radio (its RID is in the Authorization header)
+	de   bool   // German texts
 }
 
 // goldenRequests returns the requests for the IDs of one radio.
 func goldenRequests(g goldenIDs) []goldenRequest {
+	cat := g.category
+	station := strconv.Itoa(g.station)
+	podcast := strconv.Itoa(g.podcast)
+	proxied := strconv.Itoa(g.proxied)
+	nc := strconv.Itoa(g.nc)
+	// the search of an XML radio: the station or episode by its ID, as the firmware asks for it
+	search := func(kind, id string) string {
+		return "/xml/Search.asp?sSearchtype=" + kind + "&Search=" + id
+	}
 	return []goldenRequest{
-		{"root-de", "/", true},
-		{"root-en", "/", false},
-		{"list-stations", "/list?tid=1", false},
-		{"list-podcasts-de", "/list?tid=3", true},
-		{"list-category", "/list?tid=1&cat=Jazz", false},
-		{"list-category-alone", "/list?cat=Jazz", false},
-		{"list-unknown-tid", "/list?tid=9", false},
-		{"podcast-episodes", fmt.Sprintf("/list?tid=3&id=%d", g.podcast), false},
-		{"podcast-proxied", fmt.Sprintf("/list?tid=3&id=%d", g.proxied), false},
-		{"podcast-unknown", "/list?tid=3&id=999999", false},
-		{"station-info", fmt.Sprintf("/?sSearchtype=3&Search=%d", g.station), false},
-		{"station-play", fmt.Sprintf("/?sSearchtype=3&Search=%d&play", g.station), false},
-		{"episode-info", fmt.Sprintf("/?sSearchtype=3&Search=%dX2", g.podcast), false},
-		{"episode-play", fmt.Sprintf("/?sSearchtype=5&Search=%dX1&play", g.podcast), false},
-		{"podcast-after-play", fmt.Sprintf("/list?tid=3&id=%d", g.podcast), false},
-		{"search-missing-station", "/?sSearchtype=3&Search=999999", false},
-		{"search-error", "/?sSearchtype=3&Search=zzz", false},
-		{"nc-station", fmt.Sprintf("/?sSearchtype=3&Search=%d", g.nc), false},
-		{"browse-overview", "/radio-browser?by=none&term=none", false},
-		{"browse-menu-countries-de", "/radio-browser?by=countries&term=none", true},
-		{"browse-states", "/radio-browser?by=countries&term=Germany", false},
-		{"browse-tags", "/radio-browser?by=tags&term=jazz", false},
-		{"browse-tags-page2", "/radio-browser?by=tags&term=jazz&offset=50", false},
-		{"browse-topclick", "/radio-browser?by=topclick&term=none", false},
-		{"browse-country-all", "/radio-browser?by=country-all&term=Germany", false},
-		{"browse-invalid", "/radio-browser?by=bogus&term=x", false},
-		{"browse-play-by-id", "/?sSearchtype=3&Search=" + jazzStation + "&play", false},
-		{"recent", "/recent", false},
-		{"recent-de", "/recent", true},
-		{"list-no-tid", "/list", false},
-		{"list-empty-category", "/list?tid=1&cat=", false},
-		{"list-empty-category-alone", "/list?cat=", false},
-		{"list-podcasts-in-category", "/list?tid=3&cat=Jazz", false},
-		{"list-all-category", "/list?cat=Jazz&tid=", false},
-		{"podcast-proxied-after-play", fmt.Sprintf("/list?tid=3&id=%d", g.proxied), false},
-		{"episode-play-proxied", fmt.Sprintf("/?sSearchtype=5&Search=%dX2&play", g.proxied), false},
-		{"episode-play-unknown", fmt.Sprintf("/?sSearchtype=3&Search=%dX9&play", g.podcast), false},
-		{"episode-number-zero", fmt.Sprintf("/?sSearchtype=3&Search=%dX0", g.podcast), false},
-		{"station-play-nc", fmt.Sprintf("/?sSearchtype=3&Search=%d&play", g.nc), false},
-		{"browse-menu-invalid", "/radio-browser?by=bogus&term=none", false},
-		{"browse-menu-topvote", "/radio-browser?by=topvote&term=none", false},
-		{"browse-countries-page2", "/radio-browser?by=countries&term=none&offset=50", false},
-		{"browse-states-page2", "/radio-browser?by=countries&term=Germany&offset=50", false},
-		{"browse-country-all-page2", "/radio-browser?by=country-all&term=Germany&offset=50", false},
-		{"browse-bad-offset", "/radio-browser?by=tags&term=jazz&offset=abc", false},
-		{"browse-play-after-browse", "/?sSearchtype=3&Search=" + jazzStation + "&play", false},
-		{"browse-upstream-tags", "/radio-browser?by=tags&term=broken", false},
-		{"browse-upstream-states", "/radio-browser?by=countries&term=Broken", false},
-		{"browse-upstream-country-all", "/radio-browser?by=country-all&term=Broken", false},
-		{"episode-play-zero-padded", fmt.Sprintf("/?sSearchtype=3&Search=0%dX1&play", g.podcast), false},
+		{name: "root-de", xml: "/xml", json: "/", de: true},
+		{name: "root-en", xml: "/xml", json: "/"},
+		{name: "start", json: "/frontiersmart"},
+		{name: "start-de", json: "/frontiersmart", de: true},
+		{name: "list-stations", xml: "/xml/stations", json: "/frontiersmart/stations"},
+		{name: "list-podcasts-de", xml: "/xml/podcasts", json: "/frontiersmart/podcasts", de: true},
+		{name: "category-stations", xml: "/xml/category/" + strconv.Itoa(cat) + "?type=station", json: "/frontiersmart/category/" + strconv.Itoa(cat) + "?type=station"},
+		{name: "category-podcasts", xml: "/xml/category/" + strconv.Itoa(cat) + "?type=podcast", json: "/frontiersmart/category/" + strconv.Itoa(cat) + "?type=podcast"},
+		{name: "category-favorites", xml: "/xml/category/" + strconv.Itoa(cat), json: "/frontiersmart/category/" + strconv.Itoa(cat)},
+		{name: "category-unknown", xml: "/xml/category/999999?type=station", json: "/frontiersmart/category/999999?type=station"},
+		{name: "category-bad-type", xml: "/xml/category/" + strconv.Itoa(cat) + "?type=bogus", json: "/frontiersmart/category/" + strconv.Itoa(cat) + "?type=bogus"},
+		{name: "podcast-episodes", xml: "/xml/podcast/" + podcast, json: "/frontiersmart/podcast/" + podcast},
+		{name: "podcast-proxied", xml: "/xml/podcast/" + proxied, json: "/frontiersmart/podcast/" + proxied},
+		{name: "podcast-unknown", xml: "/xml/podcast/999999", json: "/frontiersmart/podcast/999999"},
+		{name: "station-info", xml: search("3", station), json: "/frontiersmart/radio/" + station},
+		{name: "station-play", json: "/frontiersmart/radio/" + station + "/play"},
+		{name: "episode-info", xml: search("5", podcast+"X2"), json: "/frontiersmart/episode/" + podcast + "X2"},
+		{name: "episode-play", json: "/frontiersmart/episode/" + podcast + "X1/play"},
+		{name: "podcast-after-play", xml: "/xml/podcast/" + podcast, json: "/frontiersmart/podcast/" + podcast},
+		{name: "search-missing-station", xml: search("3", "999999"), json: "/frontiersmart/radio/999999"},
+		{name: "search-error", xml: search("3", "zzz"), json: "/frontiersmart/radio/zzz"},
+		{name: "search-empty", xml: search("3", "0")},
+		{name: "search-wrong-type", xml: search("4", station)},
+		{name: "nc-station", xml: search("3", nc), json: "/frontiersmart/radio/" + nc},
+		{name: "nc-station-play", json: "/frontiersmart/radio/" + nc + "/play"},
+		{name: "browse-overview", xml: "/xml/radio-browser", json: "/frontiersmart/radio-browser"},
+		{name: "browse-menu-countries-de", xml: "/xml/radio-browser/countries", json: "/frontiersmart/radio-browser/countries", de: true},
+		{name: "browse-states", xml: "/xml/radio-browser/countries/Germany", json: "/frontiersmart/radio-browser/countries/Germany"},
+		{name: "browse-tags", xml: "/xml/radio-browser/tags/jazz", json: "/frontiersmart/radio-browser/tags/jazz"},
+		{name: "browse-tags-page2", xml: "/xml/radio-browser/tags/jazz?offset=50", json: "/frontiersmart/radio-browser/tags/jazz?offset=50"},
+		{name: "browse-topclick", xml: "/xml/radio-browser/topclick", json: "/frontiersmart/radio-browser/topclick"},
+		{name: "browse-country-all", xml: "/xml/radio-browser/country-all/Germany", json: "/frontiersmart/radio-browser/country-all/Germany"},
+		{name: "browse-invalid", xml: "/xml/radio-browser/bogus/x", json: "/frontiersmart/radio-browser/bogus/x"},
+		{name: "browse-term-escaped", xml: "/xml/radio-browser/tags/a%2Fb", json: "/frontiersmart/radio-browser/tags/a%2Fb"},
+		{name: "browse-play-by-id", xml: search("3", jazzStation), json: "/frontiersmart/radio/" + jazzStation + "/play"},
+		{name: "browse-station-info", json: "/frontiersmart/radio/" + jazzStation},
+		{name: "recent", xml: "/xml/recent", json: "/frontiersmart/recent"},
+		{name: "recent-de", xml: "/xml/recent", json: "/frontiersmart/recent", de: true},
+		{name: "own-streams", xml: "/xml/own-streams", json: "/frontiersmart/own-streams"},
+		{name: "category-empty-id", xml: "/xml/category/", json: "/frontiersmart/category/"},
+		{name: "browse-countries-page2", xml: "/xml/radio-browser/countries?offset=50", json: "/frontiersmart/radio-browser/countries?offset=50"},
+		{name: "browse-states-page2", xml: "/xml/radio-browser/countries/Germany?offset=50", json: "/frontiersmart/radio-browser/countries/Germany?offset=50"},
+		{name: "browse-country-all-page2", xml: "/xml/radio-browser/country-all/Germany?offset=50", json: "/frontiersmart/radio-browser/country-all/Germany?offset=50"},
+		{name: "browse-bad-offset", xml: "/xml/radio-browser/tags/jazz?offset=abc", json: "/frontiersmart/radio-browser/tags/jazz?offset=abc"},
+		{name: "browse-upstream-tags", xml: "/xml/radio-browser/tags/broken", json: "/frontiersmart/radio-browser/tags/broken"},
+		{name: "browse-upstream-states", xml: "/xml/radio-browser/countries/Broken", json: "/frontiersmart/radio-browser/countries/Broken"},
+		{name: "browse-upstream-country-all", xml: "/xml/radio-browser/country-all/Broken", json: "/frontiersmart/radio-browser/country-all/Broken"},
+		{name: "episode-play-proxied", json: "/frontiersmart/episode/" + proxied + "X2/play"},
+		{name: "episode-unknown", xml: search("5", podcast+"X9"), json: "/frontiersmart/episode/" + podcast + "X9"},
+		{name: "episode-number-zero", xml: search("5", podcast+"X0"), json: "/frontiersmart/episode/" + podcast + "X0"},
+		{name: "episode-zero-padded", xml: search("5", "0"+podcast+"X1"), json: "/frontiersmart/episode/0" + podcast + "X1"},
+		{name: "unknown-path", xml: "/xml/nothing-here", json: "/frontiersmart/nothing-here"},
+		{name: "old-root-search", xml: "/?sSearchtype=3&Search=" + station, json: "/?sSearchtype=3&Search=" + station},
 	}
 }
 
@@ -158,7 +172,13 @@ func TestLegacyOutputGolden(t *testing.T) {
 	for _, r := range radios {
 		g := populate(t, f, r.rd)
 		for _, req := range goldenRequests(g) {
-			path := req.path
+			path := req.json
+			if r.header == nil {
+				path = req.xml
+			}
+			if path == "" {
+				continue
+			}
 			header := map[string]string{}
 			for k, v := range r.header {
 				header[k] = v
@@ -179,6 +199,8 @@ func TestLegacyOutputGolden(t *testing.T) {
 			// files name them fixed.
 			body := strings.ReplaceAll(rec.Body.String(), f.host.URL, "http://host.test")
 			body = strings.ReplaceAll(body, r.rd.Code, "GUI-CODE")
+			// the JSON start page names the code in lower case in an ID ("guicode" and the code)
+			body = strings.ReplaceAll(body, strings.ToLower(r.rd.Code), "gui-code")
 			body = strings.ReplaceAll(body, r.rd.RadioToken, "RADIO-TOKEN")
 			if !images.Available {
 				// The minimal build has no image route: an entry without a logo gets the default image, as the

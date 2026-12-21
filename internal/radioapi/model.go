@@ -21,7 +21,7 @@ const (
 	KindEpisode
 )
 
-// Status tells how much a station or episode is shown (legacy OutputPlayStatus).
+// Status tells how much a station or episode is shown: listed, selected, or selected to play.
 type Status int
 
 const (
@@ -35,16 +35,24 @@ type Entry struct {
 	Kind   Kind
 	Status Status
 
-	// Key is the sort key of the service view (see service.Entry); the legacy order is kept by Page.finish.
+	// Key is the sort key of the service view (see service.Entry); the order is kept by Page.finish.
 	Key string
 
 	ID        string // station (numeric item ID or 32 hex Radio-Browser ID) or podcast (numeric item ID)
-	PodcastID string // episode: podcast item ID, as the request gave it
-	EpisodeID int    // episode: 1-based episode number
+	PodcastID string // episode: podcast item ID
+	EpisodeID int    // episode: 1-based episode number; 0 for an own stream that is not live (its ID is PodcastID)
 
-	Name    string // directory, station or podcast name; for episodes the podcast name
-	Title   string // episode title
-	URL     string
+	Name  string // directory, station or podcast name; for episodes the podcast name
+	Title string // episode title
+
+	// URL is the page a directory opens, or the stream of a station or an episode (its audio, or a link the
+	// radio resolves).
+	URL string
+	// Page is the page of a station or an episode: its details. Its protocol link is built by the Format.
+	Page string
+	// Play is the page that plays a station or an episode (the stream link of the JSON protocol).
+	Play string
+
 	Desc    string
 	Logo    service.Image
 	Top     bool   // episode is unread
@@ -61,21 +69,15 @@ func (e Entry) EpisodeKey() string {
 	return e.PodcastID + "X" + strconv.Itoa(e.EpisodeID)
 }
 
-// Page is the answer to one request, before a format writer turns it into
-// XML or JSON.
+// Page is the answer to one request, before a format writer turns it into XML or JSON.
 type Page struct {
 	Text  Text
 	Prev  string // URL of the previous page, empty for none
 	Self  string // URL of this page
 	Title string // title of this page, used for the id of the JSON API
-	Index bool   // JSON airable index (only for the empty path of the JSON API)
+	Index bool   // JSON airable index (only for the root of the JSON API)
 
 	Entries []Entry
-}
-
-// newPage returns the default page of a request: index title, own URL.
-func newPage(t Text) Page {
-	return Page{Text: t, Self: t.URL("?go=initial"), Title: "Index"}
 }
 
 // add appends an entry to the page.

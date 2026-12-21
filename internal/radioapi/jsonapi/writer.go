@@ -132,29 +132,26 @@ func entryPart(t radioapi.Text, e radioapi.Entry) part {
 	}}
 }
 
-// stationPart returns a station: listed as a directory (Info), or as a radio
-// (Full) or a redirect to the stream (Play).
+// stationPart returns a station: listed as a directory (Info), or as a radio (Full) or a redirect to the
+// stream (Play). The page of the station is the path of its id chain, so the radio finds it by the id.
 func stationPart(t radioapi.Text, e radioapi.Entry) part {
-	query := "?sSearchtype=3&Search=" + e.ID
-	idChain := []any{"frontiersmart", "radio", query}
 	title := t.Clean(e.Name, true)
-	link := t.CleanURL(t.URL(query), true)
 	cover := images(t, e.Logo)
 
 	if e.Status == radioapi.StatusInfo {
 		return part{typ: "directory", inEntries: true, value: object{
-			{"id", idChain},
+			{"id", []any{"frontiersmart", "radio", idValue(e.ID)}},
 			{"title", title},
-			{"url", link},
+			{"url", t.CleanURL(e.Page, true)},
 			{"images", cover},
 		}}
 	}
 	content := object{
 		{"title", title},
-		{"url", link},
+		{"url", t.CleanURL(e.Page, true)},
 		{"description", t.Clean(e.Desc, false)},
 		{"images", cover},
-		{"streams", streams(t, query+"&play")},
+		{"streams", streams(t, e.Play)},
 	}
 	if e.Status == radioapi.StatusPlay {
 		return part{typ: "redirect", id: idValue(e.ID), value: object{
@@ -166,20 +163,19 @@ func stationPart(t radioapi.Text, e radioapi.Entry) part {
 	return part{typ: "radio", id: idValue(e.ID), value: content}
 }
 
-// episodePart returns an episode: listed as a feed item (Info), or as the
-// episode (Full) or a redirect to the audio (Play).
+// episodePart returns an episode: listed as a feed item (Info), or as the episode (Full) or a redirect to the
+// audio (Play). Its page is the path of its id chain, as for stations.
 func episodePart(t radioapi.Text, e radioapi.Entry) part {
 	fullID := e.EpisodeKey()
-	query := "?sSearchtype=5&Search=" + fullID
 	content := object{
 		{"title", t.Clean(e.Title, true)},
-		{"url", t.CleanURL(t.URL(query), true)},
+		{"url", t.CleanURL(e.Page, true)},
 		{"description", t.Clean(e.Desc, false)},
 		{"images", images(t, e.Logo)},
-		{"streams", streams(t, query+"&play")},
+		{"streams", streams(t, e.Play)},
 	}
 	if e.Status == radioapi.StatusInfo {
-		value := append(object{{"id", []any{"frontiersmart", "episode", query}}}, content...)
+		value := append(object{{"id", []any{"frontiersmart", "episode", idValue(fullID)}}}, content...)
 		return part{typ: "feed", id: idValue(e.PodcastID), inEntries: true, value: value}
 	}
 	if e.Status == radioapi.StatusPlay {
@@ -201,10 +197,10 @@ func images(t radioapi.Text, logo service.Image) []any {
 	}}
 }
 
-// streams is the one MP3 stream at the given query of the radio.
-func streams(t radioapi.Text, query string) []any {
+// streams is the one MP3 stream of an item: its play link.
+func streams(t radioapi.Text, play string) []any {
 	return []any{object{
-		{"url", t.CleanURL(t.URL(query), true)},
+		{"url", t.CleanURL(play, true)},
 		{"codec", codec()},
 		{"reliability", 1},
 	}}

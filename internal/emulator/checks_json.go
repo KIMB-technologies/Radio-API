@@ -1,6 +1,7 @@
 package emulator
 
 import (
+	"net/url"
 	"strings"
 )
 
@@ -83,8 +84,16 @@ func checkJSONEntries(t Target, a jsonAnswer) []Finding {
 		if e.Title == "" {
 			fs = append(fs, errf("entry of type %s has no title", e.ID[1]))
 		}
+		if e.ID[1] == "radio" || e.ID[1] == "episode" {
+			// the radio requests a station and an episode by the path of their id (and by their url, which is the
+			// same path): a url that is not that path would send the radio elsewhere
+			if e.URL != "" && urlPath(e.URL) != "/"+joinID(e.ID) {
+				fs = append(fs, errf("%q has the url %s, but the radio requests the path of its id, /%s", e.Title, e.URL, joinID(e.ID)))
+			}
+			continue
+		}
 		if e.ID[1] != "directory" && e.ID[1] != "service" {
-			continue // the radio builds the URL of these from the id, not from url
+			continue
 		}
 		if e.URL == "" {
 			fs = append(fs, errf("%q has no url, the radio follows it", e.Title))
@@ -145,6 +154,15 @@ func sameIDs(id []string, parts ...string) bool {
 		}
 	}
 	return true
+}
+
+// urlPath returns the path of a URL, or the text itself if it does not parse.
+func urlPath(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	return u.Path
 }
 
 // joinID shows an id chain the way the radio joins it, with "/".
