@@ -479,3 +479,16 @@ Request from the owner: mark the item fields that a kind or type does not use, i
   - `gofmt -l internal cmd` is empty and `go build ./...` passes. `api.gen.go` was regenerated with the pinned oapi-codegen v2.9.0 (built from the module cache) and only the comments of the item structs changed; the header says `v2.9.0`.
   - `go test` passes for `web`, `i18n`, `store` and `server`. Not run in a browser: the new notes and disabled fields in `app.js` are untested in the UI.
   - Before the owner's fixes, three tests failed in the working tree, not because of this change: `TestLegacyOutputGolden` (the uncommitted `writer.go` added `images` to podcast directories), `TestOwnStreamsListingAndTheRoot` and `TestOwnStreamsInTheViews` (the own stream ordering in `own_streams.go`). After the owner's fixes, `go test ./...` and `go test -tags minimal ./...` both pass.
+
+## Package layout (after the item fields)
+
+The owner moved the packages in two commits (`6c1e799`, `2ac0738`). The docs follow the new layout.
+
+- Built, moves only, no logic change:
+  - `internal/media/` holds the media sources: `podcast`, `browser`, `images`, `music`, `ownstreams` and `proxy`. `media/play.go` (package `media`) has `Stream` and `Play`, the answer of a play request.
+  - `internal/utils/` holds `auth`, `cache`, `natural` and `outbound`.
+  - `internal/playback` is gone. The `Tracker` (the listening state) and `Window` are in `internal/service/playback.go`, next to the service's play decisions (`PlayItem`, `FinalURL`). The answer of a play request is `media.Play`.
+  - `internal/media` and `internal/utils` do not import the service or an adapter. `media/browser` imports `store`, which is below both.
+- Code comments that named the old packages (`playback.Stream`, the floating package comment in `service/playback.go`) now name the new ones.
+- Architecture.md, Development.md and Radio-Views.md name the new paths. Older History entries keep the paths they had when they were written.
+- Checks: `gofmt -l internal cmd` is empty, `go build ./...` and `go vet ./internal/service/` pass, and `go test ./...` and `go test -tags minimal ./...` pass after the comment and doc edits.

@@ -141,7 +141,7 @@ There is no POST. Recent and the unread state change only in these cases:
 - `GET .../radio/station/{stationId}` puts the station at the front of Recent. A Radio-Browser station also records the last stream and counts the click at Radio-Browser, as the legacy station play does.
 - `GET .../radio/episodes/{episodeId}` sets the listening state: the episode is marked read, its podcast goes to the front of Recent, and the episode of the same podcast that was started before goes back to unread, if its window is still open.
 - `GET .../radio/podcast/{podcastId}` sets the started episode of that podcast back to unread, if its window is still open, as the legacy episode list does.
-- The window is 2 minutes (`playback.Window`). It is kept in memory, so a restart ends all windows.
+- The window is 2 minutes (`service.Window`). It is kept in memory, so a restart ends all windows.
 - The web app changes the unread state with `PUT /api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished`, where `episodeId` is the episode number `n`. Last streams cannot be edited.
 - Fetching a stream (the stream route or a direct URL) changes nothing.
 

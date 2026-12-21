@@ -13,14 +13,18 @@ internal/radioapi     Radio-API core: builds the pages (paths, previous pages, m
   xmlapi, jsonapi     the two Radio-API protocols: spec, generated code, handler, writer
 internal/web          Web UI (/app/): templates and static files; it only calls the JSON API
         |
-internal/service      all radio tasks: views, items, categories, podcasts, playback, Radio-Browser, play decisions
+internal/service      all radio tasks: views, items, categories, podcasts, listening state, Radio-Browser, play decisions
         |
-internal/store, podcast, browser, playback, proxy, outbound, cache, access, auth, config, i18n
+internal/media        podcast feeds, browser (Radio-Browser), images, music (Nextcloud), ownstreams, proxy, play
+internal/utils        auth, cache, natural, outbound
+        |
+internal/store, access, config, i18n
 ```
 
 - `cmd/radio-api` creates the shared dependencies once and passes them on: the store, the outbound HTTP client, the podcast loader, the Radio-Browser client, the playback tracker and the service. All adapters use the same instances, so the caches and the listening state are shared.
 - The service knows nothing about HTTP or wire formats. It gets an already authenticated user or radio, and returns Go types and errors.
 - Logic that more than one adapter needs belongs in the service.
+- `internal/media` holds the media sources and what is done with their audio and images; `internal/utils` holds the small helpers that know nothing of radios. Neither imports the service or an adapter.
 - A new radio API needs only a new adapter on top of the service. An adapter whose navigation differs can skip `radioapi` and call the service directly.
 
 ## Radio views
@@ -58,7 +62,7 @@ The Radio-API core (`internal/radioapi`) turns the views into pages: the paths o
 
 - `streamId` is a station (its ID, from 1000), an own stream (its ID, 1 to 999, see [Own streams](#own-streams)), an episode `<podcast ID>X<n>`, or the 32 hex digits of a Radio-Browser station.
 - Authentication: the `radio_token` of the radio, in the query, which must belong to radio `{id}`; with it no other token is read. Or a token (`Authorization: Bearer`, or the login cookie) of the owner of the radio or of an admin. A token that is unknown or malformed is 401 and creates nothing; the token of another radio is 404. Other query parameters, such as the `mac` an XML radio adds, are ignored.
-- The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`playback.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is redirected to its own route (see [Nextcloud stations](#nextcloud-stations)).
+- The decision is in the service (`StreamOf`), from the item: a proxied item is streamed by the server (`media.Play`), an episode with a final URL is followed to its address, any other item gets a redirect (302) to its URL. A Nextcloud station is redirected to its own route (see [Nextcloud stations](#nextcloud-stations)).
 - Fetching a stream changes nothing: no Recent entry, no listening state, no Radio-Browser click.
 - Errors are JSON, as on the rest of `/api/`. An upstream that cannot be reached is 502 (nothing is sent before that).
 - The utilities of all radios live under `/api/radios/{id}/utils/`; the image route is done too (see [Logos and the image cache](#logos-and-the-image-cache)), the Nextcloud route (`m3u.php`) is there too (see [Nextcloud stations](#nextcloud-stations)).
@@ -69,7 +73,7 @@ The Radio-API core (`internal/radioapi`) turns the views into pages: the paths o
 
 - Authentication: as for the stream route (the `radio_token` of the radio, or the token of its owner or an admin). `streamId` is the station ID. An episode or a Radio-Browser UUID is 400, another station 404.
 - Files: the share is listed through the podcast loader (`KindNextcloud`), which uses the download links of Nextcloud 31 and later. `LEGACY_NEXTCLOUD` is not read. Only `.mp3` and `.aac` files with a known size are played. A stream has one format, the one of most of the files (MP3 on a tie); the other files are left out.
-- Layout (`internal/music`): the files are shuffled and laid out at their own sizes, one pass after another. The pass is repeated as often as fits under 2^31-2 bytes, the length some radio firmware can read, so the stream does not end after one pass. Files past that length are left out.
+- Layout (`internal/media/music`): the files are shuffled and laid out at their own sizes, one pass after another. The pass is repeated as often as fits under 2^31-2 bytes, the length some radio firmware can read, so the stream does not end after one pass. Files past that length are left out.
 - Bytes: nothing is decoded or encoded. The payload of an ID3v2 tag, the Xing/Info header frame and an ID3v1 tag are sent as zeros, so the offsets of the stream are the offsets in the files, and `Content-Length` and `Content-Range` are exact. The ID3v2 header stays, so the first bytes still show a tag. A file that cannot be read, or is no MP3 or AAC, is sent as zeros for its whole length, so the offsets after it do not move. A file that ends early is padded with zeros.
 - Sessions: one per radio and station, so two radios on one station have their own order. They are kept in memory (`music.Cache`) and are not in the JSON dump. A session lives 6 hours from its creation.
   - First bytes (no `Range`, or `bytes=0-`): a session younger than 3 hours keeps its order and starts again at its first file. An older one is replaced by a new shuffle.
@@ -78,11 +82,11 @@ The Radio-API core (`internal/radioapi`) turns the views into pages: the paths o
   - A range with a suffix or several parts is read as no range: 200 from byte 0.
 - Reading: the files come from Nextcloud through the outbound client, so `PROXY_LOCAL_RANGE` applies. A file is opened at the offset the radio asked for (`Range: bytes=k-`), so a resumed stream reads only what it sends. A server that answers 200 to a range request is read, and the bytes before the offset are dropped. A segment that starts inside a file first reads the head of the file (16 KB) and, if it starts within the last 128 bytes, the ID3v1 tag, to know where the tags are. The answer is flushed after each part, and reading stops when the radio disconnects.
 - Formats: MP3 (MPEG-1, 2 and 2.5 Layer III) and AAC in ADTS frames (`.aac`) are joined the same way, as every frame starts with a sync word. Ogg, FLAC, M4A and WAV need a container and are not played.
-- Libraries: the standard library only (`internal/music`), so the route is part of the minimal build too. Nothing is converted: files with another sample rate or channel count are joined as they are.
+- Libraries: the standard library only (`internal/media/music`), so the route is part of the minimal build too. Nothing is converted: files with another sample rate or channel count are joined as they are.
 
 ## Own streams
 
-The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JSON` (see the [README](../README.md#own-streams)). They are the same for all radios. Code: `internal/ownstreams` (the list), `internal/service/own_streams.go` (the views and the play decisions).
+The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JSON` (see the [README](../README.md#own-streams)). They are the same for all radios. Code: `internal/media/ownstreams` (the list), `internal/service/own_streams.go` (the views and the play decisions).
 
 - The entry at place `n` of the list has the ID `n+1`, so the IDs are 1 to 999; entries past 999 are not read. The list is read as the legacy app reads `CONF_STREAM_JSON`: a wrong type gives the default (`live` true, `proxy` false, no logo), and an invalid `url` (not an absolute http or https URL) keeps its entry, named `(url invalid!)…` with no URL, so the IDs of the other entries do not move.
 - The list is fetched through its own client, which allows local addresses, because the admin sets the URL. The streams in it follow `PROXY_LOCAL_RANGE` when they are played. The list is kept in memory for `CACHE_EXPIRE`. A failed fetch (or a list that is not an array) keeps the last list that was read, and is not retried before the lifetime ends; the legacy app asks again on the next request.
@@ -96,10 +100,10 @@ The own streams are audio URLs that the admin lists in a JSON file at `STREAM_JS
 - The image route is `/api/radios/{id}/utils/image/{imageId}` (tag `utils`). It takes the same authentication as the streams: the `radio_token` of the radio, or the token of its owner or an admin. A logo outside may carry a secret link (for example a Nextcloud share), so the redirect below is for these callers only. `imageId` is a station ID, a podcast ID (all its episodes share its logo), or the UUID of a Radio-Browser station. An episode ID is 400. The route answers a PNG, or 303 to the logo outside when the cache is off. An unknown item, an empty logo and a logo that cannot be loaded answer the default image (`Cache-Control: no-cache`, so it is not kept). The authentication is checked before the item. A missing or unknown token is 401; an unknown radio or another radio's token is 404. In the minimal build the route is 501.
 - The service decides the links (`logo` in `internal/service/images.go`): an `Image` is named by radio and image ID when the image route is used, else it holds the outside URL. With `IMAGE_CACHE` on, all logos use the route. With it off, an entry without an outside logo uses the route (the default image), and an entry with one uses its URL. The minimal build always uses the URL. The adapters only build the URLs: `radioapi.Text.Image` for the Radio-API (absolute, with the radio's base and its `radio_token`), `api.imageURL` for the JSON views (a path). The raw `logo` fields of the items and of the Radio-Browser search stay the stored URL, since the edit page writes them back.
 - A Radio-Browser UUID is looked up in `radio_browser_known`, the stations the app has seen. An unknown UUID is the default image and never causes a request to Radio-Browser.
-- `internal/images` (`cache.go`): the cache is one directory, shared by all radios and users, with files named `<sha1 of the logo URL>.png`. The first request downloads the logo through the outbound client (so `PROXY_LOCAL_RANGE` applies), at most 5 MiB and 20 s, and converts it; a file is written to a temporary name and renamed. One download per logo runs at a time. A failed download is remembered in memory for `CACHE_EXPIRE`, so a broken logo is not fetched on every request. The cache is a pure cache: it is not part of the JSON dump. `DELETE /api/admin/image-cache` (admin) deletes the `<sha1>.png` files and the temporary files, and forgets the failures; other files in the directory stay.
+- `internal/media/images` (`cache.go`): the cache is one directory, shared by all radios and users, with files named `<sha1 of the logo URL>.png`. The first request downloads the logo through the outbound client (so `PROXY_LOCAL_RANGE` applies), at most 5 MiB and 20 s, and converts it; a file is written to a temporary name and renamed. One download per logo runs at a time. A failed download is remembered in memory for `CACHE_EXPIRE`, so a broken logo is not fetched on every request. The cache is a pure cache: it is not part of the JSON dump. `DELETE /api/admin/image-cache` (admin) deletes the `<sha1>.png` files and the temporary files, and forgets the failures; other files in the directory stay.
 - Conversion (`convert_full.go`, build without tag `minimal`): the format is sniffed, not taken from the Content-Type. Decoders: `image/png`, `image/jpeg`, `image/gif` (the first frame) from the standard library; `golang.org/x/image` for WebP, TIFF and BMP; SVG with `github.com/tdewolff/canvas` (`ParseSVG` and the rasterizer). Images over 25 megapixels are refused before decoding. The result is a 256×256 PNG: the image is scaled to fit, keeping its aspect ratio, centred on white, so it has no transparency; smaller images are scaled up. A panic in the SVG parser is caught.
 - The minimal build (`convert_minimal.go`, tag `minimal`) has `images.Available` false and `Convert` returns `ErrUnavailable`. Its import list has no `golang.org/x/image` and no `tdewolff`: check with `go list -deps -tags minimal ./cmd/radio-api`.
-- The default image is the legacy `media/default.png`, embedded (`internal/images/default.png`) and served at `/logo-default.png` in both builds.
+- The default image is the legacy `media/default.png`, embedded (`internal/media/images/default.png`) and served at `/logo-default.png` in both builds.
 
 ## IDs
 
@@ -124,7 +128,7 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 - `last_streams` refers to a local item (`item_id`) or to a Radio-Browser station (`browser_uuid`), each with its own foreign key and `ON DELETE CASCADE`. Per radio there is one quota of 40 entries (`browserLastMax`), shared by all kinds. Every add trims the least recently played entries.
 - `radio_browser_known` is not a pure cache. Rows are kept and refetched when `fetched_at` is older than `CACHE_EXPIRE`. A row is removed only when the table grows too big, and its `last_streams` rows go with it.
 - JSON export and import use `format_version` 1. Tokens are excluded. `radio_browser_known` is included, because `last_streams` refers to it. Pure caches are never part of the dump.
-- Default sort of directories: by name, in natural order (`internal/natural`), as the legacy app.
+- Default sort of directories: by name, in natural order (`internal/utils/natural`), as the legacy app.
 
 ## Item fields by kind
 
@@ -145,7 +149,7 @@ A podcast without a feed logo shows the default image, whatever its database log
 
 ## Listening state and Recent
 
-- `internal/playback` tracks the started episodes. An episode that was started can be set back to unread within a window of 2 minutes (`playback.Window`). The state is in memory, as in the legacy app, so a restart ends all windows.
+- The listening state (the `Tracker` in `internal/service/playback.go`) tracks the started episodes. An episode that was started can be set back to unread within a window of 2 minutes (`service.Window`). The state is in memory, as in the legacy app, so a restart ends all windows.
 - A station GET puts the station at the front of Recent. A Radio-Browser station also records the last stream and counts the click at Radio-Browser.
 - An episode GET marks the episode read, puts its podcast at the front of Recent, and sets the episode started before it back to unread, if that is still in its window.
 - A podcast GET sets a started episode back to unread, if it is within its window.
@@ -155,9 +159,9 @@ A podcast without a feed logo shows the default image, whatever its database log
 
 ## Radio-Browser and caches
 
-- `internal/browser` is the Radio-Browser client. Its answers are cached in memory for `CACHE_EXPIRE`, so opening the same view again does not call Radio-Browser again. The cache is not in the dump.
+- `internal/media/browser` is the Radio-Browser client. Its answers are cached in memory for `CACHE_EXPIRE`, so opening the same view again does not call Radio-Browser again. The cache is not in the dump.
 - The last Radio-Browser page of each radio (for the `previous` link of a station) is kept in memory in the Radio-API core.
-- `internal/cache` is the general cache with expiry. It is used for resolved domain IPs and for the other caches. No Redis, no external cache.
+- `internal/utils/cache` is the general cache with expiry. It is used for resolved domain IPs and for the other caches. No Redis, no external cache.
 
 ## Authentication
 
@@ -175,14 +179,14 @@ A podcast without a feed logo shows the default image, whatever its database log
 - HTTPS is optional (`LISTEN_ADDR_TLS`, default `off`). `cmd/radio-api` binds the HTTP address and, if on, the HTTPS address before any server starts, then serves both with the same handler, so the filter, the request log and the proxy-header rules apply to both. A failed bind, or a certificate file that cannot be read, stops the app before it listens. SIGINT or SIGTERM shuts both down; a server that fails stops the other one too, and both results are reported.
 - `internal/server/tls.go` (`TLSConfig`): with `CERT_FILE` and `KEY_FILE` both `self`, it makes an RSA 2048 certificate for `localhost`, the host name and the loopback addresses, valid for ten years, in memory only; it is new on each start and never written to disk. Otherwise the PEM pair is loaded. The minimum is TLS 1.2 with Go's default cipher suites. Checked with `openssl s_client`: TLS 1.2 with `TLS_RSA_WITH_AES_128_CBC_SHA` fails the handshake, so RSA key exchange is not offered (a real JSON radio connects with Go's default suites; see [ROADMAP.md](ROADMAP.md), step 16).
 - The base URL of the radio links follows the request: `https://` when the connection is TLS (`textFor` in `internal/radioapi`), or when `X-Forwarded-Proto` says so behind a trusted proxy.
-- `internal/outbound` is the outgoing client. Feeds and streams at a local address are refused unless `PROXY_LOCAL_RANGE = true`. The check runs when the connection is opened, so DNS names and redirects are covered.
+- `internal/utils/outbound` is the outgoing client. Feeds and streams at a local address are refused unless `PROXY_LOCAL_RANGE = true`. The check runs when the connection is opened, so DNS names and redirects are covered.
 - Pages send a strict Content-Security-Policy and have no inline script. The edit page allows `media-src` from any http or https host, because a station plays from its stream URL.
 
 ## Feeds, streams and i18n
 
-- `internal/podcast` loads RSS, Atom and Nextcloud feeds. Atom is new compared with the PHP app.
-- `internal/proxy` proxies streams and final URLs for proxied items, through the stream route. `stream.php` and `proxy.php` are not served.
-- Nextcloud (`nc`) stations are listed and played through their own route (see [Nextcloud stations](#nextcloud-stations)). `internal/music` joins their files into one stream, with the standard library only.
+- `internal/media/podcast` loads RSS, Atom and Nextcloud feeds. Atom is new compared with the PHP app.
+- `internal/media/proxy` proxies streams and final URLs for proxied items, through the stream route. `stream.php` and `proxy.php` are not served.
+- Nextcloud (`nc`) stations are listed and played through their own route (see [Nextcloud stations](#nextcloud-stations)). `internal/media/music` joins their files into one stream, with the standard library only.
 - Texts: one INI file per language in `internal/i18n/locales/` (`en.ini` is the reference), read through the i18n function. The Radio-API picks its language from `Accept-Language` (`de` or `en`).
 - Config: `internal/config` reads the INI file and the environment with the same key names, and writes the default file on first start. The key list is in [../README.md](../README.md).
 

@@ -1,9 +1,5 @@
 package service
 
-// Package playback parts keeps the listening state of podcast episodes, as the legacy UnRead class does.
-// The JSON API and the radio protocol layer share one Tracker, so an episode played by a radio
-// is also shown as played in the GUI and the other way round.
-
 import (
 	"context"
 	"fmt"
@@ -25,8 +21,10 @@ type startedEpisode struct {
 	until time.Time
 }
 
-// Tracker keeps the started episodes in memory, per radio state and podcast. It is not persisted, as the
-// legacy version kept it in Redis with a TTL.
+// Tracker keeps the listening state of podcast episodes, as the legacy UnRead class does: the started
+// episodes, in memory, per radio state and podcast. The JSON API and the radio protocol layer share one
+// Tracker, so an episode played by a radio is also shown as played in the GUI and the other way round.
+// It is not persisted, as the legacy version kept it in Redis with a TTL.
 type Tracker struct {
 	store   *store.Store
 	now     func() time.Time

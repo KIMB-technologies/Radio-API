@@ -169,26 +169,31 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
 ## Layout
 
 - `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies
-- `internal/service/`: all radio tasks (views, items, categories, podcasts, playback, Radio-Browser), without HTTP
+- `internal/service/`: all radio tasks (views, items, categories, podcasts, listening state in `playback.go`, Radio-Browser), without HTTP
 - `internal/api/`: JSON API adapter, OpenAPI spec, generated code, Swagger UI, and the utilities of the radios (`utils.go`: the stream route)
 - `internal/radioapi/`: the Radio-API protocol core (pages, texts, legacy messages)
 - `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API protocols (spec, generated code, handler, writer)
 - `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
 - `internal/web/`: Web UI under `/app/`
 - `internal/i18n/`: UI texts, one INI file per language in `locales/`
-- `internal/auth/`: password hashing (PBKDF2) and tokens
 - `internal/access/`: network filter for `ALLOWED_DOMAIN`
-- `internal/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
-- `internal/podcast/`: RSS, Atom and Nextcloud feed loading
-- `internal/music/`: Nextcloud stations: the MP3 and AAC layout, the shuffled sessions and the joined stream (standard library only)
-- `internal/browser/`: Radio-Browser client
-- `internal/playback/`: listening state (started episodes and their windows)
-- `internal/proxy/`: stream and final-URL proxying
-- `internal/natural/`: natural (case-insensitive) sort order
+- `internal/media/`: the media sources, and what is done with their audio and images:
+  - `internal/media/play.go` (package `media`): the answer of a play request, streamed, resolved or redirected
+  - `internal/media/podcast/`: RSS, Atom and Nextcloud feed loading
+  - `internal/media/browser/`: Radio-Browser client
+  - `internal/media/images/`: logo cache and conversion (the `minimal` build converts nothing)
+  - `internal/media/music/`: Nextcloud stations: the MP3 and AAC layout, the shuffled sessions and the joined stream (standard library only)
+  - `internal/media/ownstreams/`: the list of own streams (`STREAM_JSON`)
+  - `internal/media/proxy/`: stream and final-URL proxying
+- `internal/utils/`: small helpers that know nothing of radios:
+  - `internal/utils/auth/`: password hashing (PBKDF2) and tokens
+  - `internal/utils/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
+  - `internal/utils/cache/`: internal cache with expiry
+  - `internal/utils/natural/`: natural (case-insensitive) sort order
 - `internal/config/`: INI and environment config, and writing the default `radio-api.ini`
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage, JSON export and import
-- `internal/cache/`: internal cache with expiry
+- `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see the Radio emulator section of Architecture.md)
 - `legacy/`: PHP reference implementation and its API docs
 - `scripts/build.sh`: cross-compilation into `dist/`
 - `docs/`: documentation

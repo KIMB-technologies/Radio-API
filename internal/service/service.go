@@ -43,7 +43,7 @@ var (
 // NextcloudType is the item type of a Nextcloud share, for stations and podcasts.
 const NextcloudType = "nc"
 
-// Stream is the audio a play request answers with: see playback.Stream.
+// Stream is the audio a play request answers with: see media.Stream.
 type Stream = media.Stream
 
 // Options are the shared dependencies of a Service. The caller creates them once.
