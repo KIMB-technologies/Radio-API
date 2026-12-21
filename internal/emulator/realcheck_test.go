@@ -118,6 +118,26 @@ func TestCheckRealNameUsesSystemResolver(t *testing.T) {
 	}
 }
 
+// A server of the user's own domain resolves to a public address, and 8.8.8.8 gives the same address. It is
+// not a radio name, so it is not the real service, and nothing is asked for it.
+func TestCheckRealOwnNameIsNotTheRealServer(t *testing.T) {
+	tg, _ := ParseTarget("https://radio.example.org:8443", "")
+	var asked []string
+	res, err := checkReal(context.Background(), tg, fakeResolve(map[string]string{
+		"":        "203.0.113.5",
+		googleDNS: "203.0.113.5",
+	}, &asked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Real {
+		t.Fatalf("a name that is not a radio name is not the real server: %+v", res)
+	}
+	if len(asked) != 0 {
+		t.Fatalf("no DNS question for a name that is not a radio name, asked %v", asked)
+	}
+}
+
 func TestCheckRealGoogleUnreachable(t *testing.T) {
 	tg, _ := ParseTarget("192.168.1.1", "")
 	var asked []string

@@ -34,9 +34,10 @@ func resolveVia(ctx context.Context, addr, name string) (string, error) {
 
 // CheckReal tells whether the emulator, with this target, sends its requests to the real Silicon Frontier
 // servers. The address it would connect to is the one the target gives: the DNS server's answer (ModeDNS),
-// the system's answer for a name (ModeName), or the IP of the URL (ModeIP). If that address is public and
-// 8.8.8.8 gives the same address for the name, the server is the real one. A private, loopback or
-// link-local address is never the real service, so 8.8.8.8 is not asked then.
+// the system's answer for a radio name (ModeName), or the IP of the URL (ModeIP). If that address is public
+// and 8.8.8.8 gives the same address for the radio name, the server is the real one. A private, loopback or
+// link-local address is never the real service, so 8.8.8.8 is not asked then. A name in ModeName that is not
+// one of the radio's names is never the real service, and nothing is asked for it.
 //
 // The only requests are DNS queries: the radio name through the target's own resolver and through 8.8.8.8.
 func CheckReal(ctx context.Context, t Target) (RealCheck, error) {
@@ -58,6 +59,11 @@ func checkReal(ctx context.Context, t Target, resolve resolveFn) (RealCheck, err
 		}
 		reached = ip
 	case ModeName:
+		// A name that is not one of the radio's own (say, a server of the user's own domain) is not the real
+		// service, whatever address it resolves to. Only the radio's names are compared with 8.8.8.8.
+		if !IsRadioHost(name) {
+			return res, nil
+		}
 		ip, err := resolve(ctx, "", name)
 		if err != nil {
 			return res, err
