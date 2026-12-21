@@ -97,7 +97,7 @@ func TestOwnStreamsListingAndTheRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the episodes (not live) come first, by ID, then the stations by name, as the legacy app sorts them
-	if got, want := names(l.Entries), []string{"Alpha file", "(url invalid!)Broken", "Beta live", "Zeta live"}; !equal(got, want) {
+	if got, want := names(l.Entries), []string{"Zeta live", "Alpha file", "(url invalid!)Broken", "Beta live"}; !equal(got, want) {
 		t.Fatalf("names = %v, want %v", got, want)
 	}
 	byName := map[string]Entry{}

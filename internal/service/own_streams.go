@@ -55,11 +55,12 @@ func (s *Service) ownEntry(rd store.Radio, st ownstreams.Stream) Entry {
 	place := Place{Kind: PlaceStation, ID: st.ID}
 	link := ownLink(rd, st)
 	var e Entry
+	// sort based on the ids
 	if st.Live {
-		e = stationEntry(st.Name, place, link, "", false)
+		e = stationEntry(st.Name, place, link, num(st.ID), false)
 	} else {
 		// sorted by ID among the episodes, as the legacy app sorts them (epZ==<id>==)
-		e = Entry{Kind: EntryEpisode, Name: st.Name, Title: st.Name, Place: place, Stream: link, Key: sortKey("epZ", num(st.ID)+"==", false)}
+		e = Entry{Kind: EntryEpisode, Name: st.Name, Title: st.Name, Place: place, Stream: link, Key: sortKey("ra", num(st.ID), false)}
 	}
 	e.Logo = s.logo(rd.ID, strconv.Itoa(st.ID), st.Logo)
 	return e

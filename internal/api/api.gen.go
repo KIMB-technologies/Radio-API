@@ -249,17 +249,21 @@ type ImageCacheCleared struct {
 
 // Item defines model for Item.
 type Item struct {
-	CategoryId  *int   `json:"category_id"`
+	CategoryId *int `json:"category_id"`
+
+	// Description The text of a station; not used for podcasts (see Architecture.md, Item fields by kind)
 	Description string `json:"description"`
 
-	// FinalUrl Podcasts only; resolve the redirects of the url once, then redirect to the final address
+	// FinalUrl Podcasts only; resolve the redirects of the episodes once, then redirect to the final address. Not used while proxy is true
 	FinalUrl bool     `json:"final_url"`
 	Id       int      `json:"id"`
 	Kind     ItemKind `json:"kind"`
-	Logo     string   `json:"logo"`
-	Name     string   `json:"name"`
 
-	// Proxy Stream through the server instead of redirecting the client
+	// Logo The logo of a station; not used for podcasts, which show the logo of their feed (for a Nextcloud share, a file named logo...)
+	Logo string `json:"logo"`
+	Name string `json:"name"`
+
+	// Proxy Stream through the server instead of redirecting the client. Not used for Nextcloud stations (type nc), which always use their own route; for podcasts it covers all episodes
 	Proxy bool `json:"proxy"`
 
 	// Type radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
@@ -270,15 +274,21 @@ type Item struct {
 // ItemInput defines model for ItemInput.
 type ItemInput struct {
 	// CategoryId Category of the same radio; null for none
-	CategoryId  *int     `json:"category_id"`
-	Description *string  `json:"description,omitempty"`
-	FinalUrl    *bool    `json:"final_url,omitempty"`
-	Kind        ItemKind `json:"kind"`
+	CategoryId *int `json:"category_id"`
 
-	// Logo http or https URL, optional
-	Logo  *string `json:"logo,omitempty"`
-	Name  string  `json:"name"`
-	Proxy *bool   `json:"proxy,omitempty"`
+	// Description The text of a station; not used for podcasts
+	Description *string `json:"description,omitempty"`
+
+	// FinalUrl Podcasts only; a station with true is rejected. Not used while proxy is true
+	FinalUrl *bool    `json:"final_url,omitempty"`
+	Kind     ItemKind `json:"kind"`
+
+	// Logo http or https URL, optional; the logo of a station. Not used for podcasts, which show the logo of their feed
+	Logo *string `json:"logo,omitempty"`
+	Name string  `json:"name"`
+
+	// Proxy Stream through the server. Not used for Nextcloud stations (type nc)
+	Proxy *bool `json:"proxy,omitempty"`
 
 	// Type radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
 	Type ItemType `json:"type"`

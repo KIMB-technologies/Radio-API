@@ -126,6 +126,23 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 - JSON export and import use `format_version` 1. Tokens are excluded. `radio_browser_known` is included, because `last_streams` refers to it. Pure caches are never part of the dump.
 - Default sort of directories: by name, in natural order (`internal/natural`), as the legacy app.
 
+## Item fields by kind
+
+The JSON API stores every field of an item for both kinds and returns them all, but the radio views and the streams use only some of them. The web form disables the fields its kind does not use and shows a note for them; the OpenAPI spec says the same in the descriptions of `Item` and `ItemInput`. A stored value is kept: the form sends it back unchanged on save, so editing an item never clears a field the kind does not use.
+
+| Field | Station | Podcast |
+|---|---|---|
+| `name` | Lists and detail | Lists and episodes |
+| `url` | The stream (type `nc`: the Nextcloud route) | The feed (type `nc`: the share) |
+| `type` | `radio` or `nc` | `rss` or `nc` |
+| `description` | Detail only | Not used (the episodes have their own) |
+| `logo` | Detail only, not in lists | Not used: the logo of the feed (type `nc`: a file named `logo...` in the share) |
+| `proxy` | Streams through the server; not used for type `nc` | Streams all episodes through the server |
+| `final_url` | Not allowed | Resolves the redirects of the episodes once; not used while `proxy` is on |
+| `category_id` | Category | Category |
+
+A podcast without a feed logo shows the default image, whatever its database logo says. Whether the database logo should be a fallback is an open question in [ROADMAP.md](ROADMAP.md).
+
 ## Listening state and Recent
 
 - `internal/playback` tracks the started episodes. An episode that was started can be set back to unread within a window of 2 minutes (`playback.Window`). The state is in memory, as in the legacy app, so a restart ends all windows.

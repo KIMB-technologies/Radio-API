@@ -1779,18 +1779,20 @@ components:
           type: string
         description:
           type: string
+          description: The text of a station; not used for podcasts (see Architecture.md, Item fields by kind)
         logo:
           type: string
+          description: The logo of a station; not used for podcasts, which show the logo of their feed (for a Nextcloud share, a file named logo...)
         url:
           type: string
         type:
           $ref: '#/components/schemas/ItemType'
         final_url:
           type: boolean
-          description: Podcasts only; resolve the redirects of the url once, then redirect to the final address
+          description: Podcasts only; resolve the redirects of the episodes once, then redirect to the final address. Not used while proxy is true
         proxy:
           type: boolean
-          description: Stream through the server instead of redirecting the client
+          description: Stream through the server instead of redirecting the client. Not used for Nextcloud stations (type nc), which always use their own route; for podcasts it covers all episodes
         category_id:
           type: integer
           nullable: true
@@ -1808,9 +1810,10 @@ components:
         description:
           type: string
           maxLength: 1000
+          description: The text of a station; not used for podcasts
         logo:
           type: string
-          description: http or https URL, optional
+          description: http or https URL, optional; the logo of a station. Not used for podcasts, which show the logo of their feed
           maxLength: 1000
         url:
           type: string
@@ -1821,9 +1824,11 @@ components:
         final_url:
           type: boolean
           default: false
+          description: Podcasts only; a station with true is rejected. Not used while proxy is true
         proxy:
           type: boolean
           default: false
+          description: Stream through the server. Not used for Nextcloud stations (type nc)
         category_id:
           type: integer
           nullable: true

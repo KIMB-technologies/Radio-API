@@ -324,7 +324,7 @@ func TestOwnStreamsListShowsStationAndEpisode(t *testing.T) {
 	if len(p.Entries) != 2 {
 		t.Fatalf("entries = %v, want 2", entryNames(p))
 	}
-	ep, st := p.Entries[0], p.Entries[1]
+	ep, st := p.Entries[1], p.Entries[0]
 	if ep.Kind != KindEpisode || ep.PodcastID != "2" || ep.EpisodeID != 0 || ep.Name != "File Two" {
 		t.Errorf("not live entry = %+v, want an episode of stream 2 without a number", ep)
 	}

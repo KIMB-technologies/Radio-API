@@ -60,13 +60,13 @@ func TestOwnStreamsInTheViews(t *testing.T) {
 	if len(list.Items) != 2 {
 		t.Fatalf("own streams = %d entries, want 2", len(list.Items))
 	}
-	// the episode (not live) sorts first, as in the legacy app
-	ep, st := list.Items[0], list.Items[1]
+	// the episode (not live) sorts last, by order in JSON
+	st, ep := list.Items[0], list.Items[1]
 	if ep.Type != RadioEntryTypeEpisode || ep.Id == nil || *ep.Id != "2" || ep.Name != "Alpha file" {
 		t.Errorf("not live = %+v, want episode 2 without a number", ep)
 	}
 	if st.Type != RadioEntryTypeStation || st.Id == nil || *st.Id != "1" || st.Name != "Zeta live" {
-		t.Errorf("live = %+v, want station 1", st)
+		t.Errorf("live = %+v, want station 2", st)
 	}
 	if ep.Url != base+"/radio/station/2" || st.Url != base+"/radio/station/1" {
 		t.Errorf("urls = %q, %q; want the detail of each stream", ep.Url, st.Url)

@@ -205,13 +205,32 @@
 	// itemTypes lists the types a station or podcast can have.
 	const itemTypes = { station: ['radio', 'nc'], podcast: ['rss', 'nc'] };
 
-	// setItemKind fills the type list for the kind and enables the podcast-only option.
+	// setItemKind fills the type list for the kind, enables the podcast-only option and disables the fields the kind does not use.
+	// A podcast keeps its logo and description in the database, so they are only disabled, not cleared, and still sent on save.
 	function setItemKind(form, kind) {
 		const select = form.elements.type;
 		const current = select.value;
 		select.replaceChildren(...itemTypes[kind].map((type) => el('option', { value: type, text: t('edit.type_' + type) })));
 		if (itemTypes[kind].includes(current)) select.value = current;
 		form.elements.final_url.disabled = kind !== 'podcast';
+		form.elements.logo.disabled = kind === 'podcast';
+		form.elements.description.disabled = kind === 'podcast';
+		updateItemNotes(form);
+	}
+
+	// updateItemNotes shows the notes that depend on the kind, the type or the proxy flag. A Nextcloud station always
+	// uses its own route, so its proxy flag is disabled.
+	function updateItemNotes(form) {
+		const kind = form.elements.kind.value;
+		const nc = kind === 'station' && form.elements.type.value === 'nc';
+		form.elements.proxy.disabled = nc;
+		const shown = {
+			'note-description-podcast': kind === 'podcast',
+			'note-logo-podcast': kind === 'podcast',
+			'note-proxy-nc': nc,
+			'note-final-url-proxy': kind === 'podcast' && form.elements.proxy.checked,
+		};
+		for (const [id, on] of Object.entries(shown)) $('#' + id).hidden = !on;
 	}
 
 	function resetItemForm(form) {
@@ -237,6 +256,7 @@
 		form.elements.category_id.value = item.category_id ?? '';
 		form.elements.proxy.checked = item.proxy;
 		form.elements.final_url.checked = item.final_url;
+		updateItemNotes(form);
 		$('#item-form-title').textContent = t('edit.item.edit');
 		form.scrollIntoView({ block: 'center' });
 		form.elements.name.focus();
@@ -346,6 +366,8 @@
 			$('#items-empty').hidden = items.length > 0;
 		};
 		form.elements.kind.addEventListener('change', () => setItemKind(form, form.elements.kind.value));
+		form.elements.type.addEventListener('change', () => updateItemNotes(form));
+		form.elements.proxy.addEventListener('change', () => updateItemNotes(form));
 		form.addEventListener('submit', (e) => saveItem(e, radioId, loadItems));
 		$('#item-reset').addEventListener('click', () => resetItemForm(form));
 		const reloadAll = () => Promise.all([loadCategories(radioId, form, reloadAll), loadItems()]);

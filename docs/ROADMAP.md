@@ -70,5 +70,6 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 18. [ ] More features
 	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
+		- Open: should the database logo of a podcast be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
 	- Update the `r_id` parsing and the docs at https://github.com/kimbtech/WiFi-RadioAPI

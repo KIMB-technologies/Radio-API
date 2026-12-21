@@ -463,3 +463,19 @@ Three requests from the owner, all in the radio specs and the episode IDs.
 - Open:
   - The real-radio check for the `mac` form (`?mac=` or `&mac=` on a bare link) is still open; see Radio-Routes.md.
   - Whether the server should also accept a `Basic ` prefix on the JSON header: a behaviour change, not made. The owner has not asked for it.
+
+## Item fields by kind (after the follow-up)
+
+Request from the owner: mark the item fields that a kind or type does not use, in the web app and in the API docs. The owner does not need a logo for podcasts.
+
+- Built:
+  - The edit page (`internal/web/templates/edit.html`, `internal/web/static/app.js`) disables the logo and the description of a podcast, and the proxy flag of a Nextcloud station, since those are not used. It shows a note under the logo, description, proxy and final URL fields when the kind, the type or the proxy flag makes them unused. The disabled fields keep their values, and `saveItem` still sends them. The texts are the `edit.note.*` keys in `en.ini` and `de.ini`.
+  - `openapi.yaml`: the descriptions of `logo`, `description`, `proxy` and `final_url` in `Item` and `ItemInput` say when they are not used. `final_url` says "Podcasts only" in both schemas now, since the store rejects it for stations.
+  - [Architecture.md](Architecture.md#item-fields-by-kind) has the table of the fields by kind, checked against the code (`views_detail.go`, `views_catalog.go`, `links.go`, `streams.go`, `images.go`).
+- Decisions:
+  - The stored values are not removed and the JSON API still returns them, so the fields are marked, not dropped.
+  - A podcast's database logo is not used, and there is no fallback to it. The fallback is an open question in ROADMAP.md, since it changes the legacy behaviour.
+- Checks:
+  - `gofmt -l internal cmd` is empty and `go build ./...` passes. `api.gen.go` was regenerated with the pinned oapi-codegen v2.9.0 (built from the module cache) and only the comments of the item structs changed; the header says `v2.9.0`.
+  - `go test` passes for `web`, `i18n`, `store` and `server`. Not run in a browser: the new notes and disabled fields in `app.js` are untested in the UI.
+  - Before the owner's fixes, three tests failed in the working tree, not because of this change: `TestLegacyOutputGolden` (the uncommitted `writer.go` added `images` to podcast directories), `TestOwnStreamsListingAndTheRoot` and `TestOwnStreamsInTheViews` (the own stream ordering in `own_streams.go`). After the owner's fixes, `go test ./...` and `go test -tags minimal ./...` both pass.

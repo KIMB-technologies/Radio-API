@@ -43,10 +43,14 @@
 		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" required></label>
 		<label>{{.Tr "edit.item.type"}}<select name="type"></select></label>
 		<label>{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
+		<p id="note-description-podcast" class="hint" hidden>{{.Tr "edit.note.description_podcast"}}</p>
 		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<p id="note-logo-podcast" class="hint" hidden>{{.Tr "edit.note.logo_podcast"}}</p>
 		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
 		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>
+		<p id="note-proxy-nc" class="hint" hidden>{{.Tr "edit.note.proxy_nc"}}</p>
 		<label class="check"><input name="final_url" type="checkbox">{{.Tr "label.final_url"}}</label>
+		<p id="note-final-url-proxy" class="hint" hidden>{{.Tr "edit.note.final_url_proxy"}}</p>
 		<div class="buttons">
 			<button type="submit">{{.Tr "button.save"}}</button>
 			<button type="button" id="item-reset">{{.Tr "button.cancel"}}</button>
