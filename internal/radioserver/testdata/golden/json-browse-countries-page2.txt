@@ -6,7 +6,7 @@ HTTP 200 application/json
         "radiobrowser"
     ],
     "title": "Radio-Browser",
-    "url": "http://radio.example/radio-browser?by=countries&term=none&offset=50",
+    "url": "http://radio.example/frontiersmart/radio-browser/countries?offset=50",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "degermany"
                 ],
                 "title": "DE - Germany",
-                "url": "http://radio.example/radio-browser?by=countries&term=Germany"
+                "url": "http://radio.example/frontiersmart/radio-browser/countries/Germany"
             },
             {
                 "id": [
@@ -25,7 +25,7 @@ HTTP 200 application/json
                     "frfrance"
                 ],
                 "title": "FR - France",
-                "url": "http://radio.example/radio-browser?by=countries&term=France"
+                "url": "http://radio.example/frontiersmart/radio-browser/countries/France"
             },
             {
                 "id": [
@@ -34,7 +34,7 @@ HTTP 200 application/json
                     "nextpage"
                 ],
                 "title": "Next Page",
-                "url": "http://radio.example/radio-browser?by=countries&term=none&offset=100"
+                "url": "http://radio.example/frontiersmart/radio-browser/countries?offset=100"
             }
         ]
     }

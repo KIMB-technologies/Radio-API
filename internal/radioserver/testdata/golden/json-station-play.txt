@@ -13,7 +13,7 @@ HTTP 200 application/json
     },
     "content": {
         "title": "Jazz Item",
-        "url": "http://radio.example/?sSearchtype=3&Search=1005",
+        "url": "http://radio.example/frontiersmart/radio/1005",
         "description": "",
         "images": [
             {
@@ -27,7 +27,7 @@ HTTP 200 application/json
         ],
         "streams": [
             {
-                "url": "http://radio.example/?sSearchtype=3&Search=1005&play",
+                "url": "http://radio.example/frontiersmart/radio/1005/play",
                 "codec": {
                     "name": "MP3",
                     "bitrate": 64

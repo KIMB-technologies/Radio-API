@@ -6,7 +6,7 @@ HTTP 200 application/json
         1009
     ],
     "title": "Share",
-    "url": "http://radio.example/?sSearchtype=3&Search=1009",
+    "url": "http://radio.example/frontiersmart/radio/1009",
     "description": "",
     "images": [
         {
@@ -20,7 +20,7 @@ HTTP 200 application/json
     ],
     "streams": [
         {
-            "url": "http://radio.example/?sSearchtype=3&Search=1009&play",
+            "url": "http://radio.example/frontiersmart/radio/1009/play",
             "codec": {
                 "name": "MP3",
                 "bitrate": 64

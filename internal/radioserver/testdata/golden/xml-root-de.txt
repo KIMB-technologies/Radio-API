@@ -5,37 +5,37 @@ HTTP 200 text/plain;charset=UTF-8
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Jazz</Title>
-    <UrlDir>http://radio.example/list?cat=Jazz</UrlDir>
-    <UrlDirBackUp>http://radio.example/list?cat=Jazz</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/category/1</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/category/1</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Podcast</Title>
-    <UrlDir>http://radio.example/list?tid=3</UrlDir>
-    <UrlDirBackUp>http://radio.example/list?tid=3</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/podcasts</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/podcasts</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Radio stations</Title>
-    <UrlDir>http://radio.example/list?tid=1</UrlDir>
-    <UrlDirBackUp>http://radio.example/list?tid=1</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/stations</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/stations</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Radio-Browser</Title>
-    <UrlDir>http://radio.example/radio-browser?by=none&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=none&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Recent</Title>
-    <UrlDir>http://radio.example/recent</UrlDir>
-    <UrlDirBackUp>http://radio.example/recent</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/recent</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/recent</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>GUI-Code: GUI-CODE</Title>
-    <UrlDir>http://radio.example/?go=initial</UrlDir>
-    <UrlDirBackUp>http://radio.example/?go=initial</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml</UrlDirBackUp>
   </Item>
 </ListOfItems>

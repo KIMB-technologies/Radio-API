@@ -4,8 +4,8 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>3</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=Germany</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=Germany</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml/radio-browser/countries/Germany</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml/radio-browser/countries/Germany</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Station</ItemType>
@@ -20,7 +20,7 @@ HTTP 200 text/plain;charset=UTF-8
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Next Page</Title>
-    <UrlDir>http://radio.example/radio-browser?by=country-all&term=Germany&offset=50</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=country-all&term=Germany&offset=50</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/country-all/Germany?offset=50</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/country-all/Germany?offset=50</UrlDirBackUp>
   </Item>
 </ListOfItems>

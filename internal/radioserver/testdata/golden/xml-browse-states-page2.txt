@@ -4,31 +4,31 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>4</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=Germany</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=Germany</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml/radio-browser/countries/Germany</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml/radio-browser/countries/Germany</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>All States</Title>
-    <UrlDir>http://radio.example/radio-browser?by=country-all&term=Germany</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=country-all&term=Germany</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/country-all/Germany</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/country-all/Germany</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Berlin</Title>
-    <UrlDir>http://radio.example/radio-browser?by=states&term=Berlin</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=states&term=Berlin</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/states/Berlin</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/states/Berlin</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Hamburg</Title>
-    <UrlDir>http://radio.example/radio-browser?by=states&term=Hamburg</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=states&term=Hamburg</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/states/Hamburg</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/states/Hamburg</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Next Page</Title>
-    <UrlDir>http://radio.example/radio-browser?by=countries&term=Germany&offset=100</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=Germany&offset=100</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/countries/Germany?offset=100</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/countries/Germany?offset=100</UrlDirBackUp>
   </Item>
 </ListOfItems>

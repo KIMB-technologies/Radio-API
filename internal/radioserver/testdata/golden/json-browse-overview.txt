@@ -6,7 +6,7 @@ HTTP 200 application/json
         "radiobrowser"
     ],
     "title": "Radio-Browser",
-    "url": "http://radio.example/radio-browser?by=none&term=none",
+    "url": "http://radio.example/frontiersmart/radio-browser",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "countries"
                 ],
                 "title": "Countries",
-                "url": "http://radio.example/radio-browser?by=countries&term=none"
+                "url": "http://radio.example/frontiersmart/radio-browser/countries"
             },
             {
                 "id": [
@@ -25,7 +25,7 @@ HTTP 200 application/json
                     "languages"
                 ],
                 "title": "Languages",
-                "url": "http://radio.example/radio-browser?by=languages&term=none"
+                "url": "http://radio.example/frontiersmart/radio-browser/languages"
             },
             {
                 "id": [
@@ -34,7 +34,7 @@ HTTP 200 application/json
                     "tags"
                 ],
                 "title": "Tags",
-                "url": "http://radio.example/radio-browser?by=tags&term=none"
+                "url": "http://radio.example/frontiersmart/radio-browser/tags"
             },
             {
                 "id": [
@@ -43,7 +43,7 @@ HTTP 200 application/json
                     "topclick"
                 ],
                 "title": "Top Click",
-                "url": "http://radio.example/radio-browser?by=topclick&term=none"
+                "url": "http://radio.example/frontiersmart/radio-browser/topclick"
             },
             {
                 "id": [
@@ -52,7 +52,7 @@ HTTP 200 application/json
                     "topvote"
                 ],
                 "title": "Top Vote",
-                "url": "http://radio.example/radio-browser?by=topvote&term=none"
+                "url": "http://radio.example/frontiersmart/radio-browser/topvote"
             }
         ]
     }

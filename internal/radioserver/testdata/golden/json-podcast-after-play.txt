@@ -6,17 +6,17 @@ HTTP 200 application/json
         1007
     ],
     "title": "Two Show",
-    "url": "http://radio.example/list?tid=3&id=1007",
+    "url": "http://radio.example/frontiersmart/podcast/1007",
     "content": {
         "entries": [
             {
                 "id": [
                     "frontiersmart",
                     "episode",
-                    "?sSearchtype=5&Search=1007X1"
+                    "1007X1"
                 ],
                 "title": "*Episode A",
-                "url": "http://radio.example/?sSearchtype=5&Search=1007X1",
+                "url": "http://radio.example/frontiersmart/episode/1007X1",
                 "description": "",
                 "images": [
                     {
@@ -30,7 +30,7 @@ HTTP 200 application/json
                 ],
                 "streams": [
                     {
-                        "url": "http://radio.example/?sSearchtype=5&Search=1007X1&play",
+                        "url": "http://radio.example/frontiersmart/episode/1007X1/play",
                         "codec": {
                             "name": "MP3",
                             "bitrate": 64
@@ -43,10 +43,10 @@ HTTP 200 application/json
                 "id": [
                     "frontiersmart",
                     "episode",
-                    "?sSearchtype=5&Search=1007X2"
+                    "1007X2"
                 ],
                 "title": "*Episode B",
-                "url": "http://radio.example/?sSearchtype=5&Search=1007X2",
+                "url": "http://radio.example/frontiersmart/episode/1007X2",
                 "description": "",
                 "images": [
                     {
@@ -60,7 +60,7 @@ HTTP 200 application/json
                 ],
                 "streams": [
                     {
-                        "url": "http://radio.example/?sSearchtype=5&Search=1007X2&play",
+                        "url": "http://radio.example/frontiersmart/episode/1007X2/play",
                         "codec": {
                             "name": "MP3",
                             "bitrate": 64

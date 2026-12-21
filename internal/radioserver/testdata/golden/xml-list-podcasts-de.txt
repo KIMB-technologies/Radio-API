@@ -4,23 +4,23 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>2</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/?go=initial</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/?go=initial</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>ShowOnDemand</ItemType>
     <ShowOnDemandID>1003</ShowOnDemandID>
     <ShowOnDemandName>Proxied</ShowOnDemandName>
-    <ShowOnDemandURL>http://radio.example/list?tid=3&id=1003</ShowOnDemandURL>
-    <ShowOnDemandURLBackUp>http://radio.example/list?tid=3&id=1003</ShowOnDemandURLBackUp>
+    <ShowOnDemandURL>http://radio.example/xml/podcast/1003</ShowOnDemandURL>
+    <ShowOnDemandURLBackUp>http://radio.example/xml/podcast/1003</ShowOnDemandURLBackUp>
     <BookmarkShow></BookmarkShow>
   </Item>
   <Item>
     <ItemType>ShowOnDemand</ItemType>
     <ShowOnDemandID>1002</ShowOnDemandID>
     <ShowOnDemandName>Show</ShowOnDemandName>
-    <ShowOnDemandURL>http://radio.example/list?tid=3&id=1002</ShowOnDemandURL>
-    <ShowOnDemandURLBackUp>http://radio.example/list?tid=3&id=1002</ShowOnDemandURLBackUp>
+    <ShowOnDemandURL>http://radio.example/xml/podcast/1002</ShowOnDemandURL>
+    <ShowOnDemandURLBackUp>http://radio.example/xml/podcast/1002</ShowOnDemandURLBackUp>
     <BookmarkShow></BookmarkShow>
   </Item>
 </ListOfItems>

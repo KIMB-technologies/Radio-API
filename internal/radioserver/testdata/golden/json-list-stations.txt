@@ -6,7 +6,7 @@ HTTP 200 application/json
         "categories"
     ],
     "title": "Categories",
-    "url": "http://radio.example/list?&tid=1",
+    "url": "http://radio.example/frontiersmart/stations",
     "content": {
         "entries": [
             {
@@ -16,16 +16,16 @@ HTTP 200 application/json
                     "jazz"
                 ],
                 "title": "Jazz",
-                "url": "http://radio.example/list?tid=1&cat=Jazz"
+                "url": "http://radio.example/frontiersmart/category/2?type=station"
             },
             {
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1006"
+                    1006
                 ],
                 "title": "Radio One",
-                "url": "http://radio.example/?sSearchtype=3&Search=1006",
+                "url": "http://radio.example/frontiersmart/radio/1006",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",
@@ -41,10 +41,10 @@ HTTP 200 application/json
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1009"
+                    1009
                 ],
                 "title": "Share",
-                "url": "http://radio.example/?sSearchtype=3&Search=1009",
+                "url": "http://radio.example/frontiersmart/radio/1009",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",

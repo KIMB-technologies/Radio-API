@@ -6,5 +6,5 @@ HTTP 200 application/json
         "playepisode"
     ],
     "title": "Play Episode",
-    "url": "http://radio.example/?sSearchtype=3&Search=1007X9"
+    "url": "http://radio.example/frontiersmart/episode/1007X9"
 }

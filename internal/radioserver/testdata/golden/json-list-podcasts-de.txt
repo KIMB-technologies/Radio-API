@@ -6,7 +6,7 @@ HTTP 200 application/json
         "categories"
     ],
     "title": "Kategorien",
-    "url": "http://radio.example/list?&tid=3",
+    "url": "http://radio.example/frontiersmart/podcasts",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     1008
                 ],
                 "title": "Proxied",
-                "url": "http://radio.example/list?tid=3&id=1008"
+                "url": "http://radio.example/frontiersmart/podcast/1008"
             },
             {
                 "id": [
@@ -25,7 +25,7 @@ HTTP 200 application/json
                     1007
                 ],
                 "title": "Show",
-                "url": "http://radio.example/list?tid=3&id=1007"
+                "url": "http://radio.example/frontiersmart/podcast/1007"
             }
         ]
     }

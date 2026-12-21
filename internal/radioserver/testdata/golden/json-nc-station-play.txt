@@ -3,21 +3,21 @@ HTTP 200 application/json
     "id": [
         "frontiersmart",
         "redirect",
-        "0123456789abcdef0123456789abcdef"
+        1009
     ],
-    "title": "Play Station",
-    "url": "http://example.com/jazz.mp3",
+    "title": "Play Stream",
+    "url": "http://radio.example/api/radios/2/utils/nextcloud/1009?radio_token=RADIO-TOKEN",
     "codec": {
         "name": "MP3",
         "bitrate": 64
     },
     "content": {
-        "title": "Jazz FM",
-        "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef",
-        "description": "jazz,swing - Germany",
+        "title": "Share",
+        "url": "http://radio.example/frontiersmart/radio/1009",
+        "description": "",
         "images": [
             {
-                "url": "http://radio.example/api/radios/2/utils/image/0123456789abcdef0123456789abcdef?radio_token=RADIO-TOKEN",
+                "url": "http://radio.example/api/radios/2/utils/image/1009?radio_token=RADIO-TOKEN",
                 "size": [
                     150,
                     150
@@ -27,7 +27,7 @@ HTTP 200 application/json
         ],
         "streams": [
             {
-                "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef&play",
+                "url": "http://radio.example/frontiersmart/radio/1009/play",
                 "codec": {
                     "name": "MP3",
                     "bitrate": 64

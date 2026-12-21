@@ -4,19 +4,19 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>2</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/radio-browser?by=countries&term=none</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/radio-browser?by=countries&term=none</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml/radio-browser/countries</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml/radio-browser/countries</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>All States</Title>
-    <UrlDir>http://radio.example/radio-browser?by=country-all&term=Broken</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=country-all&term=Broken</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/country-all/Broken</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/country-all/Broken</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Error fetching data from Radio-Browser API!</Title>
-    <UrlDir>http://radio.example/?go=initial</UrlDir>
-    <UrlDirBackUp>http://radio.example/?go=initial</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml</UrlDirBackUp>
   </Item>
 </ListOfItems>

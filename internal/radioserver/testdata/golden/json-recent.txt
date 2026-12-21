@@ -6,17 +6,36 @@ HTTP 200 application/json
         "recent"
     ],
     "title": "Recent",
-    "url": "http://radio.example/recent",
+    "url": "http://radio.example/frontiersmart/recent",
     "content": {
         "entries": [
             {
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=0123456789abcdef0123456789abcdef"
+                    "0123456789abcdef0123456789abcdef"
                 ],
                 "title": "Jazz FM",
-                "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef",
+                "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef",
+                "images": [
+                    {
+                        "url": "http://radio.example/logo-default.png",
+                        "size": [
+                            150,
+                            150
+                        ],
+                        "type": "cover"
+                    }
+                ]
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "radio",
+                    1009
+                ],
+                "title": "Share",
+                "url": "http://radio.example/frontiersmart/radio/1009",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",
@@ -35,16 +54,16 @@ HTTP 200 application/json
                     1007
                 ],
                 "title": "Show",
-                "url": "http://radio.example/list?tid=3&id=1007"
+                "url": "http://radio.example/frontiersmart/podcast/1007"
             },
             {
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1005"
+                    1005
                 ],
                 "title": "Jazz Item",
-                "url": "http://radio.example/?sSearchtype=3&Search=1005",
+                "url": "http://radio.example/frontiersmart/radio/1005",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",

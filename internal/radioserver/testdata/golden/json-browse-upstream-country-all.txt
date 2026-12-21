@@ -6,7 +6,7 @@ HTTP 200 application/json
         "radiobrowser"
     ],
     "title": "Radio-Browser",
-    "url": "http://radio.example/radio-browser?by=country-all&term=Broken",
+    "url": "http://radio.example/frontiersmart/radio-browser/country-all/Broken",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "errorfetchingdatafromradiobrowserapi"
                 ],
                 "title": "Error fetching data from Radio-Browser API!",
-                "url": "http://radio.example/?go=initial"
+                "url": "http://radio.example/frontiersmart"
             }
         ]
     }

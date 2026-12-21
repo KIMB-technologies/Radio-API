@@ -1,0 +1,32 @@
+HTTP 200 application/json
+{
+    "id": [
+        "airable",
+        "directory",
+        "index"
+    ],
+    "title": "Index",
+    "url": "http://radio.example/",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "service",
+                    "feed"
+                ],
+                "title": "Podcast",
+                "url": "http://radio.example/frontiersmart"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "service",
+                    "radio"
+                ],
+                "title": "Radio",
+                "url": "http://radio.example/frontiersmart"
+            }
+        ]
+    }
+}

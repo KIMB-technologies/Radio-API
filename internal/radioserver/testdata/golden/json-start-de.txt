@@ -1,0 +1,68 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "list"
+    ],
+    "title": "Liste",
+    "url": "http://radio.example/frontiersmart",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "jazz"
+                ],
+                "title": "Jazz",
+                "url": "http://radio.example/frontiersmart/category/2"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "podcast"
+                ],
+                "title": "Podcast",
+                "url": "http://radio.example/frontiersmart/podcasts"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "radio"
+                ],
+                "title": "Radiosender",
+                "url": "http://radio.example/frontiersmart/stations"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "radiobrowser"
+                ],
+                "title": "Radio-Browser",
+                "url": "http://radio.example/frontiersmart/radio-browser"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "recent"
+                ],
+                "title": "Zuletzt",
+                "url": "http://radio.example/frontiersmart/recent"
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "guicodegui-code"
+                ],
+                "title": "GUI-Code: GUI-CODE",
+                "url": "http://radio.example/frontiersmart"
+            }
+        ]
+    }
+}

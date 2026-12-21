@@ -1,0 +1,31 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "episode",
+        "01007X1"
+    ],
+    "title": "Episode A",
+    "url": "http://radio.example/frontiersmart/episode/01007X1",
+    "description": "",
+    "images": [
+        {
+            "url": "http://radio.example/api/radios/2/utils/image/1007?radio_token=RADIO-TOKEN",
+            "size": [
+                150,
+                150
+            ],
+            "type": "cover"
+        }
+    ],
+    "streams": [
+        {
+            "url": "http://radio.example/frontiersmart/episode/01007X1/play",
+            "codec": {
+                "name": "MP3",
+                "bitrate": 64
+            },
+            "reliability": 1
+        }
+    ]
+}

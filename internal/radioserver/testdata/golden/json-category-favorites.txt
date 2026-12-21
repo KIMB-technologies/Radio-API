@@ -6,17 +6,17 @@ HTTP 200 application/json
         "categories"
     ],
     "title": "Categories",
-    "url": "http://radio.example/list?&cat=Jazz",
+    "url": "http://radio.example/frontiersmart/category/2",
     "content": {
         "entries": [
             {
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1005"
+                    1005
                 ],
                 "title": "Jazz Item",
-                "url": "http://radio.example/?sSearchtype=3&Search=1005",
+                "url": "http://radio.example/frontiersmart/radio/1005",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",

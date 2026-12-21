@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "feed"
                 ],
                 "title": "Podcast",
-                "url": "http://radio.example/index"
+                "url": "http://radio.example/frontiersmart"
             },
             {
                 "id": [
@@ -25,7 +25,7 @@ HTTP 200 application/json
                     "radio"
                 ],
                 "title": "Radio",
-                "url": "http://radio.example/index"
+                "url": "http://radio.example/frontiersmart"
             }
         ]
     }

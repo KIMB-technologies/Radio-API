@@ -13,7 +13,7 @@ HTTP 200 application/json
     },
     "content": {
         "title": "Episode B",
-        "url": "http://radio.example/?sSearchtype=5&Search=1008X2",
+        "url": "http://radio.example/frontiersmart/episode/1008X2",
         "description": "",
         "images": [
             {
@@ -27,7 +27,7 @@ HTTP 200 application/json
         ],
         "streams": [
             {
-                "url": "http://radio.example/?sSearchtype=5&Search=1008X2&play",
+                "url": "http://radio.example/frontiersmart/episode/1008X2/play",
                 "codec": {
                     "name": "MP3",
                     "bitrate": 64

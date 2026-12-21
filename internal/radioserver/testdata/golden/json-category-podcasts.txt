@@ -6,5 +6,5 @@ HTTP 200 application/json
         "categories"
     ],
     "title": "Categories",
-    "url": "http://radio.example/list?&tid=3&cat=Jazz"
+    "url": "http://radio.example/frontiersmart/category/2?type=podcast"
 }

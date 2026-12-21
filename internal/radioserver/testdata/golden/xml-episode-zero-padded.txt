@@ -4,16 +4,16 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>1</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/list?tid=3&id=1003</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/list?tid=3&id=1003</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml/podcast/1002</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml/podcast/1002</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>ShowEpisode</ItemType>
-    <ShowEpisodeID>1003X2</ShowEpisodeID>
+    <ShowEpisodeID>01002X1</ShowEpisodeID>
     <ShowName>Two Show</ShowName>
-    <Logo>http://radio.example/api/radios/1/utils/image/1003?radio_token=RADIO-TOKEN</Logo>
-    <ShowEpisodeName>Episode B</ShowEpisodeName>
-    <ShowEpisodeURL>http://radio.example/api/radios/1/utils/stream/1003X2?radio_token=RADIO-TOKEN</ShowEpisodeURL>
+    <Logo>http://radio.example/api/radios/1/utils/image/1002?radio_token=RADIO-TOKEN</Logo>
+    <ShowEpisodeName>Episode A</ShowEpisodeName>
+    <ShowEpisodeURL>http://host.test/a.mp3</ShowEpisodeURL>
     <BookmarkShow></BookmarkShow>
     <ShowDesc></ShowDesc>
     <ShowFormat>Podcast</ShowFormat>

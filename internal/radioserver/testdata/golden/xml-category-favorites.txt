@@ -4,8 +4,8 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>1</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/?go=initial</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/?go=initial</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Station</ItemType>

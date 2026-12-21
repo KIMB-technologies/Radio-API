@@ -4,37 +4,37 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>5</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/?go=initial</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/?go=initial</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Countries</Title>
-    <UrlDir>http://radio.example/radio-browser?by=countries&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/countries</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/countries</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Languages</Title>
-    <UrlDir>http://radio.example/radio-browser?by=languages&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=languages&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/languages</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/languages</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Tags</Title>
-    <UrlDir>http://radio.example/radio-browser?by=tags&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=tags&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/tags</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/tags</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Top Click</Title>
-    <UrlDir>http://radio.example/radio-browser?by=topclick&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=topclick&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/topclick</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/topclick</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Top Vote</Title>
-    <UrlDir>http://radio.example/radio-browser?by=topvote&term=none</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=topvote&term=none</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/topvote</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/topvote</UrlDirBackUp>
   </Item>
 </ListOfItems>

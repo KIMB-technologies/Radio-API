@@ -6,7 +6,7 @@ HTTP 200 application/json
         "radiobrowser"
     ],
     "title": "Radio-Browser",
-    "url": "http://radio.example/radio-browser?by=bogus&term=x",
+    "url": "http://radio.example/frontiersmart/radio-browser/bogus/x",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "invalidrequest"
                 ],
                 "title": "Invalid request!",
-                "url": "http://radio.example/?go=initial"
+                "url": "http://radio.example/frontiersmart"
             }
         ]
     }

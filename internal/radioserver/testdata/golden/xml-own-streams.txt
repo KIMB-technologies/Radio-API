@@ -1,0 +1,16 @@
+HTTP 200 text/plain;charset=UTF-8
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ListOfItems>
+  <ItemCount>1</ItemCount>
+  <Item>
+    <ItemType>Previous</ItemType>
+    <UrlPrevious>http://radio.example/xml</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml</UrlPreviousBackUp>
+  </Item>
+  <Item>
+    <ItemType>Dir</ItemType>
+    <Title>No Stream Items found or error on JSON parse.</Title>
+    <UrlDir>http://radio.example/xml</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml</UrlDirBackUp>
+  </Item>
+</ListOfItems>

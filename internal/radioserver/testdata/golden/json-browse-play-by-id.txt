@@ -13,7 +13,7 @@ HTTP 200 application/json
     },
     "content": {
         "title": "Jazz FM",
-        "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef",
+        "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef",
         "description": "jazz,swing - Germany",
         "images": [
             {
@@ -27,7 +27,7 @@ HTTP 200 application/json
         ],
         "streams": [
             {
-                "url": "http://radio.example/?sSearchtype=3&Search=0123456789abcdef0123456789abcdef&play",
+                "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef/play",
                 "codec": {
                     "name": "MP3",
                     "bitrate": 64

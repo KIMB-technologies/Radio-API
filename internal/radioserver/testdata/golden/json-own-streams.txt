@@ -1,0 +1,23 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "directory",
+        "stream"
+    ],
+    "title": "Stream",
+    "url": "http://radio.example/frontiersmart/own-streams",
+    "content": {
+        "entries": [
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "nostreamitemsfoundorerroronjsonparse"
+                ],
+                "title": "No Stream Items found or error on JSON parse.",
+                "url": "http://radio.example/frontiersmart"
+            }
+        ]
+    }
+}

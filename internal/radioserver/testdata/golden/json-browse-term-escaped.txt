@@ -3,20 +3,20 @@ HTTP 200 application/json
     "id": [
         "frontiersmart",
         "directory",
-        "categories"
+        "radiobrowser"
     ],
-    "title": "Categories",
-    "url": "http://radio.example/list?&tid=1&cat=",
+    "title": "Radio-Browser",
+    "url": "http://radio.example/frontiersmart/radio-browser/tags/a%2Fb",
     "content": {
         "entries": [
             {
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1006"
+                    "0123456789abcdef0123456789abcdef"
                 ],
-                "title": "Radio One",
-                "url": "http://radio.example/?sSearchtype=3&Search=1006",
+                "title": "Jazz FM",
+                "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",
@@ -32,10 +32,10 @@ HTTP 200 application/json
                 "id": [
                     "frontiersmart",
                     "radio",
-                    "?sSearchtype=3&Search=1009"
+                    "fedcba9876543210fedcba9876543210"
                 ],
-                "title": "Share",
-                "url": "http://radio.example/?sSearchtype=3&Search=1009",
+                "title": "News 24",
+                "url": "http://radio.example/frontiersmart/radio/fedcba9876543210fedcba9876543210",
                 "images": [
                     {
                         "url": "http://radio.example/logo-default.png",
@@ -46,6 +46,15 @@ HTTP 200 application/json
                         "type": "cover"
                     }
                 ]
+            },
+            {
+                "id": [
+                    "frontiersmart",
+                    "directory",
+                    "nextpage"
+                ],
+                "title": "Next Page",
+                "url": "http://radio.example/frontiersmart/radio-browser/tags/a%2Fb?offset=50"
             }
         ]
     }

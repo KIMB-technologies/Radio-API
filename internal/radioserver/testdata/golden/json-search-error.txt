@@ -6,7 +6,7 @@ HTTP 200 application/json
         "error"
     ],
     "title": "Error",
-    "url": "http://radio.example/?sSearchtype=3&Search=Error",
+    "url": "http://radio.example/frontiersmart",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "noitemfoundforthisid"
                 ],
                 "title": "No item found for this ID!",
-                "url": "http://radio.example/?go=initial"
+                "url": "http://radio.example/frontiersmart"
             }
         ]
     }

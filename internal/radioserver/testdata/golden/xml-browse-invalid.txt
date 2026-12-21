@@ -5,7 +5,7 @@ HTTP 200 text/plain;charset=UTF-8
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Invalid request!</Title>
-    <UrlDir>http://radio.example/?go=initial</UrlDir>
-    <UrlDirBackUp>http://radio.example/?go=initial</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml</UrlDirBackUp>
   </Item>
 </ListOfItems>

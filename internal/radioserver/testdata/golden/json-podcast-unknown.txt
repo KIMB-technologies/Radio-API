@@ -6,5 +6,5 @@ HTTP 200 application/json
         "index"
     ],
     "title": "Index",
-    "url": "http://radio.example/?go=initial"
+    "url": "http://radio.example/frontiersmart"
 }

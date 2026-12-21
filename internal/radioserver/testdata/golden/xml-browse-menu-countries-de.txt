@@ -4,25 +4,25 @@ HTTP 200 text/plain;charset=UTF-8
   <ItemCount>3</ItemCount>
   <Item>
     <ItemType>Previous</ItemType>
-    <UrlPrevious>http://radio.example/radio-browser?by=none&term=none</UrlPrevious>
-    <UrlPreviousBackUp>http://radio.example/radio-browser?by=none&term=none</UrlPreviousBackUp>
+    <UrlPrevious>http://radio.example/xml/radio-browser</UrlPrevious>
+    <UrlPreviousBackUp>http://radio.example/xml/radio-browser</UrlPreviousBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>DE - Germany</Title>
-    <UrlDir>http://radio.example/radio-browser?by=countries&term=Germany</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=Germany</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/countries/Germany</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/countries/Germany</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>FR - France</Title>
-    <UrlDir>http://radio.example/radio-browser?by=countries&term=France</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=France</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/countries/France</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/countries/France</UrlDirBackUp>
   </Item>
   <Item>
     <ItemType>Dir</ItemType>
     <Title>Next Page</Title>
-    <UrlDir>http://radio.example/radio-browser?by=countries&term=none&offset=50</UrlDir>
-    <UrlDirBackUp>http://radio.example/radio-browser?by=countries&term=none&offset=50</UrlDirBackUp>
+    <UrlDir>http://radio.example/xml/radio-browser/countries?offset=50</UrlDir>
+    <UrlDirBackUp>http://radio.example/xml/radio-browser/countries?offset=50</UrlDirBackUp>
   </Item>
 </ListOfItems>

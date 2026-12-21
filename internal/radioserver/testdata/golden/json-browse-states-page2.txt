@@ -6,7 +6,7 @@ HTTP 200 application/json
         "radiobrowser"
     ],
     "title": "Radio-Browser",
-    "url": "http://radio.example/radio-browser?by=countries&term=Germany&offset=50",
+    "url": "http://radio.example/frontiersmart/radio-browser/countries/Germany?offset=50",
     "content": {
         "entries": [
             {
@@ -16,7 +16,7 @@ HTTP 200 application/json
                     "allstates"
                 ],
                 "title": "All States",
-                "url": "http://radio.example/radio-browser?by=country-all&term=Germany"
+                "url": "http://radio.example/frontiersmart/radio-browser/country-all/Germany"
             },
             {
                 "id": [
@@ -25,7 +25,7 @@ HTTP 200 application/json
                     "berlin"
                 ],
                 "title": "Berlin",
-                "url": "http://radio.example/radio-browser?by=states&term=Berlin"
+                "url": "http://radio.example/frontiersmart/radio-browser/states/Berlin"
             },
             {
                 "id": [
@@ -34,7 +34,7 @@ HTTP 200 application/json
                     "hamburg"
                 ],
                 "title": "Hamburg",
-                "url": "http://radio.example/radio-browser?by=states&term=Hamburg"
+                "url": "http://radio.example/frontiersmart/radio-browser/states/Hamburg"
             },
             {
                 "id": [
@@ -43,7 +43,7 @@ HTTP 200 application/json
                     "nextpage"
                 ],
                 "title": "Next Page",
-                "url": "http://radio.example/radio-browser?by=countries&term=Germany&offset=100"
+                "url": "http://radio.example/frontiersmart/radio-browser/countries/Germany?offset=100"
             }
         ]
     }

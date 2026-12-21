@@ -1,0 +1,31 @@
+HTTP 200 application/json
+{
+    "id": [
+        "frontiersmart",
+        "radio",
+        "0123456789abcdef0123456789abcdef"
+    ],
+    "title": "Jazz FM",
+    "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef",
+    "description": "jazz,swing - Germany",
+    "images": [
+        {
+            "url": "http://radio.example/api/radios/2/utils/image/0123456789abcdef0123456789abcdef?radio_token=RADIO-TOKEN",
+            "size": [
+                150,
+                150
+            ],
+            "type": "cover"
+        }
+    ],
+    "streams": [
+        {
+            "url": "http://radio.example/frontiersmart/radio/0123456789abcdef0123456789abcdef/play",
+            "codec": {
+                "name": "MP3",
+                "bitrate": 64
+            },
+            "reliability": 1
+        }
+    ]
+}
