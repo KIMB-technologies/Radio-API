@@ -35,6 +35,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `Radio-Views.md`: the `/api/radios/{id}/radio/...` views and their JSON format
 	- `Radio-Tree.md`: the menu tree of a radio, as the preview and the Radio-API show it
 	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
+	- `Radio-Routes.md`: the paths of the XML and JSON radios, what the radios decide themselves, and the open route decisions (a plan until it is built)
 - `VERSION`: The version of the build (embedded by `buildinfo.go`, shown at `/api/version`); also used by the CI in `.github`
 
 ## Coding rules

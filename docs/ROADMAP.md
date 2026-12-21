@@ -32,6 +32,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Status: the emulator is built for the XML and the JSON radio, with the terminal view, the checks, scripts (`-script`, `-run-test`) and tests against the Radio-API as a whole (`internal/radioserver/emulator_test.go`). A run in a real terminal is done. Windows is not checked (no Windows machine; problems will come in as issues). See [History.md](History.md).
 	- Use the "radio emulator" and make some improvements to the API routes for the radios nicer
 		- We use a lot of ? & params at the moment, but could use less of those (more similar to modern JSON API)
+		- Status: the route plan (`/xml/...` and `/frontiersmart/...`, the constraints of the radios, open decisions) is in [Radio-Routes.md](Radio-Routes.md). Decided, not built yet; waiting for the final go.
 
 13. [ ] Code quality
 	- Optimize code layout, structure and quality
