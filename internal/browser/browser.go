@@ -34,7 +34,7 @@ const (
 	attempts  = 3
 	timeout   = 10 * time.Second
 	maxBody   = 5 << 20
-	userAgent = "Radio-API"
+	userAgent = "KIMB-technologies/Radio-API/Go"
 )
 
 var stationIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)

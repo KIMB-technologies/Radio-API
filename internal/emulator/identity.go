@@ -56,7 +56,7 @@ func DefaultIdentityPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "radio-emulator", "identity.json"), nil
+	return filepath.Join(dir, "eu.kimb-technologies.radio-api.emulator", "identity.json"), nil
 }
 
 // LoadIdentity reads the identity at path. If there is no file, a new identity is created and stored there.

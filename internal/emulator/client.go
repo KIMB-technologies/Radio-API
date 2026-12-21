@@ -17,7 +17,7 @@ const (
 	// maxRedirects is how many redirects are followed, as the radios do.
 	maxRedirects = 10
 	// userAgent identifies the emulator. The radios' own User-Agent is not known for the XML radio.
-	userAgent = "radio-emulator"
+	userAgent = "KIMB-technologies/Radio-API/emulator"
 )
 
 // Exchange is one request the emulator sent and the answer it got.
