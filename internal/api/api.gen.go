@@ -15,6 +15,42 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ExportPodcastType.
+const (
+	ExportPodcastTypeNc  ExportPodcastType = "nc"
+	ExportPodcastTypeRss ExportPodcastType = "rss"
+)
+
+// Valid indicates whether the value is a known member of the ExportPodcastType enum.
+func (e ExportPodcastType) Valid() bool {
+	switch e {
+	case ExportPodcastTypeNc:
+		return true
+	case ExportPodcastTypeRss:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportStationType.
+const (
+	ExportStationTypeNc    ExportStationType = "nc"
+	ExportStationTypeRadio ExportStationType = "radio"
+)
+
+// Valid indicates whether the value is a known member of the ExportStationType enum.
+func (e ExportStationType) Valid() bool {
+	switch e {
+	case ExportStationTypeNc:
+		return true
+	case ExportStationTypeRadio:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthChecks.
 const (
 	HealthChecksError HealthChecks = "error"
@@ -129,6 +165,36 @@ func (e RadioEpisodeType) Valid() bool {
 	}
 }
 
+// Defines values for RadioExportFormat.
+const (
+	RadioApiRadioExport RadioExportFormat = "radio-api-radio-export"
+)
+
+// Valid indicates whether the value is a known member of the RadioExportFormat enum.
+func (e RadioExportFormat) Valid() bool {
+	switch e {
+	case RadioApiRadioExport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RadioExportFormatVersion.
+const (
+	N1 RadioExportFormatVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the RadioExportFormatVersion enum.
+func (e RadioExportFormatVersion) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RadioStationType.
 const (
 	RadioStationTypeStation RadioStationType = "station"
@@ -156,6 +222,24 @@ func (e TypeFilter) Valid() bool {
 	case TypeFilterPodcast:
 		return true
 	case TypeFilterStation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRadioParamsMode.
+const (
+	Append  ImportRadioParamsMode = "append"
+	Replace ImportRadioParamsMode = "replace"
+)
+
+// Valid indicates whether the value is a known member of the ImportRadioParamsMode enum.
+func (e ImportRadioParamsMode) Valid() bool {
+	switch e {
+	case Append:
+		return true
+	case Replace:
 		return true
 	default:
 		return false
@@ -225,6 +309,65 @@ type EpisodeFinished struct {
 type Error struct {
 	Error string `json:"error"`
 }
+
+// ExportBrowserStation defines model for ExportBrowserStation.
+type ExportBrowserStation struct {
+	// Id Radio-Browser station ID, 32 hex digits without dashes
+	Id   string `json:"id"`
+	Logo string `json:"logo"`
+	Name string `json:"name"`
+	Url  string `json:"url"`
+}
+
+// ExportCategory defines model for ExportCategory.
+type ExportCategory struct {
+	Favorite bool   `json:"favorite"`
+	Id       int    `json:"id"`
+	Name     string `json:"name"`
+}
+
+// ExportLastStream A recently played stream, either a station or podcast of the file (item_id) or a Radio-Browser station (radio_browser)
+type ExportLastStream struct {
+	// ItemId ID of an entry of stations or podcasts in the same file
+	ItemId *int `json:"item_id,omitempty"`
+
+	// PlayedAt Unix seconds
+	PlayedAt     int64                 `json:"played_at"`
+	RadioBrowser *ExportBrowserStation `json:"radio_browser,omitempty"`
+}
+
+// ExportPodcast defines model for ExportPodcast.
+type ExportPodcast struct {
+	// CategoryId ID of an entry of categories in the same file
+	CategoryId  *int              `json:"category_id"`
+	Description string            `json:"description"`
+	FinalUrl    bool              `json:"final_url"`
+	Id          int               `json:"id"`
+	Logo        string            `json:"logo"`
+	Name        string            `json:"name"`
+	Proxy       bool              `json:"proxy"`
+	Type        ExportPodcastType `json:"type"`
+	Url         string            `json:"url"`
+}
+
+// ExportPodcastType defines model for ExportPodcast.Type.
+type ExportPodcastType string
+
+// ExportStation defines model for ExportStation.
+type ExportStation struct {
+	// CategoryId ID of an entry of categories in the same file
+	CategoryId  *int              `json:"category_id"`
+	Description string            `json:"description"`
+	Id          int               `json:"id"`
+	Logo        string            `json:"logo"`
+	Name        string            `json:"name"`
+	Proxy       bool              `json:"proxy"`
+	Type        ExportStationType `json:"type"`
+	Url         string            `json:"url"`
+}
+
+// ExportStationType defines model for ExportStation.Type.
+type ExportStationType string
 
 // Health defines model for Health.
 type Health struct {
@@ -302,6 +445,38 @@ type ItemKind string
 
 // ItemType radio or nc for stations, rss or nc for podcasts (nc is a Nextcloud public share)
 type ItemType string
+
+// LegacyImportResult defines model for LegacyImportResult.
+type LegacyImportResult struct {
+	Radios []LegacyImportedRadio `json:"radios"`
+
+	// Skipped IDs of the legacy app of the radios that were not imported, those without stations and podcasts or without a valid MAC and R-ID
+	Skipped []int `json:"skipped"`
+
+	// Warnings Parts of the file that belong to no radio of its table and were skipped; the warnings of a radio are in its imported part
+	Warnings []string `json:"warnings"`
+}
+
+// LegacyImportedRadio defines model for LegacyImportedRadio.
+type LegacyImportedRadio struct {
+	// Code GUI code to claim the radio with
+	Code string `json:"code"`
+
+	// CodeChanged True if the legacy GUI code was taken by another radio here, so the radio got a new one
+	CodeChanged bool `json:"code_changed"`
+
+	// Id ID of the radio here
+	Id int `json:"id"`
+
+	// Imported The numbers of entries added
+	Imported RadioImportResult `json:"imported"`
+
+	// LegacyId ID of the radio in the legacy app
+	LegacyId int `json:"legacy_id"`
+
+	// Replaced Number of radios here with the same MAC or R-ID, which were deleted (0, 1 or 2)
+	Replaced int `json:"replaced"`
+}
 
 // MergeInput defines model for MergeInput.
 type MergeInput struct {
@@ -387,6 +562,43 @@ type RadioEpisode struct {
 
 // RadioEpisodeType defines model for RadioEpisode.Type.
 type RadioEpisodeType string
+
+// RadioExport The content of one radio. The IDs only link the entries of the file to each other; an import gives new ones
+type RadioExport struct {
+	Categories []ExportCategory `json:"categories"`
+	ExportedAt time.Time        `json:"exported_at"`
+
+	// FinishedEpisodes URLs of the episodes already heard
+	FinishedEpisodes []string                 `json:"finished_episodes"`
+	Format           RadioExportFormat        `json:"format"`
+	FormatVersion    RadioExportFormatVersion `json:"format_version"`
+	LastStreams      []ExportLastStream       `json:"last_streams"`
+	Podcasts         []ExportPodcast          `json:"podcasts"`
+	Stations         []ExportStation          `json:"stations"`
+}
+
+// RadioExportFormat defines model for RadioExport.Format.
+type RadioExportFormat string
+
+// RadioExportFormatVersion defines model for RadioExport.FormatVersion.
+type RadioExportFormatVersion int
+
+// RadioImportResult The numbers of entries added
+type RadioImportResult struct {
+	Categories       int `json:"categories"`
+	FinishedEpisodes int `json:"finished_episodes"`
+	LastStreams      int `json:"last_streams"`
+	Podcasts         int `json:"podcasts"`
+
+	// RadioBrowserLatest Radio-Browser stations added to the category Radio-Browser latest
+	RadioBrowserLatest int `json:"radio_browser_latest"`
+
+	// Stations Without the stations of radio_browser_latest
+	Stations int `json:"stations"`
+
+	// Warnings Entries that were skipped, and why
+	Warnings []string `json:"warnings"`
+}
 
 // RadioInput defines model for RadioInput.
 type RadioInput struct {
@@ -540,6 +752,9 @@ type Unauthorized = Error
 // AdminImportJSONBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONBody = map[string]any
 
+// AdminImportLegacyJSONBody defines body for AdminImportLegacy for application/json ContentType.
+type AdminImportLegacyJSONBody = map[string]any
+
 // LoginParams defines parameters for Login.
 type LoginParams struct {
 	// Expire Lifetime of the new token as a Go duration, e.g. `720h`. Above zero and at most `8760h`; otherwise 400
@@ -551,6 +766,15 @@ type SearchBrowserStationsParams struct {
 	// Name Name to search for
 	Name string `form:"name" json:"name"`
 }
+
+// ImportRadioParams defines parameters for ImportRadio.
+type ImportRadioParams struct {
+	// Mode replace deletes the stations, podcasts, categories, finished episodes and last streams of the radio first; append keeps them
+	Mode ImportRadioParamsMode `form:"mode" json:"mode"`
+}
+
+// ImportRadioParamsMode defines parameters for ImportRadio.
+type ImportRadioParamsMode string
 
 // ListItemsParams defines parameters for ListItems.
 type ListItemsParams struct {
@@ -613,6 +837,9 @@ type StreamItemParams struct {
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
 type AdminImportJSONRequestBody = AdminImportJSONBody
 
+// AdminImportLegacyJSONRequestBody defines body for AdminImportLegacy for application/json ContentType.
+type AdminImportLegacyJSONRequestBody = AdminImportLegacyJSONBody
+
 // AdminCreateRadioJSONRequestBody defines body for AdminCreateRadio for application/json ContentType.
 type AdminCreateRadioJSONRequestBody = RadioInput
 
@@ -639,6 +866,9 @@ type CreateCategoryJSONRequestBody = CategoryInput
 
 // UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
 type UpdateCategoryJSONRequestBody = CategoryInput
+
+// ImportRadioJSONRequestBody defines body for ImportRadio for application/json ContentType.
+type ImportRadioJSONRequestBody = RadioExport
 
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = ItemInput
@@ -790,6 +1020,9 @@ type ServerInterface interface {
 	// AdminImport Replace all data with a JSON export (admin). All tokens are revoked, the importing admin has to log in again
 	// (POST /api/admin/import)
 	AdminImport(w http.ResponseWriter, r *http.Request)
+	// AdminImportLegacy Import the radios of a JSON export of the legacy PHP app (admin)
+	// (POST /api/admin/import-legacy)
+	AdminImportLegacy(w http.ResponseWriter, r *http.Request)
 	// AdminListRadios List all radios (admin)
 	// (GET /api/admin/radios)
 	AdminListRadios(w http.ResponseWriter, r *http.Request)
@@ -850,6 +1083,12 @@ type ServerInterface interface {
 	// UpdateCategory Rename or change the favorite flag of a category
 	// (PUT /api/radios/{id}/categories/{categoryId})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId)
+	// ExportRadio Export the stations, podcasts, categories, finished episodes and last streams of a radio as JSON
+	// (GET /api/radios/{id}/export)
+	ExportRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// ImportRadio Import an export of a radio into this radio, replacing its content or adding to it
+	// (POST /api/radios/{id}/import)
+	ImportRadio(w http.ResponseWriter, r *http.Request, id Id, params ImportRadioParams)
 	// ListItems List the stations and podcasts of a radio
 	// (GET /api/radios/{id}/items)
 	ListItems(w http.ResponseWriter, r *http.Request, id Id, params ListItemsParams)
@@ -981,6 +1220,20 @@ func (siw *ServerInterfaceWrapper) AdminImport(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminImportLegacy operation middleware
+func (siw *ServerInterfaceWrapper) AdminImportLegacy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminImportLegacy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1413,6 +1666,74 @@ func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCategory(w, r, id, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportRadio operation middleware
+func (siw *ServerInterfaceWrapper) ExportRadio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportRadio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportRadio operation middleware
+func (siw *ServerInterfaceWrapper) ImportRadio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ImportRadioParams
+
+	// ------------- Required query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportRadio(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2554,6 +2875,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/admin/image-cache", wrapper.AdminClearImageCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/export", wrapper.AdminExport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/import", wrapper.AdminImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/import-legacy", wrapper.AdminImportLegacy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/categories", wrapper.ListCategories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/categories", wrapper.CreateCategory)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/categories/{categoryId}", wrapper.DeleteCategory)
@@ -2564,6 +2886,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.GetItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}", wrapper.UpdateItem)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/items/{itemId}/episodes/{episodeId}/finished", wrapper.SetEpisodeFinished)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/export", wrapper.ExportRadio)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/{id}/import", wrapper.ImportRadio)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.DeleteMerge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)

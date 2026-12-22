@@ -25,16 +25,14 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 12. [x] Testing approaches: the radio emulator for the XML and JSON radio (`cmd/radio-emulator/`, terminal view, checks, scripts, tests against the Radio-API) and the routes as `/xml/...` and `/frontiersmart/...`. Both real radios work (the owner's report). Windows is not checked. See [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md).
 13. [x] Code quality: review with refactors (shared links, one stream ID parser, dead code removed), emulator scripts for favorites, categories, Recent and own streams, security fixes (proxy media types, claim codes, `ALLOWED_DOMAIN` caching, owner changes, unused radios, image limits, own password change), code rules in [Code-Rules.md](Code-Rules.md), fixes of `legacy/docs`. See [History.md](History.md).
+14. [x] Data migration and import/export: `POST /api/admin/import-legacy` (radios of the PHP app), `GET /api/radios/{id}/export` and `POST /api/radios/{id}/import` (content of one radio). JSON API only. See [History.md](History.md).
 
 ## Open
-
-14. [ ] Data migration and import/export
-	- Admins: import a JSON export of the legacy PHP app into the Go app (users, radios with MAC/RID/code, stations, podcasts, categories, finished episodes, last streams), so existing installations can switch. The PHP export is based on its `im-export.php` feature. Stations and podcasts get new IDs when imported (RID, MAC and GUI code are kept); radio merges can be dropped
-	- Users: export and import the stations, podcasts and categories of one radio as JSON (backup, moving to another radio or server). Not part of the admin dump format; tokens, MAC, RID and code are not included
 
 15. [ ] Web interface polish
 	- Make the GUI a bit nicer (layout, styling)
 	- A form for users to change their own password (`PUT /api/me/password`, done in the JSON API in step 13)
+	- Forms for the import of the legacy app (admin page) and the export and import of a radio (edit page, with replace or append), done in the JSON API in step 14
 	- Optional imprint and privacy policy links (URLs from the config, e.g. `IMPRINT_URL`), shown in the footer of `/app/`
 
 16. [ ] Release preparation

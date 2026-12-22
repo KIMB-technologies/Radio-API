@@ -343,6 +343,7 @@ func TestAdminOnly(t *testing.T) {
 		{"POST", "/api/admin/radios"},
 		{"GET", "/api/admin/export"},
 		{"POST", "/api/admin/import"},
+		{"POST", "/api/admin/import-legacy"},
 	} {
 		f.expect(f.do(route.method, route.path, aliceToken, map[string]any{}), http.StatusForbidden)
 		f.expect(f.do(route.method, route.path, "", map[string]any{}), http.StatusUnauthorized)
@@ -413,7 +414,7 @@ func TestExportImport(t *testing.T) {
 
 	rec := f.do("GET", "/api/admin/export", adminToken, nil)
 	f.expect(rec, http.StatusOK)
-	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, "radio-api-export.json") {
+	if cd := rec.Header().Get("Content-Disposition"); cd != `attachment; filename="Radio-API_admin-export_2030-01-01_12-00-00.json"` {
 		t.Errorf("Content-Disposition = %q", cd)
 	}
 	export := rec.Body.Bytes()

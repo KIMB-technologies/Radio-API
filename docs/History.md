@@ -587,3 +587,19 @@ Security review (step 4 of the step), with the owner's decisions:
 - Not added: that a radio follows a 302 from a stream url (a plain station gets its outside url directly, so this is not confirmed), why the XML radio sometimes shows no logos, the meaning of the token after the RID (ROADMAP step 18, WiFi-RadioAPI issue 1).
 - Typos fixed in the four files.
 - Step 13 is closed.
+
+## Data migration and import/export (step 14)
+
+Three routes, JSON API only; the forms in the Web UI are part of step 15. How they work is in [Architecture.md](Architecture.md#import-and-export).
+
+- `POST /api/admin/import-legacy` imports the radios of an export of the PHP app. Owner's decisions: a radio with the same MAC or R-ID is replaced (deleted, then imported); GUI codes stay, so users claim their radios after the import; merges are not imported; radios without stations and podcasts are skipped; the unread state is imported (`unread.json` becomes `finished_episodes`); the last Radio-Browser stations become stations in a category `Radio-Browser latest` instead of last streams, which would need a Radio-Browser request per station.
+- `GET /api/radios/{id}/export` and `POST /api/radios/{id}/import?mode=replace|append` move the content of one radio (stations, podcasts, categories, finished episodes, last streams), without the radio itself and its merges. Radio-Browser last streams import as in the legacy import.
+- Decisions taken while building it:
+	- The legacy table is read from `ids` only, since merges rewrite `macs` and `rids`. Legacy and Go store the `mac` parameter as the radio sends it, so imported XML radios are recognized.
+	- An invalid MAC or R-ID in the legacy table is left out with a warning instead of rejecting the file (the sample export of the owner had mixed-case R-IDs, which neither app accepts); invalid stations, podcasts and episode URLs are skipped with warnings in both imports.
+	- A legacy radio with only finished episodes or Radio-Browser stations counts as empty and is skipped.
+	- The append import skips an item with the same kind, name, URL and category, so importing a file twice adds nothing.
+	- Last streams of items are kept on import (with the new IDs), since they need no outside request.
+	- The JSON API calls the store for both, as for the admin dump; the store resolves nothing itself, so the handler reads the content radio (`ContentRadioID`) for the export, and the import checks the merge in its transaction.
+	- The file names are `Radio-API_admin-export_<date>_<time>.json` (the admin dump, before `radio-api-export.json`) and `Radio-API_user-export_radio-<id>_<date>_<time>.json` (the owner asked for names by type, admin and user), in UTC, where the PHP app used local time.
+- Tests: `internal/store/legacy_test.go` and `radiodump_test.go` (made-up identifiers, round trip, append twice, replace, invalid entries, merged radio, rejected files leave the data unchanged), `internal/api/radio_dump_test.go` (access, file names, mode, 409, 413, the export matches `RadioExport` of the spec). The sample export of the owner was imported in a scratch database: radios 1 and 9 imported, 2 to 8 skipped.

@@ -133,8 +133,26 @@ Favorites are categories with the `favorite` flag. They are listed after the roo
 - A merge is radio to radio (`radio_merges`). Stations, podcasts, finished episodes and last streams come from the merge target. A merged radio has no state of its own. Deleting the target unmerges the radios that use it, and they fall back to their own items. The web UI warns before this.
 - `last_streams` refers to a local item (`item_id`) or to a Radio-Browser station (`browser_uuid`), each with its own foreign key and `ON DELETE CASCADE`. Per radio there is one quota of 40 entries (`browserLastMax`), shared by all kinds. Every add trims the least recently played entries.
 - `radio_browser_known` is not a pure cache. Rows are kept and refetched when `fetched_at` is older than `CACHE_EXPIRE`. A row is removed only when the table grows too big, and its `last_streams` rows go with it.
-- JSON export and import use `format_version` 1. Tokens are excluded. `radio_browser_known` is included, because `last_streams` refers to it. Pure caches are never part of the dump.
+- JSON export and import use `format_version` 1. Tokens are excluded. `radio_browser_known` is included, because `last_streams` refers to it. Pure caches are never part of the dump. The other imports and exports are in [Import and export](#import-and-export).
 - Default sort of directories: by name, in natural order (`internal/utils/natural`), as the legacy app.
+
+## Import and export
+
+Three kinds of JSON files, all in `internal/store`, called by the JSON API directly (dumps are not radio tasks, see [Code-Rules.md](Code-Rules.md)). Each import runs in one transaction: on an error nothing is changed. Bodies are capped at 64 MiB (`maxImportBody`, 413 above). The file names tell the kinds apart and carry the time of the export in UTC: `Radio-API_admin-export_<date>_<time>.json` and `Radio-API_user-export_radio-<id>_<date>_<time>.json` (the legacy app wrote `Radio-API_export_<date>_<time>.json`).
+
+- The admin dump (`GET /api/admin/export`, `POST /api/admin/import`, `dump.go`): the whole database, replaced on import; see [Storage](#storage).
+- The export of a radio (`GET /api/radios/{id}/export`, `POST /api/radios/{id}/import?mode=replace|append`, `radiodump.go`, format `radio-api-radio-export` version 1): categories, stations, podcasts, finished episodes and last streams of the radio. Owner or admin, like the other radio routes. The radio itself (MAC, R-ID, code, user, `radio_token`) and merges are not in it. The IDs in the file only link its entries (`category_id`, `item_id`); the import gives new ones.
+	- Export reads the content radio, so a merged radio exports its target's content. Import writes the radio itself; the store answers 409 for a merged radio, checked in its transaction (as `ownItems` in the service).
+	- `replace` deletes the radio's items, categories, finished episodes and last streams first; the radio row with its user, code, token and the merges into it stays. `append` keeps them.
+	- Categories are matched by name. An item with the same kind, name, URL and category as one the radio has (or one added before in the same import) is not added again, and references go to the existing one, so importing a file twice adds nothing. Finished episodes are added (`INSERT OR IGNORE`). Last streams of items are mapped to the new IDs and keep the newer time; the quota is trimmed after.
+	- A Radio-Browser last stream carries its name, URL and logo in the file. The import does not make it a last stream again (that needs the station in `radio_browser_known`, so a request to Radio-Browser per station on another server); it becomes a station in the category `Radio-Browser latest` (`store.BrowserLatestCategory`).
+	- Entries that are not valid (failed `validateItem`, unknown category or item reference, bad episode URL) are skipped and listed in `warnings`; a wrong format, version or unknown field rejects the file (400).
+- The legacy import (`POST /api/admin/import-legacy`, admin, `legacy.go`): the file of the legacy "Import & Export" page (`ImExport.php`), an object with the files of its data directory as keys.
+	- The radios come from `table.json` `ids` only (`[mac, code]` or `[mac, code, rid]`); its `macs`, `rids` and `codes` are lookups that merges change, so they are not read, and merges are not imported. Other keys: `radios_<id>.json`, `podcasts_<id>.json`, `unread.json`, `radiobrowser.json`; `env.json`, `__version__` and `__date__` are ignored; an unknown key rejects the file. PHP writes empty objects as `[]`, so every object is also read as a list (`phpMap`).
+	- A radio without stations and podcasts is skipped (also if it has finished episodes or Radio-Browser stations). For each other radio, every radio here with its MAC or R-ID is deleted first with all its data and its user (radios merged into a deleted one fall back to their own content). It is created without user, with its MAC, R-ID and GUI code, a new `radio_token` and `last_seen` now; the user claims it with the code. A code that another radio has already is replaced by a new one (`code_changed`).
+	- An invalid MAC or R-ID is left out with a warning (a radio with neither is skipped), an invalid code is replaced; a MAC, R-ID or code used twice in the table rejects the file, since one radio of the import would delete another.
+	- The items go through the same path as the import of a radio: categories from the `category` names of the items (none is a favorite, since legacy favorites were a setting of the whole app), `desc` as description. `unread.json` lists the episodes the radio has started (shown without `*`), so they become `finished_episodes`; the old form `<podcast id>-<url>` loses its prefix. The Radio-Browser stations of `radiobrowser.json` become stations in `Radio-Browser latest`, newest first.
+	- The answer lists per radio its legacy ID, new ID, code, `code_changed`, the number of radios replaced and what was imported, and the legacy IDs skipped.
 
 ## Item fields by kind
 
@@ -202,8 +220,8 @@ The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec i
 
 - `app`: register, login, logout, `me`, the own password change (`PUT /api/me/password`), Radio-Browser search (`/api/radio-browser/search`)
 - `app_radios`: list, claim, delete, unclaim, merge and unmerge radios, `radio-browser-latest`
-- `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark
-- `app_admin`: users, radios, export and import
+- `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark, export and import of a radio (`/api/radios/{id}/export`, `/api/radios/{id}/import`)
+- `app_admin`: users, radios, export and import, the import of the legacy app (`/api/admin/import-legacy`)
 - `radio`: the views of a radio, `/api/radios/{id}/radio/...`, GET only (see [Radio-Views.md](Radio-Views.md))
 - `general`: `/api/version` and `/api/healthz`, without a login (see below)
 

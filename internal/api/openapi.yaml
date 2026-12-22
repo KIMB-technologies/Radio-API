@@ -541,6 +541,7 @@ paths:
       tags:
         - app_admin
       summary: Export all data as a JSON document (admin); tokens are not included
+      description: The file name is `Radio-API_admin-export_<date>_<time>.json` (UTC).
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -574,6 +575,46 @@ paths:
       responses:
         '204':
           description: Data replaced
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+
+  /api/admin/import-legacy:
+    post:
+      operationId: adminImportLegacy
+      tags:
+        - app_admin
+      summary: Import the radios of a JSON export of the legacy PHP app (admin)
+      description: |
+        Takes the file of the legacy "Import & Export" page (`Radio-API_export_<date>_<time>.json`). Each radio of its
+        `table.json` (the `ids` part) with stations or podcasts is imported with its MAC, R-ID and GUI code, its stations,
+        podcasts and categories, and its finished episodes (`unread.json`). A radio here with the same MAC or R-ID is
+        deleted first, with all its data and its owner; the imported radios have no owner and can be claimed by their GUI code.
+        A GUI code that another radio here has already is replaced by a new one. Radios without stations and podcasts
+        are skipped, and merges are not imported. The last Radio-Browser stations of a radio (`radiobrowser.json`) become
+        stations in the category `Radio-Browser latest`. Stations, podcasts and episodes that are not valid here are
+        skipped and listed in `warnings`. All of it runs in one transaction: on an error nothing is changed.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: The radios imported
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyImportResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -853,6 +894,82 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/export:
+    get:
+      operationId: exportRadio
+      tags:
+        - app_radios_items
+      summary: Export the stations, podcasts, categories, finished episodes and last streams of a radio as JSON
+      description: |
+        For a backup, or to move the content to another radio or server with the import of a radio. The radio itself
+        (MAC, R-ID, GUI code, owner, radio_token) and its merges are not part of it. A merged radio exports the content
+        it uses, that of its target. The file name is `Radio-API_user-export_radio-<id>_<date>_<time>.json` (UTC).
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RadioExport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/import:
+    post:
+      operationId: importRadio
+      tags:
+        - app_radios_items
+      summary: Import an export of a radio into this radio, replacing its content or adding to it
+      description: |
+        Stations, podcasts and categories get new IDs. Categories are matched by name. A station or podcast with the
+        same kind, name, URL and category as one the radio has already is not added again. Finished episodes are
+        added. Last streams of stations and podcasts are kept; the Radio-Browser stations of the last streams become
+        stations in the category `Radio-Browser latest`, as in the import of the legacy app, so that no Radio-Browser
+        requests are needed. Entries that are not valid are skipped and listed in `warnings`. A radio that uses the
+        stations and podcasts of another radio (a merge) cannot import (409).
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: mode
+          in: query
+          required: true
+          description: replace deletes the stations, podcasts, categories, finished episodes and last streams of the radio first; append keeps them
+          schema:
+            type: string
+            enum: [replace, append]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RadioExport'
+      responses:
+        '200':
+          description: What was imported
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RadioImportResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
 
   /api/radios/{id}/merge:
     get:
@@ -2011,6 +2128,190 @@ components:
           type: string
         description:
           type: string
+
+    RadioExport:
+      type: object
+      description: The content of one radio. The IDs only link the entries of the file to each other; an import gives new ones
+      required: [format, format_version, exported_at, categories, stations, podcasts, finished_episodes, last_streams]
+      properties:
+        format:
+          type: string
+          enum: [radio-api-radio-export]
+        format_version:
+          type: integer
+          enum: [1]
+        exported_at:
+          type: string
+          format: date-time
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportCategory'
+        stations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportStation'
+        podcasts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportPodcast'
+        finished_episodes:
+          type: array
+          description: URLs of the episodes already heard
+          items:
+            type: string
+        last_streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportLastStream'
+    ExportCategory:
+      type: object
+      required: [id, name, favorite]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        favorite:
+          type: boolean
+    ExportStation:
+      type: object
+      required: [id, name, description, logo, url, type, proxy, category_id]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        logo:
+          type: string
+        url:
+          type: string
+        type:
+          type: string
+          enum: [radio, nc]
+        proxy:
+          type: boolean
+        category_id:
+          type: integer
+          nullable: true
+          description: ID of an entry of categories in the same file
+    ExportPodcast:
+      type: object
+      required: [id, name, description, logo, url, type, final_url, proxy, category_id]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        logo:
+          type: string
+        url:
+          type: string
+        type:
+          type: string
+          enum: [rss, nc]
+        final_url:
+          type: boolean
+        proxy:
+          type: boolean
+        category_id:
+          type: integer
+          nullable: true
+          description: ID of an entry of categories in the same file
+    ExportLastStream:
+      type: object
+      description: A recently played stream, either a station or podcast of the file (item_id) or a Radio-Browser station (radio_browser)
+      required: [played_at]
+      properties:
+        played_at:
+          type: integer
+          format: int64
+          description: Unix seconds
+        item_id:
+          type: integer
+          description: ID of an entry of stations or podcasts in the same file
+        radio_browser:
+          $ref: '#/components/schemas/ExportBrowserStation'
+    ExportBrowserStation:
+      type: object
+      required: [id, name, url, logo]
+      properties:
+        id:
+          type: string
+          description: Radio-Browser station ID, 32 hex digits without dashes
+        name:
+          type: string
+        url:
+          type: string
+        logo:
+          type: string
+    RadioImportResult:
+      type: object
+      description: The numbers of entries added
+      required: [categories, stations, podcasts, finished_episodes, last_streams, radio_browser_latest, warnings]
+      properties:
+        categories:
+          type: integer
+        stations:
+          type: integer
+          description: Without the stations of radio_browser_latest
+        podcasts:
+          type: integer
+        finished_episodes:
+          type: integer
+        last_streams:
+          type: integer
+        radio_browser_latest:
+          type: integer
+          description: Radio-Browser stations added to the category Radio-Browser latest
+        warnings:
+          type: array
+          description: Entries that were skipped, and why
+          items:
+            type: string
+    LegacyImportResult:
+      type: object
+      required: [radios, skipped, warnings]
+      properties:
+        radios:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegacyImportedRadio'
+        skipped:
+          type: array
+          description: IDs of the legacy app of the radios that were not imported, those without stations and podcasts or without a valid MAC and R-ID
+          items:
+            type: integer
+        warnings:
+          type: array
+          description: Parts of the file that belong to no radio of its table and were skipped; the warnings of a radio are in its imported part
+          items:
+            type: string
+    LegacyImportedRadio:
+      type: object
+      required: [legacy_id, id, code, code_changed, replaced, imported]
+      properties:
+        legacy_id:
+          type: integer
+          description: ID of the radio in the legacy app
+        id:
+          type: integer
+          description: ID of the radio here
+        code:
+          type: string
+          description: GUI code to claim the radio with
+        code_changed:
+          type: boolean
+          description: True if the legacy GUI code was taken by another radio here, so the radio got a new one
+        replaced:
+          type: integer
+          description: Number of radios here with the same MAC or R-ID, which were deleted (0, 1 or 2)
+        imported:
+          $ref: '#/components/schemas/RadioImportResult'
 
     MergeStatus:
       type: object

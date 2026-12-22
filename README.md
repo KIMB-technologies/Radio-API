@@ -159,6 +159,12 @@ The admin user is created on start if it does not exist. If it exists, its passw
 
 In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage stations, podcasts, episodes, categories and merges, and search Radio-Browser. The preview shows the radio's menu as the radio shows it. Admins see all radios and users, and export and import the database as JSON.
 
+### Moving from the PHP version
+
+Export the data of the PHP version on its "Import & Export" page, and send the file to `POST /api/admin/import-legacy` as an admin (for example in the Swagger UI at `/api/`). Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known here is replaced. Merges are not imported. The radios have no owner afterwards: each user claims their radios with the GUI code, as before.
+
+The content of one radio can be exported with `GET /api/radios/{id}/export` and imported into a radio with `POST /api/radios/{id}/import?mode=append` (adds to the radio) or `?mode=replace` (replaces its stations, podcasts and categories), for a backup or a move to another radio or server.
+
 ## Differences from the PHP version
 
 The routes and responses of the Radio-API follow the PHP version (`legacy/php`), except for these deliberate differences:

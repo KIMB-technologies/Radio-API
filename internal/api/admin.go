@@ -133,10 +133,7 @@ func (s *Server) AdminExport(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Disposition", `attachment; filename="radio-api-export.json"`)
-	w.WriteHeader(http.StatusOK)
-	w.Write(buf.Bytes())
+	writeAttachment(w, exportFileName("admin-export", s.now()), buf.Bytes())
 }
 
 // AdminImport replaces all data with a JSON export. This revokes all tokens, including the one of the admin.
@@ -144,15 +141,38 @@ func (s *Server) AdminImport(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.requireAdmin(w, r); !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBody)
-	err := s.store.Import(r.Context(), r.Body)
-	var tooLarge *http.MaxBytesError
-	switch {
-	case errors.As(err, &tooLarge):
-		writeError(w, http.StatusRequestEntityTooLarge, "import file too large")
-	case err != nil:
-		writeStoreError(w, err)
-	default:
-		w.WriteHeader(http.StatusNoContent)
+	limitImport(w, r)
+	if err := s.store.Import(r.Context(), r.Body); err != nil {
+		writeImportError(w, err)
+		return
 	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// AdminImportLegacy imports the radios of an export of the legacy PHP app (see store.ImportLegacy).
+func (s *Server) AdminImportLegacy(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	limitImport(w, r)
+	res, err := s.store.ImportLegacy(r.Context(), r.Body)
+	if err != nil {
+		writeImportError(w, err)
+		return
+	}
+	out := LegacyImportResult{Radios: []LegacyImportedRadio{}, Skipped: res.Skipped, Warnings: res.Warnings}
+	if out.Warnings == nil {
+		out.Warnings = []string{}
+	}
+	for _, rd := range res.Radios {
+		out.Radios = append(out.Radios, LegacyImportedRadio{
+			LegacyId:    rd.LegacyID,
+			Id:          rd.ID,
+			Code:        rd.Code,
+			CodeChanged: rd.CodeChanged,
+			Replaced:    rd.Replaced,
+			Imported:    importResultJSON(rd.Imported),
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
