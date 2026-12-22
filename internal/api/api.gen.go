@@ -677,6 +677,9 @@ type Version struct {
 	// Latest The newest release (null until the update check exists)
 	Latest *string `json:"latest"`
 
+	// UpdateAvailable True if latest is newer than version (always false until the update check exists)
+	UpdateAvailable bool `json:"update_available"`
+
 	// Version The version of the build, e.g. v3.0.2, or the development name from the VERSION file
 	//
 	// Example: v3.0.2

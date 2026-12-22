@@ -1,19 +1,57 @@
 {{define "content"}}
-<section>
-	<h2>{{.Tr "user.heading"}}</h2>
-	<p id="radios-empty" hidden>{{.Tr "user.empty"}}</p>
-	<table id="radios" hidden>
-		<thead>
-			<tr><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.actions"}}</th></tr>
-		</thead>
-		<tbody></tbody>
-	</table>
-</section>
-<section>
-	<h2>{{.Tr "user.claim_heading"}}</h2>
-	<form id="claim-form" class="inline">
-		<label>{{.Tr "label.code"}}<input name="code" autocomplete="off" required></label>
-		<button type="submit">{{.Tr "button.claim"}}</button>
-	</form>
-</section>
+<div class="tabs" role="tablist">
+	<a href="#radios" role="tab">{{.Tr "user.tab.radios"}}</a>
+	<a href="#manage" role="tab">{{.Tr "user.tab.manage"}}</a>
+</div>
+<div id="tab-radios" role="tabpanel" hidden>
+	<section>
+		<h2>{{.Tr "user.heading"}}</h2>
+		<p id="radios-empty" hidden>{{.Tr "user.empty"}}</p>
+		<div class="scroll">
+			<table id="radios" hidden>
+				<thead>
+					<tr><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.actions"}}</th></tr>
+				</thead>
+				<tbody></tbody>
+			</table>
+		</div>
+	</section>
+	<section>
+		<h2>{{.Tr "user.claim_heading"}}</h2>
+		<p>{{.Tr "user.claim_hint"}}</p>
+		<form id="claim-form" class="inline">
+			<label>{{.Tr "label.code"}}<input name="code" autocomplete="off" required></label>
+			<button type="submit" class="primary">{{.Tr "button.claim"}}</button>
+		</form>
+		<details>
+			<summary>{{.Tr "help.claim.title"}}</summary>
+			<ul>
+				<li>{{.Tr "help.claim.code"}}</li>
+				<li>{{.Tr "help.claim.claim"}}</li>
+				<li>{{.Tr "help.claim.unclaim"}}</li>
+				<li>{{.Tr "help.claim.unused"}}</li>
+			</ul>
+		</details>
+	</section>
+</div>
+<div id="tab-manage" role="tabpanel" hidden>
+	<section>
+		<h2>{{.Tr "user.password.heading"}}</h2>
+		<p class="hint">{{.Tr "user.password.hint"}}</p>
+		<form id="password-form" class="stack">
+			<label>{{.Tr "label.password_current"}}<input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+			<label>{{.Tr "label.password_new"}}<input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+			<label>{{.Tr "label.password_repeat"}}<input name="repeat" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+			<div class="buttons"><button type="submit" class="primary">{{.Tr "button.change_password"}}</button></div>
+		</form>
+	</section>
+	<section>
+		<h2>{{.Tr "tokens.heading"}}</h2>
+		<p class="hint">{{.Tr "tokens.hint"}}</p>
+		<table id="tokens">
+			<thead><tr><th>{{.Tr "tokens.created"}}</th><th>{{.Tr "tokens.expires"}}</th></tr></thead>
+			<tbody></tbody>
+		</table>
+	</section>
+</div>
 {{end}}

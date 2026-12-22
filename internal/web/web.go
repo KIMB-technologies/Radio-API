@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 )
 
@@ -31,6 +32,9 @@ type Options struct {
 	AllowRegister bool
 	// ImageCache shows the logo cache section of the admin page (IMAGE_CACHE is a directory).
 	ImageCache bool
+	// FooterHTML is put into the footer of every page as it is (FOOTER_HTML). It comes from the config of the
+	// server, never from a user; the Content-Security-Policy still blocks scripts and inline styles in it.
+	FooterHTML string
 	// Texts are the translations, shared with the other routes; nil loads them.
 	Texts *i18n.Bundle
 }
@@ -42,6 +46,8 @@ type pageData struct {
 	T             i18n.Messages
 	AllowRegister bool
 	ImageCache    bool
+	FooterHTML    template.HTML
+	Build         buildinfo.Info
 	// RadioID is the radio of the edit page; empty on other pages.
 	RadioID string
 }
@@ -59,6 +65,7 @@ type handler struct {
 	pages         map[string]*template.Template
 	allowRegister bool
 	imageCache    bool
+	footerHTML    template.HTML
 }
 
 // New returns the handler for /app/.
@@ -83,7 +90,7 @@ func New(opts Options) (http.Handler, error) {
 		return nil, err
 	}
 
-	h := &handler{bundle: bundle, pages: pages, allowRegister: opts.AllowRegister, imageCache: opts.ImageCache}
+	h := &handler{bundle: bundle, pages: pages, allowRegister: opts.AllowRegister, imageCache: opts.ImageCache, footerHTML: template.HTML(opts.FooterHTML)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /app/{$}", h.page("user"))
 	mux.HandleFunc("GET /app/admin", h.page("admin"))
@@ -110,7 +117,7 @@ func (h *handler) page(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		lang := h.language(w, r)
 		msgs := h.bundle.Messages(lang)
-		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister, ImageCache: h.imageCache, RadioID: r.PathValue("id")}
+		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister, ImageCache: h.imageCache, FooterHTML: h.footerHTML, Build: buildinfo.Current(), RadioID: r.PathValue("id")}
 
 		var buf bytes.Buffer
 		if err := h.pages[name].ExecuteTemplate(&buf, "layout", data); err != nil {

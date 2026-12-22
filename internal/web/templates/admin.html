@@ -1,59 +1,129 @@
 {{define "content"}}
 <p id="forbidden" hidden>{{.Tr "common.forbidden"}}</p>
 <div id="admin" hidden>
-	<section>
-		<h2>{{.Tr "admin.users"}}</h2>
-		<table id="users">
-			<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.username"}}</th><th>{{.Tr "label.admin"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
-			<tbody></tbody>
-		</table>
-		<h3 id="user-form-title">{{.Tr "admin.user.create"}}</h3>
-		<form id="user-form" class="stack">
-			<input type="hidden" name="id">
-			<label>{{.Tr "label.username"}}<input name="username" autocomplete="off" required></label>
-			<label>{{.Tr "label.password"}}<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
-			<p id="password-hint" class="hint" hidden>{{.Tr "admin.user.password_hint"}}</p>
-			<label class="check"><input name="is_admin" type="checkbox">{{.Tr "label.admin"}}</label>
-			<div class="buttons">
-				<button type="submit">{{.Tr "button.save"}}</button>
-				<button type="button" id="user-reset">{{.Tr "button.cancel"}}</button>
+	<div class="tabs" role="tablist">
+		<a href="#users" role="tab">{{.Tr "admin.users"}}</a>
+		<a href="#radios" role="tab">{{.Tr "admin.radios"}}</a>
+		<a href="#data" role="tab">{{.Tr "admin.dump"}}</a>
+		<a href="#more" role="tab">{{.Tr "admin.more"}}</a>
+	</div>
+
+	<div id="tab-users" role="tabpanel" hidden>
+		<section>
+			<h2>{{.Tr "admin.users"}}</h2>
+			<div class="scroll">
+				<table id="users">
+					<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.username"}}</th><th>{{.Tr "label.admin"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
+					<tbody></tbody>
+				</table>
 			</div>
-		</form>
-	</section>
-	<section>
-		<h2>{{.Tr "admin.radios"}}</h2>
-		<table id="admin-radios">
-			<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.user_id"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
-			<tbody></tbody>
-		</table>
-		<h3 id="radio-form-title">{{.Tr "admin.radio.create"}}</h3>
-		<form id="radio-form" class="stack">
-			<input type="hidden" name="id">
-			<label>{{.Tr "label.mac"}}<input name="mac" autocomplete="off" required></label>
-			<label>{{.Tr "label.rid"}}<input name="r_id" autocomplete="off" required></label>
-			<label>{{.Tr "label.user_id"}}<input name="user_id" type="number" min="1"></label>
-			<p class="hint">{{.Tr "admin.radio.user_hint"}}</p>
-			<div class="buttons">
-				<button type="submit">{{.Tr "button.save"}}</button>
-				<button type="button" id="radio-reset">{{.Tr "button.cancel"}}</button>
+			<div class="buttons"><button type="button" id="new-user" class="primary">{{.Tr "admin.user.create"}}</button></div>
+		</section>
+	</div>
+
+	<div id="tab-radios" role="tabpanel" hidden>
+		<section>
+			<h2>{{.Tr "admin.radios"}}</h2>
+			<p class="hint">{{.Tr "admin.radio.hint"}}</p>
+			<div class="scroll">
+				<table id="admin-radios">
+					<thead><tr><th>{{.Tr "label.id"}}</th><th>{{.Tr "label.user"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.actions"}}</th></tr></thead>
+					<tbody></tbody>
+				</table>
 			</div>
-		</form>
-	</section>
-	{{if .ImageCache}}
-	<section>
-		<h2>{{.Tr "admin.images"}}</h2>
-		<p class="hint">{{.Tr "admin.images.hint"}}</p>
-		<p><button type="button" id="clear-images">{{.Tr "button.clear_images"}}</button></p>
-	</section>
-	{{end}}
-	<section>
-		<h2>{{.Tr "admin.dump"}}</h2>
-		<p class="hint">{{.Tr "admin.dump.hint"}}</p>
-		<p><a class="button" href="/api/admin/export" download>{{.Tr "button.export"}}</a></p>
-		<form id="import-form" class="inline">
-			<label>{{.Tr "label.file"}}<input name="file" type="file" accept="application/json,.json" required></label>
-			<button type="submit">{{.Tr "button.import"}}</button>
-		</form>
-	</section>
+			<div class="buttons"><button type="button" id="new-radio" class="primary">{{.Tr "admin.radio.create"}}</button></div>
+		</section>
+	</div>
+
+	<div id="tab-data" role="tabpanel" hidden>
+		<section>
+			<h2>{{.Tr "admin.export.heading"}}</h2>
+			<p>{{.Tr "admin.dump.hint"}}</p>
+			<p><a class="button" href="/api/admin/export" download>{{.Tr "button.export"}}</a></p>
+		</section>
+		<section>
+			<h2>{{.Tr "admin.import.heading"}}</h2>
+			<p>{{.Tr "admin.import.hint"}}</p>
+			<form id="import-form" class="inline">
+				<label>{{.Tr "label.file"}}<input name="file" type="file" accept="application/json,.json" required></label>
+				<button type="submit" class="danger">{{.Tr "admin.import.button"}}</button>
+			</form>
+		</section>
+		<section>
+			<h2>{{.Tr "admin.legacy.heading"}}</h2>
+			<p>{{.Tr "admin.legacy.hint"}}</p>
+			<ul>
+				<li>{{.Tr "admin.legacy.claim"}}</li>
+				<li>{{.Tr "admin.legacy.replace"}}</li>
+				<li>{{.Tr "admin.legacy.skip"}}</li>
+			</ul>
+			<form id="legacy-form" class="inline">
+				<label>{{.Tr "label.file"}}<input name="file" type="file" accept="application/json,.json" required></label>
+				<button type="submit" class="primary">{{.Tr "button.import"}}</button>
+			</form>
+			<div id="legacy-result" class="result" hidden></div>
+		</section>
+	</div>
+
+	<div id="tab-more" role="tabpanel" hidden>
+		<section>
+			<h2>{{.Tr "admin.version"}}</h2>
+			<dl id="version"></dl>
+		</section>
+		<section>
+			<h2>{{.Tr "admin.health"}}</h2>
+			<dl id="health"></dl>
+		</section>
+		<section>
+			<h2>{{.Tr "admin.images"}}</h2>
+			{{if .ImageCache}}
+			<p>{{.Tr "admin.images.hint"}}</p>
+			<p><button type="button" id="clear-images">{{.Tr "button.clear_images"}}</button></p>
+			{{else}}
+			<p>{{.Tr "admin.images.off"}}</p>
+			{{end}}
+		</section>
+	</div>
 </div>
+
+<dialog id="user-dialog" aria-labelledby="user-title">
+	<h2 id="user-title"></h2>
+	<form id="user-form" class="stack">
+		<label>{{.Tr "label.username"}}<input name="username" autocomplete="off" maxlength="64" required></label>
+		<label>{{.Tr "label.password"}}<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+		<p id="password-hint" class="hint" hidden>{{.Tr "admin.user.password_hint"}}</p>
+		<label class="check"><input name="is_admin" type="checkbox">{{.Tr "label.admin"}}</label>
+		<p class="form-error" role="alert" hidden></p>
+		<div class="buttons">
+			<button type="submit" class="primary">{{.Tr "button.save"}}</button>
+			<button type="button" data-close>{{.Tr "button.cancel"}}</button>
+		</div>
+	</form>
+</dialog>
+
+<dialog id="tokens-dialog" aria-labelledby="tokens-title">
+	<h2 id="tokens-title"></h2>
+	<table id="tokens">
+		<thead><tr><th>{{.Tr "tokens.created"}}</th><th>{{.Tr "tokens.expires"}}</th></tr></thead>
+		<tbody></tbody>
+	</table>
+	<p id="tokens-empty" class="hint" hidden>{{.Tr "tokens.empty"}}</p>
+	<div class="buttons"><button type="button" data-close>{{.Tr "button.close"}}</button></div>
+</dialog>
+
+<dialog id="radio-dialog" aria-labelledby="radio-title">
+	<h2 id="radio-title"></h2>
+	<form id="radio-form" class="stack">
+		<label>{{.Tr "label.mac"}}<input name="mac" autocomplete="off"></label>
+		<label>{{.Tr "label.rid"}}<input name="r_id" autocomplete="off"></label>
+		<p class="hint">{{.Tr "admin.radio.id_hint"}}</p>
+		<label>{{.Tr "label.user"}}<select name="user_id"></select></label>
+		<p class="hint">{{.Tr "admin.radio.user_hint"}}</p>
+		<p class="form-error" role="alert" hidden></p>
+		<div class="buttons">
+			<button type="submit" class="primary">{{.Tr "button.save"}}</button>
+			<button type="button" data-close>{{.Tr "button.cancel"}}</button>
+		</div>
+	</form>
+</dialog>
 {{end}}

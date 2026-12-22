@@ -1,73 +1,191 @@
+{{define "merged"}}
+<div class="banner" data-merged hidden>
+	<p>{{.Tr "edit.merged"}}</p>
+	<p><a data-merged-link href="/app/">{{.Tr "edit.merged_link"}}</a></p>
+</div>
+{{end}}
 {{define "content"}}
 <p><a href="/app/">{{.Tr "edit.back"}}</a> · <a href="/app/radios/{{.RadioID}}/preview">{{.Tr "button.preview"}}</a></p>
-<section>
-	<h2>{{.Tr "edit.heading"}}</h2>
-	<div id="merged" class="banner" hidden>
-		<p>{{.Tr "edit.merged"}}</p>
-		<p><a id="merged-link" href="/app/">{{.Tr "edit.merged_link"}}</a></p>
+<div class="tabs" role="tablist">
+	<a href="#items" role="tab">{{.Tr "edit.tab.items"}}</a>
+	<a href="#categories" role="tab">{{.Tr "edit.tab.categories"}}</a>
+	<a href="#manage" role="tab">{{.Tr "edit.tab.manage"}}</a>
+</div>
+
+<div id="tab-items" role="tabpanel" hidden>
+	{{template "merged" .}}
+	<div data-own hidden>
+		<section>
+			<h2>{{.Tr "edit.stations"}}</h2>
+			<p id="stations-empty" class="hint" hidden>{{.Tr "edit.stations_empty"}}</p>
+			<ul id="stations" class="rows"></ul>
+		</section>
+		<section>
+			<h2>{{.Tr "edit.podcasts"}}</h2>
+			<p id="podcasts-empty" class="hint" hidden>{{.Tr "edit.podcasts_empty"}}</p>
+			<ul id="podcasts" class="rows"></ul>
+		</section>
+		<section>
+			<h2>{{.Tr "edit.new"}}</h2>
+			<div class="buttons">
+				<button type="button" id="new-station" class="primary">{{.Tr "edit.station.create"}}</button>
+				<button type="button" id="new-podcast" class="primary">{{.Tr "edit.podcast.create"}}</button>
+				<button type="button" id="open-browser">{{.Tr "browser.open"}}</button>
+			</div>
+			<details>
+				<summary>{{.Tr "help.station.title"}}</summary>
+				<ul>
+					<li>{{.Tr "help.station.url"}}</li>
+					<li>{{.Tr "help.station.ssl"}}</li>
+					<li>{{.Tr "help.station.playlist"}}</li>
+					<li>{{.Tr "help.station.logo"}}</li>
+				</ul>
+			</details>
+			<details>
+				<summary>{{.Tr "help.podcast.title"}}</summary>
+				<ul>
+					<li>{{.Tr "help.podcast.url"}}</li>
+					<li>{{.Tr "help.podcast.logo"}}</li>
+					<li>{{.Tr "help.podcast.final_url"}}</li>
+				</ul>
+			</details>
+			<details>
+				<summary>{{.Tr "help.nc.title"}}</summary>
+				<ul>
+					<li>{{.Tr "help.nc.url"}} <code>https://cloud.example.org/s/AbCdEf123</code></li>
+					<li>{{.Tr "help.nc.station"}}</li>
+					<li>{{.Tr "help.nc.podcast"}}</li>
+					<li>{{.Tr "help.nc.folders"}}</li>
+				</ul>
+			</details>
+			<details>
+				<summary>{{.Tr "help.proxy.title"}}</summary>
+				<ul>
+					<li>{{.Tr "help.proxy.what"}}</li>
+					<li>{{.Tr "help.proxy.cost"}}</li>
+				</ul>
+			</details>
+		</section>
 	</div>
-	<p id="items-empty" class="hint" hidden>{{.Tr "edit.empty"}}</p>
-	<ul id="items" class="edit-list"></ul>
-</section>
-<section id="merge">
-	<h3>{{.Tr "edit.merge.heading"}}</h3>
-	<p class="hint">{{.Tr "edit.merge.hint"}}</p>
-	<p id="merge-current" hidden>{{.Tr "edit.merge.current"}} <strong id="merge-code"></strong></p>
-	<form id="merge-form" class="inline">
-		<label>{{.Tr "edit.merge.code"}}<input name="target_code" maxlength="64" autocomplete="off" required></label>
-		<button type="submit">{{.Tr "button.merge"}}</button>
-	</form>
-	<p><button type="button" id="unmerge" hidden>{{.Tr "button.unmerge"}}</button></p>
-</section>
-<section id="categories">
-	<h3>{{.Tr "edit.category.heading"}}</h3>
-	<p id="categories-empty" class="hint" hidden>{{.Tr "edit.category.empty"}}</p>
-	<ul id="category-list" class="edit-list"></ul>
-	<form id="category-form" class="inline">
-		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
-		<label class="check"><input name="favorite" type="checkbox">{{.Tr "edit.category.favorite"}}</label>
-		<button type="submit">{{.Tr "button.add"}}</button>
-	</form>
-</section>
-<section id="manage">
-	<h3 id="item-form-title">{{.Tr "edit.item.create"}}</h3>
+</div>
+
+<div id="tab-categories" role="tabpanel" hidden>
+	{{template "merged" .}}
+	<div data-own hidden>
+		<section>
+			<h2>{{.Tr "edit.category.heading"}}</h2>
+			<p class="hint">{{.Tr "edit.category.hint"}}</p>
+			<p id="categories-empty" class="hint" hidden>{{.Tr "edit.category.empty"}}</p>
+			<ul id="category-list" class="rows"></ul>
+			<div class="buttons"><button type="button" id="new-category" class="primary">{{.Tr "edit.category.create"}}</button></div>
+		</section>
+	</div>
+</div>
+
+<div id="tab-manage" role="tabpanel" hidden>
+	<section>
+		<h2>{{.Tr "edit.merge.heading"}}</h2>
+		<p>{{.Tr "edit.merge.hint"}}</p>
+		<details>
+			<summary>{{.Tr "help.merge.title"}}</summary>
+			<ul>
+				<li>{{.Tr "help.merge.what"}}</li>
+				<li>{{.Tr "help.merge.own"}}</li>
+				<li>{{.Tr "help.merge.limits"}}</li>
+			</ul>
+		</details>
+		<p id="merge-current" hidden>{{.Tr "edit.merge.current"}} <strong id="merge-code"></strong></p>
+		<form id="merge-form" class="inline">
+			<label>{{.Tr "edit.merge.code"}}<input name="target_code" maxlength="64" autocomplete="off" required></label>
+			<button type="submit" class="primary">{{.Tr "button.merge"}}</button>
+		</form>
+		<p><button type="button" id="unmerge" hidden>{{.Tr "button.unmerge"}}</button></p>
+	</section>
+	<section>
+		<h2>{{.Tr "edit.export.heading"}}</h2>
+		<p>{{.Tr "edit.export.hint"}}</p>
+		<p class="hint" data-merged hidden>{{.Tr "edit.export.merged"}}</p>
+		<p><a class="button" href="/api/radios/{{.RadioID}}/export" download>{{.Tr "button.export"}}</a></p>
+	</section>
+	<section>
+		<h2>{{.Tr "edit.import.heading"}}</h2>
+		<p class="hint" data-merged hidden>{{.Tr "edit.import.merged"}}</p>
+		<div data-own hidden>
+			<p>{{.Tr "edit.import.hint"}}</p>
+			<form id="radio-import-form" class="stack">
+				<label>{{.Tr "label.file"}}<input name="file" type="file" accept="application/json,.json" required></label>
+				<label class="check"><input name="mode" type="radio" value="append" checked>{{.Tr "edit.import.append"}}</label>
+				<label class="check"><input name="mode" type="radio" value="replace">{{.Tr "edit.import.replace"}}</label>
+				<div class="buttons"><button type="submit" class="primary">{{.Tr "button.import"}}</button></div>
+			</form>
+			<div id="radio-import-result" class="result" hidden></div>
+		</div>
+	</section>
+	<section>
+		<h2>{{.Tr "edit.unclaim.heading"}}</h2>
+		<p>{{.Tr "help.claim.unclaim"}}</p>
+		<p><button type="button" id="unclaim" class="danger">{{.Tr "button.unclaim"}}</button></p>
+	</section>
+	<section>
+		<h2>{{.Tr "edit.delete.heading"}}</h2>
+		<p>{{.Tr "edit.delete.hint"}}</p>
+		<p><button type="button" id="delete-radio" class="danger">{{.Tr "edit.delete.heading"}}</button></p>
+	</section>
+</div>
+
+<dialog id="item-dialog" aria-labelledby="item-title">
+	<h2 id="item-title"></h2>
 	<form id="item-form" class="stack">
-		<input type="hidden" name="id">
-		<label>{{.Tr "edit.item.kind"}}
-			<select name="kind">
-				<option value="station">{{.Tr "edit.station"}}</option>
-				<option value="podcast">{{.Tr "edit.podcast"}}</option>
-			</select>
-		</label>
 		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
-		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" required></label>
 		<label>{{.Tr "edit.item.type"}}<select name="type"></select></label>
-		<label>{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
-		<p id="note-description-podcast" class="hint" hidden>{{.Tr "edit.note.description_podcast"}}</p>
-		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
-		<p id="note-logo-podcast" class="hint" hidden>{{.Tr "edit.note.logo_podcast"}}</p>
+		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" aria-describedby="url-hint" required></label>
+		<p id="url-hint" class="hint"></p>
 		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
+		<label id="new-category-field" hidden>{{.Tr "edit.category.new_name"}}<input name="new_category" maxlength="200" required disabled></label>
+		<label data-kind="station">{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
+		<label data-kind="station">{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<p data-kind="station" class="hint">{{.Tr "edit.note.logo"}}</p>
 		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>
+		<p id="note-proxy" class="hint">{{.Tr "edit.note.proxy"}}</p>
 		<p id="note-proxy-nc" class="hint" hidden>{{.Tr "edit.note.proxy_nc"}}</p>
-		<label class="check"><input name="final_url" type="checkbox">{{.Tr "label.final_url"}}</label>
+		<label class="check" data-kind="podcast"><input name="final_url" type="checkbox">{{.Tr "label.final_url"}}</label>
+		<p id="note-final-url" class="hint" hidden>{{.Tr "edit.note.final_url"}}</p>
 		<p id="note-final-url-proxy" class="hint" hidden>{{.Tr "edit.note.final_url_proxy"}}</p>
+		<p class="form-error" role="alert" hidden></p>
 		<div class="buttons">
-			<button type="submit">{{.Tr "button.save"}}</button>
-			<button type="button" id="item-reset">{{.Tr "button.cancel"}}</button>
+			<button type="submit" class="primary">{{.Tr "button.save"}}</button>
+			<button type="button" data-close>{{.Tr "button.cancel"}}</button>
 		</div>
 	</form>
-</section>
-<section id="browser">
-	<h3>{{.Tr "browser.heading"}}</h3>
+</dialog>
+
+<dialog id="category-dialog" aria-labelledby="category-title">
+	<h2 id="category-title"></h2>
+	<form id="category-form" class="stack">
+		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
+		<label class="check"><input name="favorite" type="checkbox">{{.Tr "edit.category.favorite"}}</label>
+		<p class="hint">{{.Tr "edit.category.hint"}}</p>
+		<p class="form-error" role="alert" hidden></p>
+		<div class="buttons">
+			<button type="submit" class="primary">{{.Tr "button.save"}}</button>
+			<button type="button" data-close>{{.Tr "button.cancel"}}</button>
+		</div>
+	</form>
+</dialog>
+
+<dialog id="browser-dialog" aria-labelledby="browser-title">
+	<h2 id="browser-title">{{.Tr "browser.heading"}}</h2>
 	<p class="hint">{{.Tr "browser.hint"}}</p>
 	<form id="browser-form" class="inline">
 		<label>{{.Tr "browser.search"}}<input name="name" maxlength="200" required></label>
-		<button type="submit">{{.Tr "button.search"}}</button>
+		<button type="submit" class="primary">{{.Tr "button.search"}}</button>
+		<p class="form-error" role="alert" hidden></p>
 	</form>
 	<p id="browser-none" class="hint" hidden>{{.Tr "browser.none"}}</p>
-	<ul id="browser-results" class="edit-list"></ul>
+	<ul id="browser-results" class="rows"></ul>
 	<h3>{{.Tr "browser.last"}}</h3>
 	<p id="last-empty" class="hint" hidden>{{.Tr "browser.last_empty"}}</p>
-	<ul id="last-streams" class="edit-list"></ul>
-</section>
+	<ul id="last-streams" class="rows"></ul>
+	<div class="buttons"><button type="button" data-close>{{.Tr "button.close"}}</button></div>
+</dialog>
 {{end}}

@@ -151,7 +151,7 @@ func run(cfgPath string) error {
 			"radio-json.yaml": jsonapi.Spec,
 		},
 	})
-	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister, ImageCache: imageCache.Enabled(), Texts: texts})
+	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister, ImageCache: imageCache.Enabled(), FooterHTML: cfg.FooterHTML, Texts: texts})
 	if err != nil {
 		return err
 	}

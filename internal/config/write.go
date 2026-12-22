@@ -16,7 +16,7 @@ import (
 const DefaultAdminUser = "gopher"
 
 // envKeys lists the setting names that Load also reads from the environment.
-var envKeys = []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "STREAM_JSON", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE"}
+var envKeys = []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "STREAM_JSON", "TRUST_X_IP_PROTO", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE", "FOOTER_HTML"}
 
 // INI returns the config file text for c: every key with its value, in the format Load reads.
 func (c Config) INI() string {
@@ -37,6 +37,7 @@ func (c Config) INI() string {
 		{"Logo cache: 'off', or a directory where logos are downloaded once and served as 256x256 PNG (full build only)", "IMAGE_CACHE", c.ImageCache},
 		{"JSON list of own streams (IDs 1 to 999) as an http(s) URL, or 'off'; see README", "STREAM_JSON", c.StreamJSON},
 		{"Lifetime of login tokens as a Go duration (e.g. 2h)", "TOKEN_EXPIRE", formatDuration(c.TokenExpire)},
+		{"HTML added to the footer of /app/, e.g. a link to an imprint; write it between backticks: `<a href=\"https://example.org/imprint\">Imprint</a>`", "FOOTER_HTML", quoteINI(c.FooterHTML)},
 	}
 	var b strings.Builder
 	b.WriteString("# Radio-API configuration, written on first start.\n")
@@ -57,6 +58,15 @@ func formatDuration(d time.Duration) string {
 	default:
 		return d.String()
 	}
+}
+
+// quoteINI puts a value that is not empty between backticks, so that the characters # and ; do not end it.
+// A backtick in the HTML itself is written as its character reference.
+func quoteINI(value string) string {
+	if value == "" {
+		return ""
+	}
+	return "`" + strings.ReplaceAll(value, "`", "&#96;") + "`"
 }
 
 // envOverrides returns the setting names that are set to a non-empty value in the environment.

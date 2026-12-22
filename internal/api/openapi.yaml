@@ -36,7 +36,7 @@ paths:
       description: |
         The version is the first line of the VERSION file of the build that is not empty and not a comment.
         `development` is false only for a release version of the form vX.Y.Z. `latest` (the newest release) and
-        `checked` (when it was checked) are null until the app checks for updates.
+        `checked` (when it was checked) are null and `update_available` is false until the app checks for updates.
       security: []
       responses:
         '200':
@@ -1716,7 +1716,7 @@ components:
   schemas:
     Version:
       type: object
-      required: [version, latest, checked, development]
+      required: [version, latest, checked, update_available, development]
       properties:
         version:
           type: string
@@ -1731,6 +1731,9 @@ components:
           format: date-time
           nullable: true
           description: When the newest release was checked (null until the update check exists)
+        update_available:
+          type: boolean
+          description: True if latest is newer than version (always false until the update check exists)
         development:
           type: boolean
           description: True unless the version is a release of the form vX.Y.Z

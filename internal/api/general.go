@@ -13,13 +13,14 @@ import (
 // database makes the check fail instead of hanging.
 const healthTimeout = 2 * time.Second
 
-// GetVersion answers the version of the build. It needs no login. latest and checked stay null until the
-// app checks for newer releases.
+// GetVersion answers the version of the build. It needs no login. latest and checked stay null and
+// update_available stays false until the app checks for newer releases.
 func (s *Server) GetVersion(w http.ResponseWriter, _ *http.Request) {
 	info := buildinfo.Current()
 	writeJSON(w, http.StatusOK, Version{
-		Version:     info.Version,
-		Development: info.Development,
+		Version:         info.Version,
+		UpdateAvailable: false,
+		Development:     info.Development,
 	})
 }
 

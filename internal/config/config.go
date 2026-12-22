@@ -32,6 +32,7 @@ type Config struct {
 	AdminUser       string
 	AdminPW         string
 	TokenExpire     time.Duration
+	FooterHTML      string // HTML shown as it is in the footer of the Web UI, or empty
 }
 
 // TLSOff is the LISTEN_ADDR_TLS value that turns the HTTPS listener off.
@@ -117,6 +118,7 @@ func Load(path string) (Config, error) {
 		DBFile:        str("DB_FILE", def.DBFile),
 		AdminUser:     str("ADMIN_USER", ""),
 		AdminPW:       str("ADMIN_PW", ""),
+		FooterHTML:    str("FOOTER_HTML", ""),
 	}
 	if cfg.AllowedDomain == "" {
 		return Config{}, errors.New("ALLOWED_DOMAIN is required")

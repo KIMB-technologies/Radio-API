@@ -26,13 +26,17 @@ func TestVersionNeedsNoLogin(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		t.Fatalf("decode %q: %v", rec.Body.String(), err)
 	}
-	for _, key := range []string{"version", "latest", "checked", "development"} {
+	for _, key := range []string{"version", "latest", "checked", "update_available", "development"} {
 		if _, ok := raw[key]; !ok {
 			t.Errorf("key %q missing in %s", key, rec.Body.String())
 		}
 	}
 	if string(raw["latest"]) != "null" || string(raw["checked"]) != "null" {
 		t.Errorf("latest and checked = %s and %s, want null and null", raw["latest"], raw["checked"])
+	}
+
+	if string(raw["update_available"]) != "false" {
+		t.Errorf("update_available = %s, want false", raw["update_available"])
 	}
 
 	info := buildinfo.Current()

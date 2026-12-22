@@ -6,7 +6,7 @@
 	<title>{{.Title}} - {{.Tr "app.title"}}</title>
 	<link rel="stylesheet" href="/app/static/app.css">
 	<script type="application/json" id="i18n">{{.T}}</script>
-	<script src="/app/static/app.js" defer></script>
+	<script type="module" src="/app/static/app.js"></script>
 </head>
 <body data-page="{{.Page}}" data-radio-id="{{.RadioID}}">
 	<header>
@@ -14,19 +14,32 @@
 		<nav>
 			<a href="/app/" data-auth hidden>{{.Tr "nav.radios"}}</a>
 			<a href="/app/admin" data-admin hidden>{{.Tr "nav.admin"}}</a>
-			<button type="button" id="logout" data-auth hidden>{{.Tr "button.logout"}}</button>
 			<span class="langs">
 				<a href="?lang=de" hreflang="de">{{.Tr "lang.de"}}</a>
 				<a href="?lang=en" hreflang="en">{{.Tr "lang.en"}}</a>
 			</span>
-			<a href="/api/" target="_blank">
-				<button type="button">API &nearr;</button>
-			</a>
+			<button type="button" id="logout" data-auth hidden>{{.Tr "button.logout"}}</button>
 		</nav>
 	</header>
 	<main>
+		<p id="update" class="banner" hidden>{{.Tr "update.available"}} <strong id="update-version"></strong> · <a href="https://github.com/KIMB-technologies/Radio-API/releases/latest" target="_blank" rel="noopener">{{.Tr "update.link"}} &nearr;</a></p>
 		<p id="message" role="alert" hidden></p>
 		{{template "content" .}}
 	</main>
+	<footer>
+		<a href="/api/" target="_blank">{{.Tr "footer.api"}} &nearr;</a>
+		<a href="https://github.com/KIMB-technologies/Radio-API" target="_blank" rel="noopener">GitHub &nearr;</a>
+		<span>{{.Tr "footer.version"}}: {{if .Build.Development}}{{.Build.Version}}{{else}}<a href="https://github.com/KIMB-technologies/Radio-API/releases/tag/{{.Build.Version}}" target="_blank" rel="noopener">{{.Build.Version}}</a>{{end}}</span>
+		{{if .FooterHTML}}<span id="footer-custom">{{.FooterHTML}}</span>{{end}}
+	</footer>
+	<dialog id="ask" aria-labelledby="ask-text">
+		<form method="dialog">
+			<p id="ask-text"></p>
+			<div class="buttons">
+				<button id="ask-ok" value="ok"></button>
+				<button id="ask-cancel" value="cancel">{{.Tr "button.cancel"}}</button>
+			</div>
+		</form>
+	</dialog>
 </body>
 </html>{{end}}

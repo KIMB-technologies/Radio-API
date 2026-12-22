@@ -20,7 +20,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 11. [x] Own streams: `STREAM_JSON` names a JSON list of audio URLs, shared by all radios, with the IDs 1 to 999; live entries are stations, the others episodes without a number. The PHP app keeps its IDs (2000 to 2999). See [Architecture.md](Architecture.md#own-streams) and [History.md](History.md).
 	- Open: a radio with a list that mixes live and not live entries (the known issue in `legacy/Setup.md`) is not tried on a real radio. The XML answers match the PHP app in the pages checked. The JSON radio pages were checked on the Go side only.
 11a. [x] Version and health: `/api/version` (from the embedded `VERSION` file), `/api/healthz` (database and, with `IMAGE_CACHE` on, the cache directory; 200 or 503) and `radio-api healthz` for the Docker healthcheck. See [Architecture.md](Architecture.md#version-and-health) and [History.md](History.md).
-	- Open: the update check, which fills `latest` and `checked`, is not built; both are null.
+	- Open: the update check, which fills `latest`, `checked` and `update_available`, is not built (step 16).
 	- Open: `/api/healthz` from a loopback address skips `ALLOWED_DOMAIN`, so the local healthcheck works. This departs from "the filter applies to all web requests" in AGENTS.md; confirm or change it.
 
 12. [x] Testing approaches: the radio emulator for the XML and JSON radio (`cmd/radio-emulator/`, terminal view, checks, scripts, tests against the Radio-API) and the routes as `/xml/...` and `/frontiersmart/...`. Both real radios work (the owner's report). Windows is not checked. See [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md).
@@ -29,20 +29,16 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 14a. [x] `ALLOWED_DOMAIN` also takes IP addresses and ranges (IPv4 and IPv6), without a DNS lookup. See [History.md](History.md).
 14b. [x] Swagger UI is part of the full build only; `/api/` of the minimal build links to the three specs. See [History.md](History.md).
 
-## Open
+15. [x] Web interface polish: tabs, dialogs, a new edit page, the help texts of the PHP app, forms for all API routes of step 13 and 14, a footer with `FOOTER_HTML`, and the update message (view and API field only). See [History.md](History.md).
 
-15. [ ] Web interface polish
-	- Make the GUI a bit nicer (layout, styling)
-	- A form for users to change their own password (`PUT /api/me/password`, done in the JSON API in step 13)
-	- Forms for the import of the legacy app (admin page) and the export and import of a radio (edit page, with replace or append), done in the JSON API in step 14
-	- Optional imprint and privacy policy links (URLs from the config, e.g. `IMPRINT_URL`), shown in the footer of `/app/`
+## Open
 
 16. [ ] Release preparation
 	- Update `README.md` and `VERSION` for the new version
 	- Docker image and CI workflow in `.github`
 	- Do GitHub tags with v.0.x.x-alpha etc.?
 	- We will need a way to have the version of the running build; bundle VERSION? (Done in step 11a: `VERSION` is embedded, and `/api/version` shows it)
-	- Update check: look on GitHub whether a newer release exists and show a note in `/app/` (admins only, or all visitors via config value). Needs the release tags of this step
+	- Update check: look on GitHub whether a newer release exists and fill `latest`, `checked` and `update_available` of `GET /api/version` (now null, null and false). The message in `/app/` is there (step 15, admins only). Needs the release tags of this step
 		- How often to check (every three days?). Cache the result in memory: the first check after a day of running, so frequent restarts do not cause many requests. A config key turns it off, so the server does not contact GitHub
 		- Make sure this does not break the update check of the older PHP version, which uses the GitHub tags
 	- Done: a real JSON radio connects to the HTTPS listener (`LISTEN_ADDR_TLS`) with Go's default cipher suites, reported by the user. So RSA key exchange is not offered: a radio whose TLS stack needs it does not connect (a security trade-off, not taken). The radio does not check certificates (`legacy/docs/MajorityAPI.md`), so the self-signed certificate is accepted.

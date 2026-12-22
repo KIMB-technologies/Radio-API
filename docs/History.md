@@ -617,3 +617,16 @@ Three routes, JSON API only; the forms in the Web UI are part of step 15. How th
 - Why: Swagger UI is 2.3 MB of embedded JS and CSS. The minimal build shrinks from 17.3 to 15.0 MB (darwin/arm64) and from 18.0 to 15.8 MB (linux/amd64); the full build keeps its size.
 - Built as `docs_full.go` and `docs_minimal.go` in `internal/api`, like the image conversion. Tests: `TestDocsPage` in each build, and `TestRadioSpecsServed` in both.
 - Size of the full build, measured on darwin/arm64 (24.0 MB): rendering SVG logos (`tdewolff/canvas` and what it imports) is 6.1 MB, the other image formats and the scaling about 0.7 MB. Not changed.
+
+## Web interface polish (step 15)
+
+The owner's wishes: a footer, an update message, the API routes that had no form, an edit page with less scrolling and more details, the help texts of the PHP GUI, HTML dialogs instead of `confirm()`, tabs, and a preview that reloads when an episode is marked as heard.
+
+- No CSS or JS framework: `<dialog>`, CSS variables and ES modules are enough. `app.js` was split into one module per page. How it works is in [Architecture.md](Architecture.md#web-ui).
+- Owner's decisions: the update check stays in step 16, and only the API field (`update_available`, always false) and the view are built; the update message is for admins only, the version in the footer for everyone; one `FOOTER_HTML` for all languages.
+- `FOOTER_HTML` replaces the planned `IMPRINT_URL`. `gopkg.in/ini.v1` cuts a value at `#` and `;`, so the generated config puts it between backticks and the README says so.
+- Edit page: stations and podcasts are listed with their category, type, flags and address; new and edit share one dialog; a category can be made in it. Audio and episodes were removed, since the preview has them. Choosing a Radio-Browser station fills the form of a new station (as in the PHP GUI) instead of saving at once. Categories can be renamed.
+- New forms: own password, active logins (own, and per user for admins), export and import of a radio, unclaim and delete on the edit page (deleting for users was added on request, it was in the API only), legacy import with its result, version and health checks.
+- Help texts: taken from the PHP GUI and changed where this app differs (a Nextcloud station is one shuffled stream and not an M3U playlist, favorites are a flag of a category and not a name, the logo cache also serves logos to radios without SSL).
+- Fixed: deleting a radio on the admin page called `DELETE /api/admin/radios/{id}`, which does not exist. `TestAPICallsAreInSpec` now checks every call of the scripts against the spec. The admin form of a radio required a MAC and an RID, so a radio with only one of them could not be saved.
+- Checked in headless Chrome against a scratch database, both languages: all forms and dialogs, tabs, the preview order, a phone width. Radio-Browser and the update message were checked with stubbed answers.

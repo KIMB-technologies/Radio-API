@@ -94,6 +94,7 @@ func TestINIRoundTrip(t *testing.T) {
 	want.ListenAddrTLS = ":8443"
 	want.CertFile = "/etc/radio-api/cert.pem"
 	want.KeyFile = "/etc/radio-api/key.pem"
+	want.FooterHTML = `<a href="https://example.org/#imprint">Imprint &amp; 100% privacy</a>`
 	want.ImageCache = "/var/cache/radio-api/images"
 
 	got, err := Load(writeINI(t, want.INI()))

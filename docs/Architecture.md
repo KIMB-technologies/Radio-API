@@ -156,7 +156,7 @@ Three kinds of JSON files, all in `internal/store`, called by the JSON API direc
 
 ## Item fields by kind
 
-The JSON API stores every field of an item for both kinds and returns them all, but the radio views and the streams use only some of them. The web form disables the fields its kind does not use and shows a note for them; the OpenAPI spec says the same in the descriptions of `Item` and `ItemInput`. A stored value is kept: the form sends it back unchanged on save, so editing an item never clears a field the kind does not use.
+The JSON API stores every field of an item for both kinds and returns them all, but the radio views and the streams use only some of them. The web form shows only the fields its kind uses, and a note where a flag has no effect; the OpenAPI spec says the same in the descriptions of `Item` and `ItemInput`. A stored value is kept: the form sends it back unchanged on save, so editing an item never clears a field the kind does not use.
 
 | Field | Station | Podcast |
 |---|---|---|
@@ -204,7 +204,16 @@ A podcast without a feed logo shows the default image, whatever its database log
 - `internal/server/tls.go` (`TLSConfig`): with `CERT_FILE` and `KEY_FILE` both `self`, it makes an RSA 2048 certificate for `localhost`, the host name and the loopback addresses, valid for ten years, in memory only; it is new on each start and never written to disk. Otherwise the PEM pair is loaded. The minimum is TLS 1.2 with Go's default cipher suites. Checked with `openssl s_client`: TLS 1.2 with `TLS_RSA_WITH_AES_128_CBC_SHA` fails the handshake, so RSA key exchange is not offered (a real JSON radio connects with Go's default suites; see [ROADMAP.md](ROADMAP.md), step 16).
 - The base URL of the radio links follows the request: `https://` when the connection is TLS (`textFor` in `internal/radioapi`), or when `X-Forwarded-Proto` says so behind a trusted proxy. The writers clean the URLs as legacy `cleanUrl`: links of this server get the scheme of the request. An outside logo keeps `http://` for a radio on HTTPS (`CleanURL(..., false)`), because its server may have no HTTPS; an outside `https://` logo becomes `http://` for a radio on plain HTTP, which may not speak HTTPS. Legacy turned outside `http://` logos into `https://` too.
 - `internal/utils/outbound` is the outgoing client. Feeds and streams at a local address are refused unless `PROXY_LOCAL_RANGE = true`. Local means loopback, private, link-local, multicast and unspecified, and the ranges in `reserved` (`outbound.go`): `0.0.0.0/8`, `100.64.0.0/10` (carrier-grade NAT, Tailscale), `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4` with the broadcast address, and the NAT64 prefixes `64:ff9b::/96` and `64:ff9b:1::/48`. The check runs when the connection is opened, so DNS names and redirects are covered.
-- Pages send a strict Content-Security-Policy and have no inline script. The edit page allows `media-src` from any http or https host, because a station plays from its stream URL.
+- Pages send a strict Content-Security-Policy and have no inline script. `media-src` allows any http or https host, because the preview plays a station from its stream URL. The policy also covers `FOOTER_HTML`, which the footer shows unescaped (it comes from the config of the server, never from a user).
+
+## Web UI
+
+- `internal/web/templates`: one template per page (`login`, `user`, `edit`, `preview`, `admin`) in `layout.html`, which has the header, the update message, the footer and the dialog for questions. `internal/web/static`: ES modules without a bundler. `app.js` starts the page and loads its module (`user.js`, `edit.js`, ...); `common.js` has the shared parts. No CSS or JS framework.
+- Tabs: a link `#name` with `role="tab"` shows the panel `tab-name` (`initTabs`). The tab is in the address, so reload, back and links work.
+- Dialogs are `<dialog>` elements. `ask` replaces `confirm()`, `tell` replaces `alert()`. Forms use `onSubmit`, which shows an error inside the dialog (`.form-error`), since the page behind it is covered.
+- The edit page has no audio and starts nothing. The preview is the only page that plays, because a play changes the listening state.
+- After a change of the finished mark, the preview loads its list again. It does not after a play: showing the list of a podcast sets an episode started within the last two minutes back to unread.
+- `internal/web/web_test.go` checks the scripts against the templates (element IDs), the language files (text keys) and the OpenAPI spec (every `api('METHOD', ...)` call), so calls and keys are written as literals.
 
 ## Feeds, streams and i18n
 
@@ -230,7 +239,7 @@ The docs page at `/api/` depends on the build: `docs_full.go` embeds Swagger UI,
 ## Version and health
 
 - `buildinfo.go` (the repo root, package `buildinfo`) embeds the `VERSION` file with `go:embed`, so every build has it. The version is the first line that is not empty and not a `#` comment, trimmed. `Development` is false only for `vX.Y.Z`; the current file says `ng-golang-dev`, a development build. The file is parsed once at start, and a file without a version line makes the app panic; `TestEmbeddedVersion` checks the repo's file.
-- `GET /api/version` answers `version` and `development`. `latest` (the newest release) and `checked` (when it was checked) are null until the update check exists.
+- `GET /api/version` answers `version` and `development`. `latest` (the newest release) and `checked` (when it was checked) are null and `update_available` is false until the update check exists (`GetVersion`); the check decides there whether `latest` is newer, so clients do not compare versions. `/app/` shows its update message to admins when `update_available` is true.
 - `GET /api/healthz` runs the checks and answers 200 with `status: ok`, or 503 with `status: error`; `checks` has one result per check. The checks are in `service.Health`: the database (`Store.Ping`, `SELECT 1`, a read-only query, within two seconds, `healthTimeout` in `internal/api/general.go`) and, when `IMAGE_CACHE` is a directory, the cache directory (`images.Cache.Check` asks the OS with access(2) whether it is writable; on Windows it only checks that it is a directory). Nothing is written by the checks. Outside services are not checked. A failing check is logged on stderr.
 - `radio-api healthz [-config file]` (`cmd/radio-api/healthz.go`) is the Docker healthcheck: it reads the config (`config.Load`, nothing is written), asks `/api/healthz` on `LISTEN_ADDR` (the loopback address when the listener is on all addresses) and exits 0 if the answer is 200, 1 otherwise. `main` dispatches it before the server's own flags are parsed.
 - The filter lets `/api/healthz` through without `ALLOWED_DOMAIN` when the TCP peer is loopback (`isLocalHealthCheck` in `internal/server/server.go`). Only that path counts. `X-Real-IP` never makes a request local, but with `TRUST_X_IP_PROTO = true` it must be empty or loopback too: a reverse proxy on the same machine is a loopback peer for every client, so a proxied health check of a remote client is filtered as usual.

@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
 
+	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 )
 
@@ -148,8 +150,9 @@ func TestEditPage(t *testing.T) {
 func TestStaticFiles(t *testing.T) {
 	h := newHandler(t, false)
 	for path, typ := range map[string]string{
-		"/app/static/app.js":  "javascript",
-		"/app/static/app.css": "text/css",
+		"/app/static/app.js":    "javascript",
+		"/app/static/common.js": "javascript",
+		"/app/static/app.css":   "text/css",
 	} {
 		rec := get(t, h, path, nil)
 		if rec.Code != http.StatusOK {
@@ -185,30 +188,42 @@ func TestPreviewPage(t *testing.T) {
 	}
 }
 
-// TestTemplateKeysExist checks that every text key the templates and app.js use is in both languages.
+// sources returns the text of all templates and scripts of the Web UI by file name.
+func sources(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for dir, files := range map[string]interface {
+		ReadDir(string) ([]os.DirEntry, error)
+		ReadFile(string) ([]byte, error)
+	}{"templates": templateFiles, "static": staticFiles} {
+		entries, err := files.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			src, err := files.ReadFile(dir + "/" + e.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[e.Name()] = string(src)
+		}
+	}
+	return out
+}
+
+// TestTemplateKeysExist checks that every text key the templates and scripts use is in both languages.
 func TestTemplateKeysExist(t *testing.T) {
 	bundle, err := i18n.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	keys := map[string]bool{}
-	for _, file := range []string{"templates/layout.html", "templates/user.html", "templates/admin.html", "templates/login.html", "templates/edit.html", "templates/preview.html"} {
-		src, err := templateFiles.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range regexp.MustCompile(`\.Tr "([^"]+)"`).FindAllStringSubmatch(string(src), -1) {
-			keys[m[1]] = true
+	for _, src := range sources(t) {
+		for _, m := range regexp.MustCompile(`\.Tr "([^"]+)"|\bt\('([^']+)'[,)]`).FindAllStringSubmatch(src, -1) {
+			keys[m[1]+m[2]] = true
 		}
 	}
-	script, err := staticFiles.ReadFile("static/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range regexp.MustCompile(`\bt\('([^']+)'\)`).FindAllStringSubmatch(string(script), -1) {
-		keys[m[1]] = true
-	}
-	if len(keys) < 50 {
+	if len(keys) < 150 {
 		t.Fatalf("only %d keys found; the patterns no longer match the sources", len(keys))
 	}
 	for _, lang := range []string{"de", "en"} {
@@ -218,5 +233,81 @@ func TestTemplateKeysExist(t *testing.T) {
 				t.Errorf("%s: no text for %q", lang, key)
 			}
 		}
+	}
+}
+
+// TestElementsExist checks that every element a page script looks up by its ID is in the template of the page
+// or in the layout.
+func TestElementsExist(t *testing.T) {
+	src := sources(t)
+	for _, page := range []string{"login", "user", "edit", "preview", "admin"} {
+		html := src["layout.html"] + src[page+".html"]
+		for _, m := range regexp.MustCompile(`\$\('#([a-z-]+)[' ]`).FindAllStringSubmatch(src[page+".js"], -1) {
+			if !strings.Contains(html, `id="`+m[1]+`"`) {
+				t.Errorf("%s.js looks for #%s, which is not on the page", page, m[1])
+			}
+		}
+		for _, m := range regexp.MustCompile(`href="#([a-z]+)" role="tab"`).FindAllStringSubmatch(html, -1) {
+			if !strings.Contains(html, `id="tab-`+m[1]+`"`) {
+				t.Errorf("%s.html: tab %s has no panel", page, m[1])
+			}
+		}
+	}
+}
+
+// TestAPICallsAreInSpec checks that every call of the scripts and every link to the JSON API is an operation of
+// the OpenAPI spec, with its method.
+func TestAPICallsAreInSpec(t *testing.T) {
+	spec, err := os.ReadFile("../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	param := regexp.MustCompile(`\{[^}]*\}`)
+	operations := map[string]bool{}
+	path := ""
+	for _, line := range strings.Split(string(spec), "\n") {
+		if m := regexp.MustCompile(`^  (/api/\S*):$`).FindStringSubmatch(line); m != nil {
+			path = param.ReplaceAllString(m[1], "{}")
+		} else if m := regexp.MustCompile(`^    (get|post|put|delete):$`).FindStringSubmatch(line); m != nil {
+			operations[strings.ToUpper(m[1])+" "+path] = true
+		}
+	}
+
+	calls := 0
+	check := func(file, method, path string) {
+		calls++
+		if op := method + " " + path; !operations[op] {
+			t.Errorf("%s: %s is not in the spec", file, op)
+		}
+	}
+	for file, src := range sources(t) {
+		for _, m := range regexp.MustCompile("\\bapi\\('([A-Z]+)', ['`]([^'`?]+)").FindAllStringSubmatch(src, -1) {
+			check(file, m[1], "/api"+regexp.MustCompile(`\$\{[^}]*\}`).ReplaceAllString(m[2], "{}"))
+		}
+		for _, m := range regexp.MustCompile(`href="(/api/[^"]+)"`).FindAllStringSubmatch(src, -1) {
+			check(file, "GET", regexp.MustCompile(`\{\{[^}]*\}\}`).ReplaceAllString(m[1], "{}"))
+		}
+	}
+	if calls < 30 {
+		t.Fatalf("only %d calls found; the patterns no longer match the sources", calls)
+	}
+}
+
+func TestFooter(t *testing.T) {
+	const custom = `<a href="https://example.org/imprint">Imprint &amp; more</a>`
+	h, err := New(Options{FooterHTML: custom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/app/login", "/app/", "/app/admin", "/app/radios/1/edit", "/app/radios/1/preview"} {
+		body := get(t, h, path, nil).Body.String()
+		for _, want := range []string{custom, `href="/api/"`, `href="https://github.com/KIMB-technologies/Radio-API"`, buildinfo.Current().Version} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: the footer has no %s", path, want)
+			}
+		}
+	}
+	if body := get(t, newHandler(t, false), "/app/", nil).Body.String(); strings.Contains(body, "footer-custom") {
+		t.Error("the footer has a custom part without FOOTER_HTML")
 	}
 }

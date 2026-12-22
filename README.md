@@ -67,6 +67,7 @@ go run ./cmd/radio-api -config config.ini
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 | `IMAGE_CACHE` | `off` | `off`, or a directory for the logo cache (full build only). With a directory, each logo is downloaded once, converted to a 256×256 PNG and kept there, for all radios and users. Clear it in the admin view. Use an absolute path |
 | `STREAM_JSON` | `off` | `off`, or the URL of a JSON list of own streams (audio URLs), shared by all radios. See [Own streams](#own-streams) |
+| `FOOTER_HTML` | empty | HTML added to the footer of `/app/`, for example a link to an imprint. See [Footer](#footer) |
 
 ### Logos
 
@@ -92,6 +93,16 @@ Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loade
 - `logo` (optional): an http or https address. It goes through the logo cache when `IMAGE_CACHE` is on.
 
 The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since you set it; the streams in it follow `PROXY_LOCAL_RANGE` when they are played. If the list cannot be read, the last list that was read is kept.
+
+### Footer
+
+The footer of `/app/` links to the API documentation and to GitHub, and shows the version. `FOOTER_HTML` adds your own HTML to it, the same for all languages. In the INI file, write the value between backticks, because it would otherwise end at the first `#` or `;`:
+
+```ini
+FOOTER_HTML = `<a href="https://example.org/imprint">Imprint</a> <a href="https://example.org/privacy">Privacy</a>`
+```
+
+As an environment variable, it needs no backticks. The HTML is shown as it is. The browser blocks scripts, inline styles and images from other servers in it, so use it for text and links.
 
 ### HTTPS
 
@@ -163,13 +174,13 @@ The admin user is created on start if it does not exist. If it exists, its passw
 - **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token` (SameSite=Strict, not marked Secure, so it works with and without HTTPS). The token travels in clear text over plain HTTP, so use HTTPS (`LISTEN_ADDR_TLS`, or a reverse proxy) for remote access.
 - **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header, on the Radio-API paths (`/xml/…` and `/frontiersmart/…`). The streams of the radios are at `/api/radios/{id}/utils/stream/{streamId}` (a station, an episode such as `1001X2`, or a Radio-Browser station) and the logos at `/api/radios/{id}/utils/image/{imageId}`. The radios get these links from their own API, with the `radio_token` of the radio in them; unclaiming a radio makes a new token, which revokes the old links. A radio that is not claimed, has no stations, podcasts or categories and has not called for 10 days is removed; when it calls again it gets a new code. A request without a radio identity redirects to `/app/`.
 
-In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage stations, podcasts, episodes, categories and merges, and search Radio-Browser. The preview shows the radio's menu as the radio shows it. Admins see all radios and users, and export and import the database as JSON.
+In the Web UI, users claim a radio with its code (the MAC and RID are shown masked, except to admins). On the edit page of a radio they manage its stations, podcasts and categories, find stations in Radio-Browser, merge it with another radio, export and import its content, and unclaim or delete it. The preview shows the radio's menu as the radio shows it; episodes are played and marked as heard there. On the start page, users also change their password and see their active logins. Admins see all radios and users, export and import the database as JSON, import from the PHP version, clear the logo cache, and see the version and the health checks.
 
 ### Moving from the PHP version
 
-Export the data of the PHP version on its "Import & Export" page, and send the file to `POST /api/admin/import-legacy` as an admin (for example in the Swagger UI at `/api/` of the full build). Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known here is replaced. Merges are not imported. The radios have no owner afterwards: each user claims their radios with the GUI code, as before.
+Export the data of the PHP version on its "Import & Export" page, and import the file as an admin in `/app/` (Administration, Import and export), or send it to `POST /api/admin/import-legacy`. Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known here is replaced. Merges are not imported. The radios have no owner afterwards: each user claims their radios with the GUI code, as before.
 
-The content of one radio can be exported with `GET /api/radios/{id}/export` and imported into a radio with `POST /api/radios/{id}/import?mode=append` (adds to the radio) or `?mode=replace` (replaces its stations, podcasts and categories), for a backup or a move to another radio or server.
+The content of one radio is exported and imported on its edit page (Manage radio), or with `GET /api/radios/{id}/export` and `POST /api/radios/{id}/import?mode=append` (adds to the radio) or `?mode=replace` (replaces its stations, podcasts and categories), for a backup or a move to another radio or server.
 
 ## Differences from the PHP version
 

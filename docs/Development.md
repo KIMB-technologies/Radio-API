@@ -151,7 +151,7 @@ The docs page at `/api/` is embedded from `internal/api/docs/`: Swagger UI (`ind
 
 ## Web UI
 
-The UI is in `internal/web/`: Go templates, `static/app.js` and `static/app.css`. The JavaScript only calls the JSON API. Texts are in `internal/i18n/locales/`, one INI file per language. `en.ini` is the reference, and every language needs the same keys; the tests in `internal/web` check the template keys.
+The UI is in `internal/web/`: Go templates, `static/app.css` and ES modules in `static/` (`app.js` starts, `common.js` is shared, one file per page; no bundler). The JavaScript only calls the JSON API. Texts are in `internal/i18n/locales/`, one INI file per language. `en.ini` is the reference, and every language needs the same keys; the tests in `internal/web` check the template keys.
 
 ## Legacy PHP reference
 
