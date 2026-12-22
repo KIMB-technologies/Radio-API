@@ -368,3 +368,17 @@ func TestSearchStationsNeedsName(t *testing.T) {
 		t.Fatalf("empty name: err = %v, want ErrInvalid", err)
 	}
 }
+
+func TestLogTextKeepsTheCause(t *testing.T) {
+	cause := errors.New("connection to a local address is not allowed")
+	err := fail(ErrUpstream, "podcast could not be loaded", cause)
+	if got, want := LogText(err), "podcast could not be loaded: connection to a local address is not allowed"; got != want {
+		t.Errorf("LogText = %q, want %q", got, want)
+	}
+	if got := LogText(fail(ErrUpstream, "podcast could not be loaded", nil)); got != "podcast could not be loaded" {
+		t.Errorf("LogText without cause = %q", got)
+	}
+	if got := LogText(errors.New("plain")); got != "plain" {
+		t.Errorf("LogText of plain error = %q", got)
+	}
+}

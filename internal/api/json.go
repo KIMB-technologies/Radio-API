@@ -69,11 +69,13 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, service.ErrUpstream):
+		// the client gets the message only; the log gets the cause
+		log.Printf("api: %s", service.LogText(err))
 		writeError(w, http.StatusBadGateway, err.Error())
 	case errors.Is(err, service.ErrUnsupported):
 		writeError(w, http.StatusNotImplemented, err.Error())
 	default:
-		log.Printf("api: %v", err)
+		log.Printf("api: %s", service.LogText(err))
 		writeError(w, http.StatusInternalServerError, "internal error")
 	}
 }

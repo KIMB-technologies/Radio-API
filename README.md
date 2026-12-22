@@ -63,7 +63,7 @@ go run ./cmd/radio-api -config config.ini
 | `ALLOW_REGISTER` | `true` | `false` turns off `POST /api/register`; admins then create accounts |
 | `TOKEN_EXPIRE` | `2h` | lifetime of a login token (Go duration) |
 | `TRUST_X_IP_PROTO` | `false` | set `true` only behind a reverse proxy: the client IP is then read from `X-Real-IP` and the scheme from `X-Forwarded-Proto`. With `false`, both headers are ignored |
-| `PROXY_LOCAL_RANGE` | `false` | `true` allows proxying streams and feeds from local addresses |
+| `PROXY_LOCAL_RANGE` | `false` | `true` allows the URLs set in the app (streams, podcast feeds, Nextcloud shares, logos, Radio-Browser) to be fetched from local addresses. `STREAM_JSON` is not affected |
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 | `IMAGE_CACHE` | `off` | `off`, or a directory for the logo cache (full build only). With a directory, each logo is downloaded once, converted to a 256×256 PNG and kept there, for all radios and users. Clear it in the admin view. Use an absolute path |
 | `STREAM_JSON` | `off` | `off`, or the URL of a JSON list of own streams (audio URLs), shared by all radios. See [Own streams](#own-streams) |

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"log"
 
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
@@ -58,7 +57,7 @@ func (s *Service) podcast(ctx context.Context, key, id int) (Podcast, error) {
 	}
 	feed, err := s.podcasts.Load(ctx, it.URL, kind)
 	if err != nil {
-		return Podcast{}, fail(ErrUpstream, "podcast could not be loaded", fmt.Errorf("podcast %d: %w", it.ID, err))
+		return Podcast{}, fail(ErrUpstream, "podcast could not be loaded", err)
 	}
 	return Podcast{Item: it, Feed: feed}, nil
 }

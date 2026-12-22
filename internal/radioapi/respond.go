@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -56,7 +57,7 @@ func (c *Core) Answer(w http.ResponseWriter, r *http.Request, f Format, build fu
 	b := &Builder{core: c, ctx: r.Context(), rd: rd, t: t, format: f}
 	p, err := build(b)
 	if err != nil {
-		log.Printf("radioapi: %s %s: %v", r.Method, r.URL.Path, err)
+		log.Printf("radioapi: %s %s: %s", r.Method, r.URL.Path, service.LogText(err))
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

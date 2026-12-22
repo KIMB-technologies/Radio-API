@@ -30,7 +30,7 @@ func (c Config) INI() string {
 		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
 		{"Read the client IP from X-Real-IP and the scheme (http or https) from X-Forwarded-Proto (only behind a trusted reverse proxy)", "TRUST_X_IP_PROTO", strconv.FormatBool(c.TrustXIPProto)},
 		{"Allow users to register themselves", "ALLOW_REGISTER", strconv.FormatBool(c.AllowRegister)},
-		{"Allow radio stream proxies to reach local and private addresses", "PROXY_LOCAL_RANGE", strconv.FormatBool(c.ProxyLocalRange)},
+		{"Allow the URLs set in the app (streams, podcast feeds, Nextcloud shares, logos, Radio-Browser) to reach local and private addresses; STREAM_JSON is not affected", "PROXY_LOCAL_RANGE", strconv.FormatBool(c.ProxyLocalRange)},
 		{"SQLite database file", "DB_FILE", c.DBFile},
 		{"Initial admin account; it is created on start, or its password is reset to ADMIN_PW", "ADMIN_USER", c.AdminUser},
 		{"Password of the initial admin account", "ADMIN_PW", c.AdminPW},

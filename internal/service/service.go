@@ -119,6 +119,16 @@ func fail(kind error, msg string, cause error) error {
 	return detailError{kind: kind, msg: msg, cause: cause}
 }
 
+// LogText returns the text of err for the log: its message, and the cause after it when there is one.
+// The message alone is what the adapters answer to a client, so the log needs LogText to show why.
+func LogText(err error) string {
+	var d detailError
+	if errors.As(err, &d) && d.cause != nil {
+		return d.msg + ": " + d.cause.Error()
+	}
+	return err.Error()
+}
+
 // contentKey returns the ID of the radio whose stations, podcasts, categories, finished episodes and
 // last streams rd uses: its merge target, or rd itself.
 func (s *Service) contentKey(ctx context.Context, rd store.Radio) (int, error) {

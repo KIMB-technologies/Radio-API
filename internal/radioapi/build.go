@@ -86,7 +86,7 @@ func (b *Builder) Podcast(idText string) (Page, error) {
 		p.Prev = b.place(l.Prev)
 		return p, nil
 	case errors.Is(err, service.ErrUpstream):
-		log.Printf("radioapi: podcast %d: %v", id, err)
+		log.Printf("radioapi: podcast %d: %s", id, service.LogText(err))
 	case err != nil:
 		return Page{}, err
 	}
@@ -144,7 +144,7 @@ func (b *Builder) Browse(by, term string, offset int) (Page, error) {
 		p.addDir(msgInvalidBrowse, b.root())
 		return p, nil
 	case errors.Is(err, service.ErrUpstream):
-		log.Printf("radioapi: browse %q %q: %v", by, term, err)
+		log.Printf("radioapi: browse %q %q: %s", by, term, service.LogText(err))
 	case err != nil:
 		return Page{}, err
 	}
@@ -223,7 +223,7 @@ func (b *Builder) episode(pod, nr int, play bool) (Page, error) {
 	d, err := b.service().Episode(b.ctx, b.rd, pod, nr)
 	switch {
 	case errors.Is(err, service.ErrUpstream):
-		log.Printf("radioapi: play episode %d of %d: %v", nr, pod, err)
+		log.Printf("radioapi: play episode %d of %d: %s", nr, pod, service.LogText(err))
 		return p, nil
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrInvalid):
 		return p, nil
@@ -255,7 +255,7 @@ func (b *Builder) browserStation(id string, play bool) (Page, error) {
 	switch {
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrUpstream):
 		if !errors.Is(err, service.ErrNotFound) {
-			log.Printf("radioapi: play browser station %q: %v", uuid, err)
+			log.Printf("radioapi: play browser station %q: %s", uuid, service.LogText(err))
 		}
 		p.addDir(msgBrowseFailed, b.root())
 		return p, nil
