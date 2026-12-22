@@ -148,6 +148,8 @@ func TestImportRejectsInvalidDumpAndKeepsData(t *testing.T) {
 		"user without hash":    func(d *Dump) { d.Users[0].PasswordHash = "" },
 		"item id below 1000":   func(d *Dump) { d.Items[0].ID = 999 },
 		"invalid item kind":    func(d *Dump) { d.Items[1].Kind = "video" },
+		"invalid item url":     func(d *Dump) { d.Items[0].URL = "javascript:alert(1)" },
+		"invalid item logo":    func(d *Dump) { d.Items[0].Logo = "ftp://example.org/logo.png" },
 		"item of missing radio": func(d *Dump) {
 			d.Items = append(d.Items, Item{ID: 1002, RadioID: 99, Kind: "station", Name: "x", URL: "http://x", Type: "radio"})
 		},

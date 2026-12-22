@@ -97,6 +97,12 @@ func checkScheme(u *url.URL) error {
 	return nil
 }
 
+// IsHTTPURL reports whether raw is an absolute http or https URL with a host.
+func IsHTTPURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
 // Fetch sends one request to rawURL with the given extra headers. It returns the response without
 // checking its status; the caller closes the body. Only http and https URLs are accepted.
 func Fetch(ctx context.Context, client *http.Client, method, rawURL string, header http.Header) (*http.Response, error) {

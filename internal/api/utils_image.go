@@ -3,10 +3,10 @@ package api
 import (
 	"net/http"
 	"strconv"
-	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/service"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // imageURL is the logo of an entry as the JSON views give it: a path on this server, or the logo outside.
@@ -15,7 +15,7 @@ func imageURL(img service.Image) string {
 	if path := links.Image(img); path != "" {
 		return path
 	}
-	if strings.HasPrefix(img.URL, "http") {
+	if outbound.IsHTTPURL(img.URL) {
 		return img.URL
 	}
 	return links.DefaultImage

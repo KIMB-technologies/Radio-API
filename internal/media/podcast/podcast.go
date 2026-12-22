@@ -210,7 +210,9 @@ func parseFeed(body []byte) (Feed, error) {
 			return Feed{}, fmt.Errorf("invalid RSS: %w", err)
 		}
 		feed.Title = strings.TrimSpace(doc.Channel.Title)
-		feed.Logo = strings.TrimSpace(doc.Channel.Image.URL)
+		if logo := strings.TrimSpace(doc.Channel.Image.URL); outbound.IsHTTPURL(logo) {
+			feed.Logo = logo
+		}
 		for _, item := range doc.Channel.Items {
 			enc, ok := pickEnclosure(item.Enclosures)
 			if !ok {
@@ -264,15 +266,16 @@ func rootElement(dec *xml.Decoder) (xml.StartElement, error) {
 	}
 }
 
-// pickEnclosure returns the URL of the first audio enclosure, or of the first enclosure of any type.
+// pickEnclosure returns the URL of the first audio enclosure, or of the first enclosure of any type,
+// provided it is an http or https URL.
 func pickEnclosure(encs []enclosure) (string, bool) {
 	for _, e := range encs {
-		if strings.HasPrefix(e.Type, "audio") && e.URL != "" {
+		if strings.HasPrefix(e.Type, "audio") && outbound.IsHTTPURL(e.URL) {
 			return e.URL, true
 		}
 	}
 	for _, e := range encs {
-		if e.URL != "" {
+		if outbound.IsHTTPURL(e.URL) {
 			return e.URL, true
 		}
 	}

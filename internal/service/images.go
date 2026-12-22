@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"log"
-	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/media/images"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // Image is the logo of an entry. An image of this server is named by its radio and its image ID: the ID
@@ -46,7 +46,7 @@ func ParseImageID(text string) (StreamID, error) {
 // and on IMAGE_CACHE: with the cache on, all entries do; without it, only the ones without an outside logo,
 // so that the default image is served for them.
 func (s *Service) logo(radioID int, imageID, external string) Image {
-	if !strings.HasPrefix(external, "http") {
+	if !outbound.IsHTTPURL(external) {
 		external = ""
 	}
 	if !images.Available || imageID == "" {
@@ -85,7 +85,7 @@ func (s *Service) ImageOf(ctx context.Context, radioID int, text string) (ImageR
 	}
 	if !s.images.Enabled() {
 		// the outside logo is redirected to, so only an http(s) address is used (a feed's logo is not checked)
-		if strings.HasPrefix(source, "http") {
+		if outbound.IsHTTPURL(source) {
 			return ImageResult{URL: source}, nil
 		}
 		return defaultImage(), nil

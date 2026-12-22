@@ -9,8 +9,17 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
+)
+
+const (
+	// maxStreamBytesPerSec caps the sustained bandwidth of one proxied stream (512 KiB/s ≈ 4.1 Mbps),
+	// well above audio stream bitrates while preventing a single stream from saturating server egress.
+	maxStreamBytesPerSec int64 = 512 << 10
+	// streamBurstBytes allows a 1 MiB initial burst so radio players can fill their buffer quickly.
+	streamBurstBytes int64 = 1 << 20
 )
 
 // forwardedRequestHeaders are sent from the client to the upstream host.
@@ -92,8 +101,66 @@ func Stream(w http.ResponseWriter, r *http.Request, client *http.Client, rawURL 
 	if resp.StatusCode == http.StatusNotModified {
 		return nil
 	}
-	_, _ = io.Copy(w, resp.Body)
+	_ = copyRateLimited(r.Context(), w, resp.Body, maxStreamBytesPerSec, streamBurstBytes)
 	return nil
+}
+
+// copyRateLimited copies src to dst using a token bucket capped at bytesPerSec with an initial burst.
+func copyRateLimited(ctx context.Context, dst io.Writer, src io.Reader, bytesPerSec, burst int64) error {
+	if bytesPerSec <= 0 {
+		_, err := io.Copy(dst, src)
+		return err
+	}
+	if burst < 1 {
+		burst = 1
+	}
+	buf := make([]byte, 32<<10)
+	tokens := burst
+	last := time.Now()
+	for {
+		if tokens <= 0 {
+			wait := time.Duration(float64(1-tokens) / float64(bytesPerSec) * float64(time.Second))
+			if wait < time.Millisecond {
+				wait = time.Millisecond
+			}
+			timer := time.NewTimer(wait)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			case <-timer.C:
+			}
+		}
+		now := time.Now()
+		if add := int64(now.Sub(last).Seconds() * float64(bytesPerSec)); add > 0 {
+			tokens = min(burst, tokens+add)
+			last = now
+		}
+		if tokens <= 0 {
+			continue
+		}
+		chunk := buf
+		if int64(len(chunk)) > tokens {
+			chunk = chunk[:tokens]
+		}
+		nr, er := src.Read(chunk)
+		if nr > 0 {
+			tokens -= int64(nr)
+			nw, ew := dst.Write(chunk[:nr])
+			if ew != nil {
+				return ew
+			}
+			if nw != nr {
+				return io.ErrShortWrite
+			}
+		}
+		if er != nil {
+			if er == io.EOF {
+				return nil
+			}
+			return er
+		}
+	}
 }
 
 // FinalURL follows the redirects of rawURL and returns the address that finally answers.

@@ -72,10 +72,21 @@ func TestImageURLs(t *testing.T) {
 		{"outside logo that is not http", service.Image{URL: "ftp://x/a.png"}, "http://host/logo-default.png"},
 		{"image route", service.Image{RadioID: 7, ImageID: "1001", URL: "https://x/a.png"}, "http://host/api/radios/7/utils/image/1001"},
 		{"image route of a Radio-Browser station", service.Image{RadioID: 7, ImageID: "0123456789abcdef0123456789abcdef"}, "http://host/api/radios/7/utils/image/0123456789abcdef0123456789abcdef"},
+		{"non-http scheme starting with http", service.Image{URL: "http-evil:foo"}, "http://host/logo-default.png"},
 	}
 	for _, tt := range tests {
 		if got := tx.Image(tt.img); got != tt.want {
 			t.Errorf("%s: Image = %q, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+func TestCleanURLWithoutScheme(t *testing.T) {
+	tx := Text{Secure: true, Base: "https://host/"}
+	if got := tx.CleanURL("/xml/stations", true); got != "/xml/stations" {
+		t.Errorf("CleanURL relative = %q, want /xml/stations", got)
+	}
+	if got := tx.CleanURL("", true); got != "" {
+		t.Errorf("CleanURL empty = %q, want empty", got)
 	}
 }

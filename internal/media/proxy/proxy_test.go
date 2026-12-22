@@ -1,11 +1,13 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
@@ -146,5 +148,20 @@ func TestStreamPassesMediaWithNosniff(t *testing.T) {
 		if h.Get("Content-Type") != want || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") == "" {
 			t.Errorf("%q: headers %v, want type %q with nosniff and a policy", ct, h, want)
 		}
+	}
+}
+
+func TestCopyRateLimited(t *testing.T) {
+	payload := bytes.Repeat([]byte("a"), 200)
+	var dst bytes.Buffer
+	start := time.Now()
+	if err := copyRateLimited(context.Background(), &dst, bytes.NewReader(payload), 1000, 100); err != nil {
+		t.Fatalf("copyRateLimited: %v", err)
+	}
+	if !bytes.Equal(dst.Bytes(), payload) {
+		t.Fatalf("copied %d bytes, want %d", dst.Len(), len(payload))
+	}
+	if elapsed := time.Since(start); elapsed < 80*time.Millisecond {
+		t.Errorf("elapsed = %v, expected rate limiting (~100ms)", elapsed)
 	}
 }

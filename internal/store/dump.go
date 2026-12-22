@@ -211,6 +211,9 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	if err := dec.Decode(&d); err != nil {
 		return invalidf("import: decode: %w", err)
 	}
+	if _, err := dec.Token(); err != io.EOF {
+		return invalidf("import: document must contain a single JSON object")
+	}
 	if err := d.validate(); err != nil {
 		return invalidf("import: %w", err)
 	}
@@ -315,6 +318,22 @@ func (d Dump) validate() error {
 		}
 		if rd.RID != nil && !ridPattern.MatchString(*rd.RID) {
 			return fmt.Errorf("radio %d: invalid RID", rd.ID)
+		}
+	}
+	for i := range d.Items {
+		in := ItemInput{
+			Kind:        d.Items[i].Kind,
+			Name:        d.Items[i].Name,
+			Description: d.Items[i].Description,
+			Logo:        d.Items[i].Logo,
+			URL:         d.Items[i].URL,
+			Type:        d.Items[i].Type,
+			FinalURL:    d.Items[i].FinalURL,
+			Proxy:       d.Items[i].Proxy,
+			CategoryID:  d.Items[i].CategoryID,
+		}
+		if err := validateItem(&in); err != nil {
+			return fmt.Errorf("item %d: %w", d.Items[i].ID, err)
 		}
 	}
 	return nil

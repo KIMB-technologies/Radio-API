@@ -6,6 +6,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/service"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // maxText is the longest text a radio shows (legacy cleanText).
@@ -58,19 +59,19 @@ func (t Text) Clean(s string, translate bool) string {
 
 // CleanURL removes < and > and sets the scheme to http or https, as the
 // request was made (legacy cleanUrl). With addHTTPS false, an http:// URL is
-// kept as it is.
+// kept as it is. Values without "//" are returned with only < and > removed.
 func (t Text) CleanURL(s string, addHTTPS bool) string {
 	u := strings.NewReplacer("<", "", ">", "").Replace(strings.ToValidUTF8(s, ""))
 	if !addHTTPS && strings.HasPrefix(u, "http://") {
 		return u
 	}
+	i := strings.Index(u, "//")
+	if i < 0 {
+		return u
+	}
 	scheme := "http:"
 	if t.Secure {
 		scheme = "https:"
-	}
-	i := strings.Index(u, "//")
-	if i < 0 {
-		i = 0
 	}
 	return scheme + u[i:]
 }
@@ -81,7 +82,7 @@ func (t Text) Image(img service.Image) string {
 	switch path := links.Image(img); {
 	case path != "":
 		return t.withToken(t.path(path))
-	case strings.HasPrefix(img.URL, "http"):
+	case outbound.IsHTTPURL(img.URL):
 		return img.URL
 	}
 	return t.path(links.DefaultImage)
