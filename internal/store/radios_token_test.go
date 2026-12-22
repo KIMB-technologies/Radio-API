@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"regexp"
 	"testing"
 )
 
@@ -48,6 +49,32 @@ func TestRadioByTokenFormat(t *testing.T) {
 	for _, tok := range []string{"", "short", "aaaaaaaaaaaaaaaaaaaaaaaaaa", "AAAAAAAAAAAAAAAAAAAAAAAAAA!"} {
 		if _, err := s.RadioByToken(context.Background(), tok); !errors.Is(err, ErrNotFound) {
 			t.Errorf("RadioByToken(%q) err = %v, want ErrNotFound", tok, err)
+		}
+	}
+}
+
+// A new GUI code has 8 characters and starts with a letter; the 5 characters of the legacy codes stay valid.
+func TestNewCodeForm(t *testing.T) {
+	newForm := regexp.MustCompile(`^[A-Z][A-Z2-7]{7}$`)
+	seen := map[string]bool{}
+	for range 200 {
+		c := newCode()
+		if !newForm.MatchString(c) || !codePattern.MatchString(c) {
+			t.Fatalf("newCode() = %q, want a letter and 7 base32 characters", c)
+		}
+		seen[c] = true
+	}
+	if len(seen) < 199 {
+		t.Errorf("only %d different codes in 200", len(seen))
+	}
+	for _, legacy := range []string{"ZdsY0", "Zabcd", "Z2345"} {
+		if !codePattern.MatchString(legacy) {
+			t.Errorf("legacy code %q is not valid", legacy)
+		}
+	}
+	for _, bad := range []string{"", "1abcd", "Zabc", "Zabcdefgh", "Z-abc", "Zäbcd"} {
+		if codePattern.MatchString(bad) {
+			t.Errorf("code %q is valid, want invalid", bad)
 		}
 	}
 }

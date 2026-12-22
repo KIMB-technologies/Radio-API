@@ -220,14 +220,14 @@ func TestItemKindsAndPlayDecisions(t *testing.T) {
 		t.Errorf("podcasts = %+v, want only the show", list)
 	}
 
-	_, stream, err := f.svc.PlayItem(f.ctx, rd, station.ID)
+	stream, err := f.svc.StreamOf(f.ctx, rd, StreamID{Kind: StreamStation, ID: station.ID})
 	if err != nil || stream.URL != "http://stream.test/r.mp3" || !stream.Proxy {
 		t.Errorf("play station = %+v, %v; want its URL, proxied", stream, err)
 	}
-	if _, stream, err := f.svc.PlayItem(f.ctx, rd, nc.ID); err != nil || stream.URL != "" {
-		t.Errorf("play Nextcloud station: stream %+v, err %v; want no stream and no error", stream, err)
+	if _, err := f.svc.StreamOf(f.ctx, rd, StreamID{Kind: StreamStation, ID: nc.ID}); !errors.Is(err, ErrOtherRoute) {
+		t.Errorf("play Nextcloud station: err %v; want ErrOtherRoute", err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, rd, show.ID); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.StreamOf(f.ctx, rd, StreamID{Kind: StreamStation, ID: show.ID}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("play podcast as station: err = %v, want ErrInvalid", err)
 	}
 }
@@ -249,7 +249,7 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	}
 
 	first, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 1)
-	if err != nil || first.Stream.URL != p.Feed.Episodes[0].URL || first.Number != 1 {
+	if err != nil || first.Episode.URL != p.Feed.Episodes[0].URL || first.Number != 1 {
 		t.Fatalf("play episode 1 = %+v, %v", first, err)
 	}
 	// the podcast is the last stream of the radio
@@ -336,14 +336,14 @@ func TestPlayingOwnStationRecordsLastStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, rd, it.ID); err != nil {
+	if _, err := f.svc.Station(f.ctx, rd, it.ID, true); err != nil {
 		t.Fatalf("play own station: %v", err)
 	}
 	last, err := f.svc.LastStreams(f.ctx, rd)
 	if err != nil || len(last) != 1 || last[0].Item == nil || last[0].Item.ID != it.ID {
 		t.Fatalf("last streams = %+v, %v; want the station", last, err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, other, it.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.Station(f.ctx, other, it.ID, true); !errors.Is(err, ErrNotFound) {
 		t.Errorf("play item of another radio: err = %v, want ErrNotFound", err)
 	}
 
@@ -354,7 +354,7 @@ func TestPlayingOwnStationRecordsLastStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.PlayItem(f.ctx, rd, nc.ID); err != nil {
+	if _, err := f.svc.Station(f.ctx, rd, nc.ID, true); err != nil {
 		t.Fatalf("play Nextcloud station: err = %v, want nil", err)
 	}
 	if last, _ := f.svc.LastStreams(f.ctx, rd); len(last) != 2 || last[0].Item == nil || last[0].Item.ID != nc.ID {

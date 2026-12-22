@@ -57,7 +57,6 @@ func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Ha
 	return newServer(st, svc, Options{
 		TokenExpire:   o.TokenExpire,
 		AllowRegister: o.AllowRegister,
-		Client:        client,
 		RadioSpecs:    o.RadioSpecs,
 		Texts:         o.Texts,
 	}, now)

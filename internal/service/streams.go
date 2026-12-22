@@ -3,10 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
-	"log"
-	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
@@ -42,11 +41,11 @@ type StreamID struct {
 var (
 	streamNumber  = regexp.MustCompile(`^[0-9]+$`)
 	streamEpisode = regexp.MustCompile(`^([0-9]+)X([0-9]+)$`)
-	streamUUID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
-// ParseStreamID reads the item of a stream route. Leading zeros are accepted, as the legacy app did. A
-// text of another form is ErrInvalid.
+// ParseStreamID reads the ID of an item, as the routes of all adapters name it. Leading zeros are accepted, as
+// the legacy app did. A Radio-Browser ID may have upper case hex digits; it is returned in lower case. A text of
+// another form is ErrInvalid.
 func ParseStreamID(text string) (StreamID, error) {
 	switch {
 	case streamNumber.MatchString(text):
@@ -66,8 +65,8 @@ func ParseStreamID(text string) (StreamID, error) {
 			return StreamID{}, fail(ErrInvalid, "invalid episode id", nil)
 		}
 		return StreamID{Kind: StreamEpisode, ID: id, Episode: n}, nil
-	case streamUUID.MatchString(text):
-		return StreamID{Kind: StreamBrowser, UUID: text}, nil
+	case browser.IsStationID(text):
+		return StreamID{Kind: StreamBrowser, UUID: strings.ToLower(text)}, nil
 	}
 	return StreamID{}, fail(ErrInvalid, "invalid stream id", nil)
 }
@@ -120,40 +119,24 @@ func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (me
 	if err != nil {
 		return media.Stream{}, err
 	}
-	ep, ok := EpisodeAt(pod.Feed, id.Episode)
+	ep, ok := episodeAt(pod.Feed, id.Episode)
 	if !ok {
 		return media.Stream{}, ErrNotFound
 	}
-	switch {
-	case pod.Item.Proxy:
+	if pod.Item.Proxy {
 		return media.Stream{URL: ep.URL, Proxy: true}, nil
-	case pod.Item.FinalURL:
-		// as the episode view does: an address that cannot be resolved keeps the stored URL
-		final, err := s.FinalURL(ctx, ep.URL)
-		if err != nil {
-			log.Printf("service: stream of episode %d of %d: %v", id.Episode, id.ID, err)
-			return media.Stream{URL: ep.URL}, nil
-		}
-		return media.Stream{URL: final}, nil
 	}
-	return media.Stream{URL: ep.URL}, nil
+	return media.Stream{URL: s.episodeURL(ctx, pod.Item, ep.URL)}, nil
 }
 
 // browserStream returns the URL of the Radio-Browser station with the UUID uuid. Unlike PlayBrowserStation
 // it stores nothing and counts no click. An unknown or unplayable station is ErrNotFound.
 func (s *Service) browserStream(ctx context.Context, uuid string) (media.Stream, error) {
-	found, err := s.stationList(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
+	_, cached, err := s.browserStation(ctx, uuid)
 	if err != nil {
 		return media.Stream{}, err
 	}
-	if len(found) == 0 {
-		return media.Stream{}, ErrNotFound
-	}
-	cached := browser.Cache(found[:1], s.now().Unix())
-	if len(cached) == 0 {
-		return media.Stream{}, ErrNotFound
-	}
-	return media.Stream{URL: cached[0].URL}, nil
+	return media.Stream{URL: cached.URL}, nil
 }
 
 // Identity patterns: the MAC of an old radio (XML) and the R-ID of a new radio (JSON), as the legacy app

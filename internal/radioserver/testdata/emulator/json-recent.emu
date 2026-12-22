@@ -1,0 +1,36 @@
+# The JSON radio: Recent lists what was played, the last first. Nothing played yet: Recent has the message that
+# it is empty.
+start
+open "Radio"
+open "Recent"
+expect listing
+expect items 1
+
+start
+open "Radio"
+open "Radio stations"
+open "Radio One"
+expect detail
+start
+open "Radio"
+open "Jazz"
+open "Jazz Item"
+expect detail
+start
+open "Radio"
+open "Podcast"
+open "Show"
+open "*Episode A"
+expect detail
+
+start
+open "Radio"
+open "Recent"
+expect item 1 "Show"
+expect item 2 "Jazz Item"
+expect item 3 "Radio One"
+expect items 3
+open "Jazz Item"
+expect detail
+expect stream "audio/mpeg"
+expect no errors

@@ -14,16 +14,15 @@ type Podcast struct {
 	Feed podcast.Feed
 }
 
-// Playing is an episode that is started, with the stream that plays it.
+// Playing is an episode that is started.
 type Playing struct {
 	Podcast Podcast
 	Number  int // 1-based episode number, as the radios and the JSON API number them
 	Episode podcast.Episode
-	Stream  Stream
 }
 
-// EpisodeAt returns the episode with the 1-based number n of feed.
-func EpisodeAt(feed podcast.Feed, n int) (podcast.Episode, bool) {
+// episodeAt returns the episode with the 1-based number n of feed.
+func episodeAt(feed podcast.Feed, n int) (podcast.Episode, bool) {
 	if n < 1 || n > len(feed.Episodes) {
 		return podcast.Episode{}, false
 	}
@@ -71,7 +70,7 @@ func (s *Service) Finished(ctx context.Context, rd store.Radio) (map[string]bool
 	return s.store.FinishedURLs(ctx, key)
 }
 
-// PlayEpisode starts the episode n of the podcast id of rd and returns what plays it. The episode becomes
+// PlayEpisode starts the episode n of the podcast id of rd and returns it. The episode becomes
 // the started one of its podcast in the listening state (see service.Tracker.Start).
 func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (Playing, error) {
 	key, err := s.contentKey(ctx, rd)
@@ -82,7 +81,7 @@ func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (P
 	if err != nil {
 		return Playing{}, err
 	}
-	ep, ok := EpisodeAt(p.Feed, n)
+	ep, ok := episodeAt(p.Feed, n)
 	if !ok {
 		return Playing{}, ErrNotFound
 	}
@@ -95,7 +94,6 @@ func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (P
 		Podcast: p,
 		Number:  n,
 		Episode: ep,
-		Stream:  Stream{URL: ep.URL, Proxy: p.Item.Proxy, Resolve: p.Item.FinalURL},
 	}, nil
 }
 
@@ -123,7 +121,7 @@ func (s *Service) episode(ctx context.Context, key, id, n int) (podcast.Episode,
 	if err != nil {
 		return podcast.Episode{}, err
 	}
-	ep, ok := EpisodeAt(p.Feed, n)
+	ep, ok := episodeAt(p.Feed, n)
 	if !ok {
 		return podcast.Episode{}, ErrNotFound
 	}

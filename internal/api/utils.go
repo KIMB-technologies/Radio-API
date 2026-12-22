@@ -37,7 +37,7 @@ func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, strea
 		writeStoreError(w, err)
 		return
 	}
-	if err := media.Play(w, r, s.client, st); err != nil {
+	if err := media.Play(w, r, s.svc.HTTPClient(), st); err != nil {
 		// Play writes nothing when it fails, so the error can still be answered
 		log.Printf("api: stream %s of radio %d: %v", streamId, id, err)
 		writeError(w, http.StatusBadGateway, "stream could not be loaded")

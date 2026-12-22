@@ -1,8 +1,6 @@
 package radioapi
 
 import (
-	"regexp"
-
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
@@ -27,12 +25,6 @@ func New(o Options) *Core {
 	return &Core{svc: o.Service, bundle: o.Bundle}
 }
 
-// Service returns the service of the core. The adapters use it for the shared state of the Radio-API only
-// (see the last Radio-Browser page in Builder.Browse).
-func (c *Core) Service() *service.Service {
-	return c.svc
-}
-
 // Messages of the pages that are not views of the service. They are the texts of the legacy app.
 const (
 	msgNoItem        = "No item found for this ID!"
@@ -42,9 +34,4 @@ const (
 	msgInvalidBrowse = "Invalid request!"
 	msgBrowseFailed  = "Error fetching data from Radio-Browser API!"
 	msgNoBrowserID   = "Unable to find station by ID!"
-)
-
-var (
-	digitsPattern = regexp.MustCompile(`^\d+$`)
-	episodeSearch = regexp.MustCompile(`^(\d+)X(\d+)$`)
 )

@@ -32,28 +32,6 @@ type Tracker struct {
 	started map[int]map[int]startedEpisode // radio state -> podcast item ID -> started episode
 }
 
-// PlayItem returns the station with id of the content radio of rd and the stream that plays it, and
-// records the station in Recent. A Nextcloud station is recorded too, but it has no Stream: it is played
-// through its own route (see NextcloudStream).
-func (s *Service) PlayItem(ctx context.Context, rd store.Radio, id int) (store.Item, Stream, error) {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return store.Item{}, Stream{}, err
-	}
-	it, err := s.store.GetItem(ctx, key, id)
-	if err != nil {
-		return store.Item{}, Stream{}, err
-	}
-	if it.Kind != store.KindStation {
-		return store.Item{}, Stream{}, fail(ErrInvalid, "item is not a station", nil)
-	}
-	s.recordPlayed(ctx, key, it.ID)
-	if it.Type == NextcloudType {
-		return it, Stream{}, nil
-	}
-	return it, Stream{URL: it.URL, Proxy: it.Proxy}, nil
-}
-
 // FinalURL follows the redirects of rawURL and returns the address they end at. A failure is ErrUpstream.
 func (s *Service) FinalURL(ctx context.Context, rawURL string) (string, error) {
 	final, err := proxy.FinalURL(ctx, s.client, rawURL)

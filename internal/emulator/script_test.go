@@ -11,7 +11,7 @@ import (
 
 func TestParseScriptForms(t *testing.T) {
 	src := "# comment\n\nstart # trailing comment\nopen \"Radio # 1\"\nopen 3\nopen first play\n" +
-		"expect item \"Test FM\"\nexpect items 0\nexpect no previous\nexpect stream \"audio/mpeg\"\nback\nwalk\n"
+		"expect item \"Test FM\"\nexpect item 2 \"B\"\nexpect items 0\nexpect no previous\nexpect stream \"audio/mpeg\"\nback\nwalk\n"
 	cmds, err := ParseScript(src)
 	if err != nil {
 		t.Fatal(err)
@@ -22,11 +22,12 @@ func TestParseScriptForms(t *testing.T) {
 		{Line: 5, Text: "open 3", Op: "open", Pick: Pick{Index: 3}},
 		{Line: 6, Text: "open first play", Op: "open", Pick: Pick{First: "play"}},
 		{Line: 7, Text: `expect item "Test FM"`, Op: "expect", Check: "item", Value: "Test FM"},
-		{Line: 8, Text: "expect items 0", Op: "expect", Check: "items", Value: "0"},
-		{Line: 9, Text: "expect no previous", Op: "expect", Check: "no previous"},
-		{Line: 10, Text: `expect stream "audio/mpeg"`, Op: "expect", Check: "stream", Value: "audio/mpeg"},
-		{Line: 11, Text: "back", Op: "back"},
-		{Line: 12, Text: "walk", Op: "walk"},
+		{Line: 8, Text: `expect item 2 "B"`, Op: "expect", Check: "item", Value: "B", At: 2},
+		{Line: 9, Text: "expect items 0", Op: "expect", Check: "items", Value: "0"},
+		{Line: 10, Text: "expect no previous", Op: "expect", Check: "no previous"},
+		{Line: 11, Text: `expect stream "audio/mpeg"`, Op: "expect", Check: "stream", Value: "audio/mpeg"},
+		{Line: 12, Text: "back", Op: "back"},
+		{Line: 13, Text: "walk", Op: "walk"},
 	}
 	if len(cmds) != len(want) {
 		t.Fatalf("%d commands, want %d", len(cmds), len(want))
@@ -51,6 +52,8 @@ func TestParseScriptErrors(t *testing.T) {
 		{"unterminated quote", `open "Radio`, "line 1: a quoted word has no closing quote"},
 		{"items not a number", "expect items many", "line 1: expect items takes a number"},
 		{"title not quoted", "expect title Radio", "line 1: expect title takes a quoted text"},
+		{"item at position 0", `expect item 0 "Radio"`, "line 1: expect item takes"},
+		{"item position not quoted text", "expect item 2 Radio", "line 1: expect item takes"},
 		{"expect without a check", "expect", "line 1: expect takes a check"},
 		{"expect no alone", "expect no", "line 1: expect no takes errors, warnings or previous"},
 		{"unknown check", "expect colour red", `line 1: unknown check "colour"`},
@@ -125,7 +128,7 @@ func TestScriptFilesAgainstFakes(t *testing.T) {
 func TestScriptChecksFail(t *testing.T) {
 	_, srv := newFakeServer(t, faults{noLength: true})
 	s := session(t, srv.URL)
-	src := "start\nexpect no errors\nexpect item \"Nope\"\nopen \"Nope\"\nexpect title \"Start\"\n"
+	src := "start\nexpect no errors\nexpect item \"Nope\"\nexpect item 99 \"Nope\"\nopen \"Nope\"\nexpect title \"Start\"\n"
 	var out bytes.Buffer
 	failed, err := RunText(context.Background(), s, src, &out, false)
 	if err != nil {
@@ -135,6 +138,7 @@ func TestScriptChecksFail(t *testing.T) {
 		`FAIL expect no errors`,
 		`FAIL expect item "Nope"`,
 		`no item titled "Nope" in this view`,
+		`FAIL expect item 99 "Nope"`,
 		`skip expect title "Start" (the step before it failed)`,
 	} {
 		if !strings.Contains(out.String(), want) {

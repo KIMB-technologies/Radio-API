@@ -1700,7 +1700,7 @@ components:
           description: 10 to 20 uppercase letters or digits
         code:
           type: string
-          description: GUI code, Z followed by four letters or digits
+          description: GUI code, a letter followed by 7 letters or digits (codes of the legacy app have 4)
 
     RadioInput:
       type: object

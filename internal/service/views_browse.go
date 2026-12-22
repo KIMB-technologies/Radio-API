@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/utils/phpurl"
 )
 
 // browseLimit is the number of Radio-Browser results of one page (legacy RADIO_BROWSER_LIMIT).
@@ -114,7 +115,7 @@ func (s *Service) browseStates(ctx context.Context, l Listing, country string, o
 	l.Prev = Place{Kind: PlaceBrowse, By: "countries"}
 	l.add(dirEntry("All States", Place{Kind: PlaceBrowse, By: "country-all", Term: country}, false, "1", false))
 
-	list, err := s.entryList(ctx, "states/"+rawURLEncode(country)+"/", browseQuery(offset, "stationcount"))
+	list, err := s.entryList(ctx, "states/"+phpurl.RawURLEncode(country)+"/", browseQuery(offset, "stationcount"))
 	if err != nil {
 		sortEntries(l.Entries)
 		return l, err
@@ -133,7 +134,7 @@ func (s *Service) browseStations(ctx context.Context, l Listing, by, term string
 	if by == "country-all" {
 		l.Prev = Place{Kind: PlaceBrowse, By: "countries", Term: term}
 	}
-	list, err := s.BrowserStations(ctx, browsePaths[by]+"/"+rawURLEncode(term), browseQuery(offset, "clickcount"))
+	list, err := s.BrowserStations(ctx, browsePaths[by]+"/"+phpurl.RawURLEncode(term), browseQuery(offset, "clickcount"))
 	if err != nil {
 		return l, err
 	}

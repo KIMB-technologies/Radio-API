@@ -1,24 +1,24 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 
 // imageURL is the logo of an entry as the JSON views give it: a path on this server, or the logo outside.
 // The default image is the path /logo-default.png.
 func imageURL(img service.Image) string {
-	switch {
-	case img.ImageID != "":
-		return fmt.Sprintf("/api/radios/%d/utils/image/%s", img.RadioID, img.ImageID)
-	case strings.HasPrefix(img.URL, "http"):
+	if path := links.Image(img); path != "" {
+		return path
+	}
+	if strings.HasPrefix(img.URL, "http") {
 		return img.URL
 	}
-	return "/logo-default.png"
+	return links.DefaultImage
 }
 
 // ImageItem answers the logo of the item imageId of radio id as a PNG: the image cache serves it, or the

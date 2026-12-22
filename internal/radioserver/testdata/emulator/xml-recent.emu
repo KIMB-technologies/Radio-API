@@ -1,0 +1,31 @@
+# The XML radio: Recent lists what was played, the last first. Nothing played yet: Recent has the Previous
+# item and the message that it is empty.
+start
+open "Recent"
+expect listing
+expect items 2
+
+start
+open "Radio stations"
+open "Radio One"
+expect detail
+start
+open "Jazz"
+open "Jazz Item"
+expect detail
+start
+open "Podcast"
+open "Show"
+open "*Episode A"
+expect detail
+
+start
+open "Recent"
+expect item 2 "Show"
+expect item 3 "Jazz Item"
+expect item 4 "Radio One"
+expect items 4
+open "Jazz Item"
+expect detail
+expect stream "audio/mpeg"
+expect no errors

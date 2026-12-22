@@ -20,7 +20,7 @@ func TestParseImageID(t *testing.T) {
 		}
 	}
 	// an episode has the logo of its podcast: its own ID is not an image ID
-	for _, text := range []string{"1001X2", "", "abc", "0123456789ABCDEF0123456789ABCDEF"} {
+	for _, text := range []string{"1001X2", "", "abc", "0123456789abcdef0123456789abcdeg"} {
 		if _, err := ParseImageID(text); !errors.Is(err, ErrInvalid) {
 			t.Errorf("ParseImageID(%q) = %v, want ErrInvalid", text, err)
 		}

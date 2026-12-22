@@ -27,6 +27,7 @@ import (
 //	expect listing | detail    the kind of the view
 //	expect title "Start"       the title of the view
 //	expect item "Radio"        an item with this title is in the view
+//	expect item 1 "Jazz"       the item at this position (from 1) has this title, e.g. to check the order
 //	expect items 3             the view has three items
 //	expect previous            the view has a previous page (back goes there); "expect no previous" is the opposite
 //	expect stream "audio/mpeg" the stream of a detail view is checked and has this content type
@@ -50,6 +51,7 @@ type Command struct {
 	Pick  Pick   // open: the item
 	Check string // expect: no errors, no warnings, listing, detail, title, item, items, previous, no previous, stream
 	Value string // expect: the title, item or content type; for items, the number
+	At    int    // expect item: the position of the item (from 1); 0 for any position
 }
 
 // Pick says which item of a view open means. Exactly one of its fields is set.
@@ -197,7 +199,19 @@ func parseExpect(args []token) (Command, error) {
 			c.Check = word.text
 			return c, nil
 		}
-	case "title", "item", "stream":
+	case "item":
+		if len(rest) == 2 && !rest[0].quoted && rest[1].quoted {
+			if n, err := strconv.Atoi(rest[0].text); err == nil && n >= 1 {
+				c.Check, c.Value, c.At = "item", rest[1].text, n
+				return c, nil
+			}
+		}
+		if len(rest) == 1 && rest[0].quoted {
+			c.Check, c.Value = word.text, rest[0].text
+			return c, nil
+		}
+		return Command{}, errors.New(`expect item takes a quoted text, or a position and a quoted text`)
+	case "title", "stream":
 		if len(rest) == 1 && rest[0].quoted {
 			c.Check, c.Value = word.text, rest[0].text
 			return c, nil
@@ -375,6 +389,15 @@ func (c Command) check(v View) []Finding {
 			return fail("the title is %q", v.Title)
 		}
 	case "item":
+		if c.At > 0 {
+			if c.At > len(v.Items) {
+				return fail("the view has %d item(s), none at %d; the items are %s", len(v.Items), c.At, titles(v))
+			}
+			if got := v.Items[c.At-1].Title(); got != c.Value {
+				return fail("item %d is %q, not %q; the items are %s", c.At, got, c.Value, titles(v))
+			}
+			return nil
+		}
 		for _, it := range v.Items {
 			if it.Title() == c.Value {
 				return nil

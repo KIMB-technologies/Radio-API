@@ -16,9 +16,11 @@ const (
 )
 
 var (
-	macPattern  = regexp.MustCompile(`^[0-9a-f]{28,40}$`)
-	ridPattern  = regexp.MustCompile(`^[0-9A-Z]{10,20}$`)
-	codePattern = regexp.MustCompile(`^Z[0-9A-Za-z]{4}$`)
+	macPattern = regexp.MustCompile(`^[0-9a-f]{28,40}$`)
+	ridPattern = regexp.MustCompile(`^[0-9A-Z]{10,20}$`)
+	// codePattern is the form of a GUI code: a letter and 4 to 7 letters or digits. New codes have 8 characters
+	// (see newCode); the 5 of the legacy app ("Z" and four) stay valid, so that its radios keep their codes.
+	codePattern = regexp.MustCompile(`^[A-Za-z][0-9A-Za-z]{4,7}$`)
 )
 
 // Dump is the JSON export/import document. Login tokens are not part of it.

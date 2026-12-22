@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -94,5 +95,56 @@ func TestFinalURLErrorStatus(t *testing.T) {
 
 	if _, err := FinalURL(context.Background(), outbound.NewClient(true), upstream.URL+"/x"); err == nil {
 		t.Fatal("no error for 410")
+	}
+}
+
+// A proxied answer that is not media is refused before anything is written, so the server never serves an
+// upstream page or script from its own origin.
+func TestStreamRefusesNonMedia(t *testing.T) {
+	for _, ct := range []string{"text/html", "text/html; charset=utf-8", "application/javascript", "image/svg+xml", "application/xhtml+xml", "text/plain", "nonsense;;"} {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", ct)
+			_, _ = w.Write([]byte("<script>alert(1)</script>"))
+		}))
+		req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+		rec := httptest.NewRecorder()
+		err := Stream(rec, req, outbound.NewClient(true), upstream.URL+"/page")
+		upstream.Close()
+		if !errors.Is(err, ErrNotMedia) {
+			t.Errorf("%s: err = %v, want ErrNotMedia", ct, err)
+		}
+		if rec.Body.Len() != 0 {
+			t.Errorf("%s: body %q was written", ct, rec.Body.String())
+		}
+	}
+}
+
+// Media types pass, with nosniff and the sandbox policy; an answer without a type is sent as octet-stream.
+func TestStreamPassesMediaWithNosniff(t *testing.T) {
+	for ct, want := range map[string]string{
+		"audio/mpeg":                    "audio/mpeg",
+		"audio/aacp":                    "audio/aacp",
+		"application/ogg":               "application/ogg",
+		"video/mp4":                     "video/mp4",
+		"image/png":                     "image/png",
+		"application/vnd.apple.mpegurl": "application/vnd.apple.mpegurl",
+		"":                              "application/octet-stream",
+	} {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header()["Content-Type"] = []string{ct}
+			_, _ = w.Write([]byte("abc"))
+		}))
+		req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+		rec := httptest.NewRecorder()
+		err := Stream(rec, req, outbound.NewClient(true), upstream.URL+"/a")
+		upstream.Close()
+		if err != nil {
+			t.Errorf("%q: %v", ct, err)
+			continue
+		}
+		h := rec.Header()
+		if h.Get("Content-Type") != want || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") == "" {
+			t.Errorf("%q: headers %v, want type %q with nosniff and a policy", ct, h, want)
+		}
 	}
 }

@@ -11,9 +11,9 @@ import (
 
 // Station returns the details of the station id of rd. An ID below 1000 is an own stream of the server, whose
 // details are returned as they are (an own stream that is not live is an episode, see own_streams.go). With
-// record, the station is recorded as played: it moves to the front of Recent (a Nextcloud station is shown,
-// but not recorded, as its stream is not supported yet). The previous page is its category of stations, or
-// the section of stations. A podcast or an unknown item is ErrNotFound.
+// record, the station is recorded as played: it moves to the front of Recent (a Nextcloud station too). The
+// previous page is its category of stations, or the section of stations. A podcast or an unknown item is
+// ErrNotFound.
 func (s *Service) Station(ctx context.Context, rd store.Radio, id int, record bool) (Detail, error) {
 	if id < firstStationID {
 		// an own stream is not a station of the database, and is not recorded in Recent
@@ -32,9 +32,7 @@ func (s *Service) Station(ctx context.Context, rd store.Radio, id int, record bo
 		prev = Place{Kind: PlaceCategory, Type: store.KindStation, ID: cg.ids[found.category], Name: found.category}
 	}
 	if record {
-		if _, _, err := s.PlayItem(ctx, rd, id); err != nil && !errors.Is(err, ErrUnsupported) {
-			return Detail{Prev: prev}, err
-		}
+		s.recordPlayed(ctx, cg.key, id)
 	}
 	fav := cg.favorite[found.category]
 	e := stationEntry(found.item.Name, Place{Kind: PlaceStation, ID: id}, stationLink(rd, found.item), "", fav)

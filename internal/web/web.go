@@ -31,6 +31,8 @@ type Options struct {
 	AllowRegister bool
 	// ImageCache shows the logo cache section of the admin page (IMAGE_CACHE is a directory).
 	ImageCache bool
+	// Texts are the translations, shared with the other routes; nil loads them.
+	Texts *i18n.Bundle
 }
 
 type pageData struct {
@@ -61,9 +63,12 @@ type handler struct {
 
 // New returns the handler for /app/.
 func New(opts Options) (http.Handler, error) {
-	bundle, err := i18n.Load()
-	if err != nil {
-		return nil, err
+	bundle := opts.Texts
+	if bundle == nil {
+		var err error
+		if bundle, err = i18n.Load(); err != nil {
+			return nil, err
+		}
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range []string{"user", "admin", "login", "edit", "preview"} {

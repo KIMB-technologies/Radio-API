@@ -1,0 +1,33 @@
+# The JSON radio: the favorite categories are on top of the start page, and a favorite category lists its
+# stations and its podcasts. In a podcast the unread episodes come first, marked with *.
+start
+open "Radio"
+expect item 1 "Jazz"
+expect item 2 "Morning"
+expect item 3 "Podcast"
+expect item 4 "Radio stations"
+expect item "Stream"
+expect items 8
+
+open "Morning"
+expect listing
+expect item 1 "Talk"
+expect item 2 "Morning FM"
+expect items 2
+expect no errors
+
+open "Morning FM"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+back
+
+# Episode C is finished: it has no * and comes after the unread Episode D
+open "Talk"
+expect listing
+expect item 1 "*Episode D"
+expect item 2 "Episode C"
+open "Episode C"
+expect detail
+expect stream "audio/mpeg"
+expect no errors

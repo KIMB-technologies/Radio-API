@@ -38,12 +38,11 @@ func New(filter *access.Filter, logger *log.Logger, trustProxy bool, jsonAPI, we
 	return stripProxyHeaders(trustProxy, requestLog(logger, networkFilter(filter, mux)))
 }
 
-// serveImages answers the default logo, which the radio links use for an entry without one (the
-// legacy logo-default.png). It is embedded, so it is served in every build. It also serves the
-// favicon.ico
-func serveImage(content []byte, image_type string) http.HandlerFunc {
+// serveImage answers an embedded image: the default logo, which the radio links use for an entry without one
+// (the legacy logo-default.png), and the favicon.ico. Both are served in every build.
+func serveImage(content []byte, imageType string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/"+image_type)
+		w.Header().Set("Content-Type", "image/"+imageType)
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		// the radios check the length, and Go only adds one for a body that fits its first buffer
 		w.Header().Set("Content-Length", strconv.Itoa(len(content)))

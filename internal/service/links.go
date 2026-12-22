@@ -3,9 +3,7 @@ package service
 import (
 	"context"
 	"log"
-	"net/url"
 	"strconv"
-	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/store"
 )
@@ -24,26 +22,28 @@ func stationLink(rd store.Radio, it store.Item) Link {
 }
 
 // episodeLink is the link of episode n of the podcast it. A proxied podcast goes through a stream of this
-// server. Otherwise the episode URL is used; with resolve, a podcast with a final URL is followed to
-// the address its redirects end at (the play views do this, the lists do not). A failed resolve keeps
-// the stored URL.
+// server. Otherwise the episode URL is used; with resolve, it is the address of episodeURL (the play views
+// resolve, the lists do not).
 func (s *Service) episodeLink(ctx context.Context, rd store.Radio, it store.Item, n int, episodeURL string, resolve bool) Link {
 	if it.Proxy {
 		return Link{RadioID: rd.ID, StreamID: StreamID{Kind: StreamEpisode, ID: it.ID, Episode: n}.String()}
 	}
-	if resolve && it.FinalURL {
-		final, err := s.FinalURL(ctx, episodeURL)
-		if err != nil {
-			log.Printf("service: resolve episode %q: %v", episodeURL, err)
-			return Link{URL: episodeURL}
-		}
-		return Link{URL: final}
+	if resolve {
+		return Link{URL: s.episodeURL(ctx, it, episodeURL)}
 	}
 	return Link{URL: episodeURL}
 }
 
-// rawURLEncode is PHP rawurlencode: like url.QueryEscape, but a space is %20. It escapes the terms of
-// the Radio-Browser paths as the legacy app did.
-func rawURLEncode(s string) string {
-	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
+// episodeURL is the address an episode of the podcast it plays from, when it is not proxied: with final_url,
+// the address the redirects of episodeURL end at, else episodeURL. A failed resolve keeps episodeURL.
+func (s *Service) episodeURL(ctx context.Context, it store.Item, episodeURL string) string {
+	if !it.FinalURL {
+		return episodeURL
+	}
+	final, err := s.FinalURL(ctx, episodeURL)
+	if err != nil {
+		log.Printf("service: resolve episode %q of podcast %d: %s", episodeURL, it.ID, LogText(err))
+		return episodeURL
+	}
+	return final
 }

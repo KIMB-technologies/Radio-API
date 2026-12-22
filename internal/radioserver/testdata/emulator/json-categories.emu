@@ -1,0 +1,32 @@
+# The JSON radio: a section lists its categories (favorites first) before the items without a category. A
+# category of stations holds only its stations.
+start
+open "Radio"
+open "Radio stations"
+expect item 1 "Jazz"
+expect item 2 "Morning"
+expect item 3 "Rock"
+expect item 4 "Radio One"
+expect items 4
+
+open "Morning"
+expect item "Morning FM"
+expect items 1
+back
+
+open "Rock"
+expect items 1
+# Rock Item is not opened here: over HTTPS the radio gets its outside http logo as https:// (legacy cleanUrl),
+# which the logo host does not serve, so the emulator reports the logo. Open question in docs/ROADMAP.md,
+# step 13. The proxied stream route of the JSON radio is checked by json-own-streams.emu.
+
+start
+open "Radio"
+open "Podcast"
+expect item 1 "Morning"
+expect item 2 "Proxied"
+expect item 3 "Show"
+expect items 3
+open "Morning"
+expect item "Talk"
+expect items 1

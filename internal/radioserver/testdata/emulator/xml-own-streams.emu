@@ -1,0 +1,19 @@
+# The XML radio: the own streams of the server (STREAM_JSON). A live stream is a station; a stream that is not
+# live is an episode, here proxied through the stream route.
+start
+open "Stream"
+expect listing
+expect item "Own Live"
+expect item "Own File"
+expect items 3
+
+open "Own Live"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+back
+
+open "Own File"
+expect detail
+expect stream "audio/mpeg"
+expect no errors

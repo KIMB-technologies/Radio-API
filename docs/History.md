@@ -531,3 +531,31 @@ Result of the first try (owner): the static server test showed no image, for the
 Concurrency, for the question whether the server answers requests in parallel: each connection is served in its own goroutine (`http.Server` in `cmd/radio-api`). The database has one connection (`SetMaxOpenConns(1)`), so database queries run one at a time. The image cache locks per logo: one download of a logo runs at a time, and other logos download in parallel. An uncached logo is fetched and converted while its request waits (up to 20 s for the download), so the first request for a logo can be slow, and later ones are fast. Ruled out for the owner's later run: the JSON radio downloaded the logos first, so they were all in the cache when the XML radio asked, and the XML radio still showed no image. The owner also reports that without the `Content-Length` header the XML radio polls the server, so with the header it fetches the logo once. So the radio gets the logo and the failure is in the display, not in the fetch.
 
 Next check, to find what the XML radio does not display (it uses the same server for every file, so the server is not the variable): serve a set of files from a static server, one per case, and see which the radio shows: a small original (a JPEG of 64 px, a PNG of 64 px), a 256x256 PNG of a small logo, and a 256x256 PNG of a large logo (`php_image.png`). A file that fails in every case points to the radio's decoder or the link. A file that works in the small cases and fails in the large ones points to the size (dimensions or decoded memory).
+
+## Code quality (step 13)
+
+Review of the architecture and the code, with the owner's decisions. The emulator scripts and the golden files are the tests that must not break; both stayed green in the full and the minimal build.
+
+Decisions on the architecture (owner):
+
+- The service is for radio tasks only. Account and admin tasks (claim, users, dumps) are never done by a radio, so the JSON API calls the store for them, and the service is not widened.
+- The JSON API and the Radio-API stay separate adapters (R6 rejected): more radio APIs may come with their own mappings to the service, while the app's management has one API. The three OpenAPI specs stay three files.
+- The Radio-API output must match the radios exactly, so the legacy quirks in `internal/radioapi` stay, and so does the text cleaning. The legacy messages may be simplified later.
+- The order may change, except: favorites on top, and unread episodes before read ones.
+- Size: the app code is about 8.5k lines without comments and blank lines (the PHP app about 3.6k); the rest are tests, specs and generated code. Not judged over-engineered.
+
+Refactors:
+
+- R1: `internal/links` builds the paths of the view places and the stream and image links once, for the JSON views and the Radio-API. `internal/utils/phpurl` has PHP's `rawurlencode`. The regexes that read IDs back out of paths are gone.
+- R2: one parser for stream IDs, `service.ParseStreamID`. A Radio-Browser UUID is accepted in upper case too and stored lower case; leading zeros of a number do not matter.
+- R3: removed code without a caller: `service.PlayItem`, `Playing.Stream`, `media.Stream.Resolve`, `radioapi.Core.Service`, `BrowserEntries`; `EpisodeAt` is unexported.
+- R4: the catalog resolves the content radio (the merge target) once, and the podcast view and the played record use it; the Radio-Browser station lookup (`browserStation`) and the final-URL resolution of an episode (`episodeURL`) exist once.
+- R5: the outbound client is passed to the service only; the JSON API takes it from there (`Service.HTTPClient`). The Web UI gets the loaded texts from `cmd/radio-api`.
+- R7: emulator scripts for favorites, categories, Recent and the own streams, for both radios, with the new check `expect item N "Title"`. The emulator test serves the needed feeds, the own streams and a logo. The empty Recent list has a translated message (`radio.no_recent`).
+
+Security fixes:
+
+- The stream proxy passes media types only and sets `nosniff` and a sandbox policy; all `/api/` answers have `nosniff`. Before, a proxied station URL could serve an HTML page with a script in the app's origin.
+- Claim codes have 8 characters instead of 5, without the `Z` rule, still starting with a letter; legacy codes still import.
+- `ALLOWED_DOMAIN`: a failed lookup used to be retried on every request, which a client could use to slow the server, and it dropped the known addresses. Now each domain is cached on its own, failures keep the last good addresses and are retried after a minute at most.
+- Not changed (owner): no rate limit on the login (the server is meant for a private network or behind `ALLOWED_DOMAIN`); the `radio_token` in the request log is by design.

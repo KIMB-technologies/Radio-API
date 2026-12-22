@@ -41,9 +41,6 @@ type Options struct {
 	TokenExpire time.Duration
 	// AllowRegister enables POST /api/register.
 	AllowRegister bool
-	// Client is the outbound client of play requests (streams and final URLs). It must be the client the
-	// service was built with, so that the network filter applies to both.
-	Client *http.Client
 	// RadioSpecs are the OpenAPI descriptions of the Radio-API routes by file name (e.g. "radio-xml.yaml"),
 	// served at /api/<name> so the docs page can show them.
 	RadioSpecs map[string][]byte
@@ -59,7 +56,6 @@ type Server struct {
 	tokenExpire   time.Duration
 	allowRegister bool
 	now           func() time.Time
-	client        *http.Client
 	texts         *i18n.Bundle
 }
 
@@ -77,7 +73,6 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 		tokenExpire:   opts.TokenExpire,
 		allowRegister: opts.AllowRegister,
 		now:           now,
-		client:        opts.Client,
 		texts:         opts.Texts,
 	}
 
@@ -91,7 +86,7 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	for name, spec := range opts.RadioSpecs {
 		mux.HandleFunc("GET /api/"+name, serveStatic(spec, "application/yaml"))
 	}
-	HandlerWithOptions(s, StdHTTPServerOptions{ // adds the api.gen.gp
+	HandlerWithOptions(s, StdHTTPServerOptions{ // adds the routes of api.gen.go
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -100,10 +95,18 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { // unknown fallback
 		writeError(w, http.StatusNotFound, "not found")
 	})
-	return mux
+	return noSniff(mux)
 }
 
-// serves static files
+// noSniff makes browsers use the Content-Type of every answer of /api/ as it is, so no answer is read as a page.
+func noSniff(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// serveStatic answers an embedded file.
 func serveStatic(content []byte, mime string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", mime+"; charset=utf-8")

@@ -329,7 +329,7 @@ type Password = string
 
 // Radio defines model for Radio.
 type Radio struct {
-	// Code GUI code, Z followed by four letters or digits
+	// Code GUI code, a letter followed by 7 letters or digits (codes of the legacy app have 4)
 	Code string `json:"code"`
 	Id   int    `json:"id"`
 

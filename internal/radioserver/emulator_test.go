@@ -19,6 +19,8 @@ import (
 	"kimb-technologies.eu/radio-api/internal/emulator"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/media/ownstreams"
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
@@ -42,8 +44,15 @@ func emulatorHost(t *testing.T) *httptest.Server {
 		case strings.HasPrefix(r.URL.Path, "/json/"):
 			writeEmulatorBrowser(w, r)
 		case r.URL.Path == "/feed2.xml":
-			io.WriteString(w, emulatorFeed(r.Host))
-		case r.URL.Path == "/station.mp3", r.URL.Path == "/a.mp3", r.URL.Path == "/b.mp3":
+			io.WriteString(w, emulatorFeed(r.Host, "Show", "a", "b"))
+		case r.URL.Path == "/feed3.xml":
+			io.WriteString(w, emulatorFeed(r.Host, "Talk", "c", "d"))
+		case r.URL.Path == "/streams.json":
+			io.WriteString(w, emulatorStreams(r.Host))
+		case r.URL.Path == "/logo.png":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(images.DefaultPNG)
+		case strings.HasSuffix(r.URL.Path, ".mp3"):
 			w.Header().Set("Content-Type", "audio/mpeg")
 			io.WriteString(w, audio)
 		default:
@@ -54,13 +63,25 @@ func emulatorHost(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// emulatorFeed is a podcast with two episodes, whose audio is on the host that serves the feed.
-func emulatorFeed(host string) string {
+// emulatorFeed is a podcast with the title title and two episodes, named by first and second ("Episode A"),
+// whose audio (/a.mp3) is on the host that serves the feed.
+func emulatorFeed(host, title, first, second string) string {
+	item := func(n string) string {
+		return `<item><title>Episode ` + strings.ToUpper(n) + `</title><enclosure url="http://` + host + `/` + n +
+			`.mp3" type="audio/mpeg"/></item>`
+	}
 	return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel><title>Show</title>
-<item><title>Episode A</title><enclosure url="http://` + host + `/a.mp3" type="audio/mpeg"/></item>
-<item><title>Episode B</title><enclosure url="http://` + host + `/b.mp3" type="audio/mpeg"/></item>
+<rss version="2.0"><channel><title>` + title + `</title>
+` + item(first) + `
+` + item(second) + `
 </channel></rss>`
+}
+
+// emulatorStreams is the own streams list (STREAM_JSON): a live stream, which is a station, and a file that is
+// not live, which is an episode without a number.
+func emulatorStreams(host string) string {
+	return `[{"name":"Own Live","url":"http://` + host + `/own-live.mp3","live":true},
+{"name":"Own File","url":"http://` + host + `/own-file.mp3","live":false,"proxy":true}]`
 }
 
 // writeEmulatorBrowser answers the Radio-Browser paths the walk uses: the countries, the states and the
@@ -106,9 +127,11 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
 	svc := service.New(service.Options{
 		Store:       st,
+		Client:      client,
 		Podcasts:    podcast.NewLoader(client, time.Minute),
 		Browser:     browser.New(client),
 		Tracker:     service.NewTracker(st, now),
+		Streams:     ownstreams.NewLoader(host.URL+"/streams.json", client, time.Minute),
 		CacheExpire: time.Minute,
 		Now:         now,
 	})
@@ -118,7 +141,7 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 	}
 	core := radioapi.New(radioapi.Options{Service: svc, Bundle: texts})
 	radio := New(Options{Service: svc, XML: xmlapi.NewHandler(core), JSON: jsonapi.NewHandler(core)})
-	jsonAPI := api.New(st, svc, api.Options{TokenExpire: time.Hour, Client: client, Texts: texts})
+	jsonAPI := api.New(st, svc, api.Options{TokenExpire: time.Hour, Texts: texts})
 	// the same mux as the app (server.New), so /logo-default.png and the utility routes are answered as in
 	// production; the Web UI is not used by the emulator
 	filter, err := access.New("all", time.Minute)
@@ -128,17 +151,29 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 	return server.New(filter, log.New(io.Discard, "", 0), false, jsonAPI, http.NotFoundHandler(), radio), st
 }
 
-// emulatorContent gives a radio the content of the emulator tests: a favorite category, two stations, a
-// podcast and a proxied copy of it.
+// emulatorContent gives a radio the content of the emulator tests:
+//   - the favorite categories Jazz (the station Jazz Item) and Morning (the station Morning FM and the podcast
+//     Talk), and the category Rock (Rock Item, a proxied station with a logo)
+//   - the station Radio One and the podcasts Show and Proxied (a proxied copy of Show), without a category
+//   - Episode C of Talk is finished, Episode D is not
 func emulatorContent(t *testing.T, st *store.Store, rd store.Radio, host string) {
 	t.Helper()
 	ctx := context.Background()
-	cat, err := st.CreateCategory(ctx, rd.ID, "Jazz", true)
-	if err != nil {
-		t.Fatal(err)
+	category := func(name string, favorite bool) *int {
+		t.Helper()
+		c, err := st.CreateCategory(ctx, rd.ID, name, favorite)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &c.ID
 	}
+	jazz, morning, rock := category("Jazz", true), category("Morning", true), category("Rock", false)
 	items := []store.ItemInput{
-		{Kind: store.KindStation, Name: "Jazz Item", Type: "radio", URL: host + "/station.mp3", CategoryID: &cat.ID},
+		{Kind: store.KindStation, Name: "Jazz Item", Type: "radio", URL: host + "/station.mp3", CategoryID: jazz},
+		{Kind: store.KindStation, Name: "Morning FM", Type: "radio", URL: host + "/morning.mp3", CategoryID: morning},
+		{Kind: store.KindPodcast, Name: "Talk", Type: "rss", URL: host + "/feed3.xml", CategoryID: morning},
+		{Kind: store.KindStation, Name: "Rock Item", Type: "radio", URL: host + "/rock.mp3", Logo: host + "/logo.png",
+			Proxy: true, CategoryID: rock},
 		{Kind: store.KindStation, Name: "Radio One", Type: "radio", URL: host + "/station.mp3"},
 		{Kind: store.KindPodcast, Name: "Show", Type: "rss", URL: host + "/feed2.xml"},
 		{Kind: store.KindPodcast, Name: "Proxied", Type: "rss", URL: host + "/feed2.xml", Proxy: true},
@@ -147,6 +182,9 @@ func emulatorContent(t *testing.T, st *store.Store, rd store.Radio, host string)
 		if _, err := st.CreateItem(ctx, rd.ID, in); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := st.SetFinished(ctx, rd.ID, host+"/c.mp3", true); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -219,9 +257,11 @@ func TestEmulatorScripts(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("no scripts in testdata/emulator")
 	}
-	xmlURL, jsonURL := emulatorServers(t)
 	for _, file := range files {
 		t.Run(filepath.Base(file), func(t *testing.T) {
+			// each script has servers of its own, so the state one leaves (Recent, the listening state) does
+			// not change what the next one sees
+			xmlURL, jsonURL := emulatorServers(t)
 			src, err := os.ReadFile(file)
 			if err != nil {
 				t.Fatal(err)

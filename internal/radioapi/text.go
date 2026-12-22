@@ -1,11 +1,10 @@
 package radioapi
 
 import (
-	"fmt"
-	"net/url"
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 
@@ -76,26 +75,21 @@ func (t Text) CleanURL(s string, addHTTPS bool) string {
 	return scheme + u[i:]
 }
 
-// rawURLEncode is PHP rawurlencode: like url.QueryEscape, but a space is %20.
-func rawURLEncode(s string) string {
-	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
-}
-
-// phpEmpty reports whether a query value is empty in PHP terms, where "0" is empty too.
-func phpEmpty(s string) bool {
-	return s == "" || s == "0"
-}
-
 // Image returns the URL of a logo: the image route of this server with the token of the radio, the logo
 // outside, or the default image for an entry without one. The default image needs no token.
 func (t Text) Image(img service.Image) string {
-	switch {
-	case img.ImageID != "":
-		return t.withToken(t.URL(fmt.Sprintf("api/radios/%d/utils/image/%s", img.RadioID, img.ImageID)))
+	switch path := links.Image(img); {
+	case path != "":
+		return t.withToken(t.path(path))
 	case strings.HasPrefix(img.URL, "http"):
 		return img.URL
 	}
-	return t.URL("logo-default.png")
+	return t.path(links.DefaultImage)
+}
+
+// path is the absolute URL of a path of the host with a leading slash, e.g. "/xml/recent".
+func (t Text) path(p string) string {
+	return t.URL(strings.TrimPrefix(p, "/"))
 }
 
 // withToken adds the token query of the radio to the URL u, when the radio has one.

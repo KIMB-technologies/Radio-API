@@ -29,7 +29,11 @@ func streamHost(t *testing.T) *httptest.Server {
 		base := "http://" + r.Host
 		switch r.URL.Path {
 		case "/station.mp3", "/ep.mp3":
+			w.Header().Set("Content-Type", "audio/mpeg")
 			io.WriteString(w, streamAudio)
+		case "/page.html": // a proxied "stream" that is a web page
+			w.Header().Set("Content-Type", "text/html")
+			io.WriteString(w, "<script>fetch('/api/admin/export')</script>")
 		case "/feed.xml": // one episode, enclosure /ep.mp3
 			fmt.Fprintf(w, feedXML, base+"/ep.mp3", base+"/ep.mp3")
 		case "/feed-final.xml": // one episode, enclosure /redirect, which leads to /ep.mp3
@@ -311,4 +315,31 @@ func TestViewsLinkTheStreamRoute(t *testing.T) {
 
 	// the played stream of the view works with the cookie alone, as the web UI plays it
 	f.expectStatus(f.get(f.base+strconv.Itoa(f.proxy.ID), "", f.alice), http.StatusOK, "cookie plays the view's stream")
+}
+
+// A proxied station whose host answers a web page is not passed on: the page would run on this server's
+// origin, where the login cookie of the Web UI is sent (an admin who opens the link would run its script).
+func TestStreamRefusesProxiedPage(t *testing.T) {
+	f := newStreamFixture(t)
+	page, err := f.st.CreateItem(context.Background(), f.radio.ID, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Page", URL: f.host.URL + "/page.html", Proxy: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := f.get(f.base+strconv.Itoa(page.ID)+"?radio_token="+f.radio.RadioToken, "", "")
+	f.expectStatus(rec, http.StatusBadGateway, "proxied web page")
+	if strings.Contains(rec.Body.String(), "script") || strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+		t.Errorf("the page was passed on: %q %q", rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("answer without nosniff: %v", rec.Header())
+	}
+
+	// the audio of a proxied station keeps its type, with nosniff and the sandbox policy
+	rec = f.get(f.base+strconv.Itoa(f.proxy.ID)+"?radio_token="+f.radio.RadioToken, "", "")
+	f.expectStatus(rec, http.StatusOK, "proxied audio")
+	if h := rec.Header(); h.Get("Content-Type") != "audio/mpeg" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") == "" {
+		t.Errorf("proxied audio headers: %v", h)
+	}
 }

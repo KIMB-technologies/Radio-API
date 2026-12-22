@@ -121,6 +121,10 @@ func run(cfgPath string) error {
 		streams = ownstreams.NewLoader(cfg.StreamJSON, outbound.NewClient(true), cfg.CacheExpire)
 		log.Print("own streams are on (STREAM_JSON)")
 	}
+	texts, err := i18n.Load()
+	if err != nil {
+		return err
+	}
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
@@ -131,21 +135,16 @@ func run(cfgPath string) error {
 		Streams:     streams,
 		CacheExpire: cfg.CacheExpire,
 	})
-	texts, err := i18n.Load()
-	if err != nil {
-		return err
-	}
 	jsonAPI := api.New(st, svc, api.Options{
 		TokenExpire:   cfg.TokenExpire,
 		AllowRegister: cfg.AllowRegister,
-		Client:        client,
 		Texts:         texts,
 		RadioSpecs: map[string][]byte{
 			"radio-xml.yaml":  xmlapi.Spec,
 			"radio-json.yaml": jsonapi.Spec,
 		},
 	})
-	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister, ImageCache: imageCache.Enabled()})
+	webUI, err := web.New(web.Options{AllowRegister: cfg.AllowRegister, ImageCache: imageCache.Enabled(), Texts: texts})
 	if err != nil {
 		return err
 	}

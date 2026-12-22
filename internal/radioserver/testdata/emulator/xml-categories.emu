@@ -1,0 +1,32 @@
+# The XML radio: a section lists its categories (favorites first) before the items without a category. A
+# category of stations holds only its stations. Rock Item is proxied and has a logo: both are checked. A listing
+# has the Previous item first.
+start
+open "Radio stations"
+expect item 2 "Jazz"
+expect item 3 "Morning"
+expect item 4 "Rock"
+expect item 5 "Radio One"
+expect items 5
+
+open "Morning"
+expect item "Morning FM"
+expect items 2
+back
+
+open "Rock"
+expect items 2
+open "Rock Item"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
+
+start
+open "Podcast"
+expect item 2 "Morning"
+expect item 3 "Proxied"
+expect item 4 "Show"
+expect items 4
+open "Morning"
+expect item "Talk"
+expect items 2

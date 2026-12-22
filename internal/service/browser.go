@@ -14,9 +14,10 @@ import (
 // searchLimit is the number of stations a Radio-Browser search returns.
 const searchLimit = browser.SearchLimit
 
-// stationList returns the Radio-Browser stations of a path and query. Answers are kept in memory for
-// the cache lifetime, so a view opened often does not call Radio-Browser each time. A failure is ErrUpstream.
-func (s *Service) stationList(ctx context.Context, path string, query url.Values) ([]browser.Station, error) {
+// BrowserStations returns the Radio-Browser stations of a path (e.g. "stations/bytagexact/jazz") and query.
+// Answers are kept in memory for the cache lifetime, so a view opened often does not call Radio-Browser each
+// time. It does not touch the listening state. A failure is ErrUpstream.
+func (s *Service) BrowserStations(ctx context.Context, path string, query url.Values) ([]browser.Station, error) {
 	key := path + "?" + query.Encode()
 	if list, ok := s.stations.Get(key); ok {
 		return list, nil
@@ -30,7 +31,7 @@ func (s *Service) stationList(ctx context.Context, path string, query url.Values
 }
 
 // entryList returns the Radio-Browser names (languages, tags, countries, states) of a path and query,
-// cached like stationList.
+// cached like BrowserStations.
 func (s *Service) entryList(ctx context.Context, path string, query url.Values) ([]browser.Entry, error) {
 	key := path + "?" + query.Encode()
 	if list, ok := s.entries.Get(key); ok {
@@ -42,17 +43,6 @@ func (s *Service) entryList(ctx context.Context, path string, query url.Values) 
 	}
 	s.entries.Set(key, list)
 	return list, nil
-}
-
-// BrowserStations returns the Radio-Browser stations of a path (e.g. "stations/bytagexact/jazz") and query,
-// cached in memory. It is the lookup of the Radio-Browser views and does not touch the listening state.
-func (s *Service) BrowserStations(ctx context.Context, path string, query url.Values) ([]browser.Station, error) {
-	return s.stationList(ctx, path, query)
-}
-
-// BrowserEntries returns a Radio-Browser list of names (e.g. "countries", "states/<country>/"), cached in memory.
-func (s *Service) BrowserEntries(ctx context.Context, path string, query url.Values) ([]browser.Entry, error) {
-	return s.entryList(ctx, path, query)
 }
 
 // SearchQuery returns the query of a Radio-Browser search by name: the most clicked stations that work.
@@ -72,7 +62,7 @@ func (s *Service) SearchStations(ctx context.Context, name string) ([]store.Brow
 	if name == "" {
 		return nil, fail(ErrInvalid, "name is required", nil)
 	}
-	found, err := s.stationList(ctx, "stations/search", SearchQuery(name))
+	found, err := s.BrowserStations(ctx, "stations/search", SearchQuery(name))
 	if err != nil {
 		return nil, err
 	}
@@ -116,25 +106,34 @@ func (s *Service) PlayBrowserStation(ctx context.Context, rd store.Radio, uuid s
 	if err != nil {
 		return browser.Station{}, err
 	}
-	found, err := s.stationList(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
+	found, cached, err := s.browserStation(ctx, uuid)
 	if err != nil {
 		return browser.Station{}, err
 	}
-	now := s.now().Unix()
-	if len(found) == 0 {
-		return browser.Station{}, ErrNotFound
-	}
-	cached := browser.Cache(found[:1], now)
-	if len(cached) == 0 {
-		// the station exists but cannot be played (e.g. no http URL)
-		return browser.Station{}, ErrNotFound
-	}
-	if err := s.store.UpsertBrowserStations(ctx, cached); err != nil {
+	if err := s.store.UpsertBrowserStations(ctx, []store.BrowserStation{cached}); err != nil {
 		return browser.Station{}, err
 	}
-	if err := s.store.AddLastStream(ctx, key, cached[0].UUID, now); err != nil {
+	if err := s.store.AddLastStream(ctx, key, cached.UUID, cached.FetchedAt); err != nil {
 		return browser.Station{}, err
 	}
 	s.browser.Click(uuid)
-	return found[0], nil
+	return found, nil
+}
+
+// browserStation looks up the Radio-Browser station with the UUID uuid: the station as Radio-Browser
+// gives it, and its form for the station cache of the store. Nothing is stored. An unknown station, or one
+// that cannot be played (e.g. no http URL), is ErrNotFound.
+func (s *Service) browserStation(ctx context.Context, uuid string) (browser.Station, store.BrowserStation, error) {
+	found, err := s.BrowserStations(ctx, "stations/byuuid", url.Values{"uuids": {uuid}})
+	if err != nil {
+		return browser.Station{}, store.BrowserStation{}, err
+	}
+	if len(found) == 0 {
+		return browser.Station{}, store.BrowserStation{}, ErrNotFound
+	}
+	cached, ok := browser.CacheStation(found[0], s.now().Unix())
+	if !ok {
+		return browser.Station{}, store.BrowserStation{}, ErrNotFound
+	}
+	return found[0], cached, nil
 }

@@ -31,6 +31,10 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Optimize code layout, structure and quality
 	- With the emulator from step 12 we can script it and build more real tests
 	- The Radio-API reads its query parameters raw, not through the generated typed params. Done with the Radio-API generated code again (see [History.md](History.md), "Generated radio routes"): the typed params are used, and the values the legacy answers depend on (`offset`, `sSearchtype`, `type`) stay strings.
+	- Done: review and refactors R1 to R5 and R7, proxy media types with `nosniff`, 8-character claim codes, `ALLOWED_DOMAIN` lookup errors cached. See [History.md](History.md), "Code quality (step 13)".
+	- Open: security review of the logins, the data each user reaches, malicious images and streams, `ALLOWED_DOMAIN` on the public internet; then the code rules in the docs and the fixes in `legacy/docs`.
+	- Open: legacy `cleanUrl` turns an outside `http://` logo into `https://` when the radio uses HTTPS, as the PHP app does; a logo server without HTTPS then shows nothing. Keep, or keep the scheme of outside URLs?
+	- Open: forget unclaimed radios after some time; a limit on parallel image conversions; an admin owner change that acts as unclaim and claim (merges, `radio_token`); more ranges in the local address block (CGNAT `100.64.0.0/10` and others).
 
 14. [ ] Data migration and import/export
 	- Admins: import a JSON export of the legacy PHP app into the Go app (users, radios with MAC/RID/code, stations, podcasts, categories, finished episodes, last streams), so existing installations can switch. The PHP export is based on its `im-export.php` feature. Stations and podcasts get new IDs when imported (RID, MAC and GUI code are kept); radio merges can be dropped

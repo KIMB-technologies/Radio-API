@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/i18n"
+	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -17,84 +17,28 @@ import (
 // tree as typed values; these handlers only check the request, map a Place to a path and an Entry to
 // JSON. The directory names are translated to the language of the request.
 
-// episodeKey parses an episode ID: the podcast ID and the episode number, joined with X.
-var episodeKey = regexp.MustCompile(`^([0-9]+)X([0-9]+)$`)
-
-// ownStreamKey parses the ID of an own stream (1 to 999). An own stream that is not live is an episode with this ID.
-var ownStreamKey = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+// viewTree returns the paths of the tree of the radio id, as the JSON views link them.
+func viewTree(id int) links.Tree {
+	base := fmt.Sprintf("/api/radios/%d/radio", id)
+	return links.Tree{
+		Prefix:  base,
+		Escape:  url.PathEscape,
+		Station: func(sid string) string { return base + "/station/" + sid },
+		Episode: func(eid string) string { return base + "/episodes/" + eid },
+	}
+}
 
 // viewPath returns the path of a place of the radio tree of the radio id.
 func viewPath(id int, p service.Place) string {
-	base := fmt.Sprintf("/api/radios/%d/radio", id)
-	switch p.Kind {
-	case service.PlaceRoot, service.PlaceGUI:
-		return base
-	case service.PlaceSection:
-		if p.Type == store.KindPodcast {
-			return base + "/podcasts"
-		}
-		return base + "/stations"
-	case service.PlaceCategory:
-		link := fmt.Sprintf("%s/category/%d", base, p.ID)
-		if p.Type != "" {
-			link += "?type=" + p.Type
-		}
-		return link
-	case service.PlacePodcast:
-		return fmt.Sprintf("%s/podcast/%d", base, p.ID)
-	case service.PlaceStation:
-		if p.UUID != "" {
-			return base + "/station/" + p.UUID
-		}
-		return fmt.Sprintf("%s/station/%d", base, p.ID)
-	case service.PlaceEpisode:
-		return fmt.Sprintf("%s/episodes/%dX%d", base, p.ID, p.Episode)
-	case service.PlaceRecent:
-		return base + "/recent"
-	case service.PlaceOwnStreams:
-		return base + "/own-streams"
-	case service.PlaceBrowse:
-		link := base + "/radio-browser"
-		if p.By != "" {
-			link += "/" + url.PathEscape(p.By)
-			if p.Term != "" {
-				link += "/" + url.PathEscape(p.Term)
-			}
-		}
-		if p.Offset > 0 {
-			link += "?offset=" + strconv.Itoa(p.Offset)
-		}
-		return link
-	}
-	return ""
-}
-
-// episodeID is the ID of an episode place: <podcast ID>X<number>. An own stream that is not live is an episode
-// without a number, so its ID is the stream ID alone.
-func episodeID(p service.Place) string {
-	if p.Episode == 0 {
-		return strconv.Itoa(p.ID)
-	}
-	return fmt.Sprintf("%dX%d", p.ID, p.Episode)
-}
-
-// stationID is the ID of a station place: its item ID, or the Radio-Browser station ID.
-func stationID(p service.Place) string {
-	if p.UUID != "" {
-		return p.UUID
-	}
-	return strconv.Itoa(p.ID)
+	return viewTree(id).Path(p)
 }
 
 // streamURL is the stream of a station or episode for the client: the stream route of this server (the
 // Nextcloud route for a Nextcloud station), which the logged in client plays with its login cookie, or an
 // outside URL. The route adds no identity here.
 func streamURL(l service.Link) string {
-	if l.StreamID != "" {
-		if l.Nextcloud {
-			return fmt.Sprintf("/api/radios/%d/utils/nextcloud/%s", l.RadioID, l.StreamID)
-		}
-		return fmt.Sprintf("/api/radios/%d/utils/stream/%s", l.RadioID, l.StreamID)
+	if path := links.Stream(l); path != "" {
+		return path
 	}
 	return l.URL
 }
@@ -108,7 +52,7 @@ func radioEntry(id int, msgs i18n.Messages, e service.Entry) RadioEntry {
 		out.Name = msgs.Translate(e.Name)
 	case service.EntryStation:
 		out.Type = RadioEntryTypeStation
-		sid := stationID(e.Place)
+		sid := links.StationID(e.Place)
 		out.Id = &sid
 	case service.EntryPodcast:
 		out.Type = RadioEntryTypePodcast
@@ -117,7 +61,7 @@ func radioEntry(id int, msgs i18n.Messages, e service.Entry) RadioEntry {
 	case service.EntryEpisode:
 		out.Type = RadioEntryTypeEpisode
 		out.Name = e.Title
-		eid := episodeID(e.Place)
+		eid := links.EpisodeID(e.Place)
 		out.Id = &eid
 		unread := e.Unread
 		out.Unread = &unread
@@ -227,19 +171,17 @@ func (s *Server) RadioStation(w http.ResponseWriter, r *http.Request, id Id, sta
 	if !ok {
 		return
 	}
-	var (
-		d   service.Detail
-		err error
-	)
-	if n, convErr := strconv.Atoi(stationId); convErr == nil && n > 0 {
-		d, err = s.svc.Station(r.Context(), rd, n, true)
-	} else {
-		uuid, valid := browser.UUID(stationId)
-		if !valid {
-			writeError(w, http.StatusBadRequest, "invalid station id")
-			return
-		}
+	var d service.Detail
+	sid, err := service.ParseStreamID(stationId)
+	switch {
+	case err == nil && (sid.Kind == service.StreamStation || sid.Kind == service.StreamOwn) && sid.ID > 0:
+		d, err = s.svc.Station(r.Context(), rd, sid.ID, true)
+	case err == nil && sid.Kind == service.StreamBrowser:
+		uuid, _ := browser.UUID(sid.UUID)
 		d, err = s.svc.RadioBrowserStation(r.Context(), rd, uuid)
+	default:
+		writeError(w, http.StatusBadRequest, "invalid station id")
+		return
 	}
 	if err != nil {
 		writeStoreError(w, err)
@@ -255,7 +197,7 @@ func writeDetail(w http.ResponseWriter, id Id, d service.Detail) {
 		writeJSON(w, http.StatusOK, RadioEpisode{
 			Previous:    viewPath(id, d.Prev),
 			Type:        "episode",
-			Id:          episodeID(d.Entry.Place),
+			Id:          links.EpisodeID(d.Entry.Place),
 			PodcastName: d.Entry.Name,
 			EpisodeName: d.Entry.Title,
 			Unread:      d.Entry.Unread,
@@ -268,7 +210,7 @@ func writeDetail(w http.ResponseWriter, id Id, d service.Detail) {
 	writeJSON(w, http.StatusOK, RadioStation{
 		Previous:    viewPath(id, d.Prev),
 		Type:        "station",
-		Id:          stationID(d.Entry.Place),
+		Id:          links.StationID(d.Entry.Place),
 		Name:        d.Entry.Name,
 		Stream:      streamURL(d.Entry.Stream),
 		Description: d.Entry.Desc,
@@ -283,26 +225,16 @@ func (s *Server) RadioEpisode(w http.ResponseWriter, r *http.Request, id Id, epi
 	if !ok {
 		return
 	}
-	var (
-		d   service.Detail
-		err error
-	)
-	if ownStreamKey.MatchString(episodeId) {
-		n, _ := strconv.Atoi(episodeId)
-		d, err = s.svc.Station(r.Context(), rd, n, true)
-	} else {
-		m := episodeKey.FindStringSubmatch(episodeId)
-		if m == nil {
-			writeError(w, http.StatusBadRequest, "invalid episode id")
-			return
-		}
-		pid, errP := strconv.Atoi(m[1])
-		n, errN := strconv.Atoi(m[2])
-		if errP != nil || errN != nil || n < 1 {
-			writeError(w, http.StatusBadRequest, "invalid episode id")
-			return
-		}
-		d, err = s.svc.Episode(r.Context(), rd, pid, n)
+	var d service.Detail
+	eid, err := service.ParseStreamID(episodeId)
+	switch {
+	case err == nil && eid.Kind == service.StreamOwn && eid.ID > 0:
+		d, err = s.svc.Station(r.Context(), rd, eid.ID, true)
+	case err == nil && eid.Kind == service.StreamEpisode && eid.Episode > 0:
+		d, err = s.svc.Episode(r.Context(), rd, eid.ID, eid.Episode)
+	default:
+		writeError(w, http.StatusBadRequest, "invalid episode id")
+		return
 	}
 	if err != nil {
 		writeStoreError(w, err)

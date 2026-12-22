@@ -16,6 +16,7 @@ type listed struct {
 // catalog is what the views of a radio are built from: its stations and podcasts, and its categories.
 type catalog struct {
 	rd       store.Radio
+	key      int // the content radio of rd (see contentKey)
 	items    []listed
 	ids      map[string]int  // category ID by name
 	names    map[int]string  // category name by ID
@@ -24,11 +25,15 @@ type catalog struct {
 
 // loadCatalog reads the categories and the stations and podcasts of the content radio of rd.
 func (s *Service) loadCatalog(ctx context.Context, rd store.Radio) (catalog, error) {
-	cats, err := s.Categories(ctx, rd)
+	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return catalog{}, err
 	}
-	cg := catalog{rd: rd, ids: map[string]int{}, names: map[int]string{}, favorite: map[string]bool{}}
+	cats, err := s.store.ListCategories(ctx, key)
+	if err != nil {
+		return catalog{}, err
+	}
+	cg := catalog{rd: rd, key: key, ids: map[string]int{}, names: map[int]string{}, favorite: map[string]bool{}}
 	for _, ca := range cats {
 		cg.ids[ca.Name] = ca.ID
 		cg.names[ca.ID] = ca.Name
@@ -36,7 +41,7 @@ func (s *Service) loadCatalog(ctx context.Context, rd store.Radio) (catalog, err
 			cg.favorite[ca.Name] = true
 		}
 	}
-	items, err := s.Items(ctx, rd, "")
+	items, err := s.store.ListItems(ctx, key, "")
 	if err != nil {
 		return catalog{}, err
 	}
@@ -215,12 +220,13 @@ func (s *Service) PodcastView(ctx context.Context, rd store.Radio, id int) (List
 	if found.category != "" {
 		l.Prev = Place{Kind: PlaceCategory, Type: store.KindPodcast, ID: cg.ids[found.category], Name: found.category}
 	}
-	pod, err := s.Podcast(ctx, rd, id)
+	s.tracker.Listed(ctx, cg.key, id)
+	pod, err := s.podcast(ctx, cg.key, id)
 	if err != nil {
 		return l, err
 	}
 	l.Title = pod.Feed.Title
-	finished, err := s.Finished(ctx, rd)
+	finished, err := s.store.FinishedURLs(ctx, cg.key)
 	if err != nil {
 		return l, err
 	}

@@ -247,6 +247,11 @@ func TestRecentIsARoute(t *testing.T) {
 			t.Errorf("%s: status %d, body %q; want the empty recent page", c.path, rec.Code, rec.Body.String())
 		}
 	}
+	// the message is translated, as the other texts of the radio
+	rec := f.do("/xml/recent?dlang=ger&mac="+testMAC, nil)
+	if !strings.Contains(rec.Body.String(), "Sie haben noch nichts gehört!") {
+		t.Errorf("German empty recent page: %q", rec.Body.String())
+	}
 }
 
 // A zero-padded episode ID is the same episode as its canonical form: 00<podcast>X01 plays the stream of

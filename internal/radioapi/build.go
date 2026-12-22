@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/links"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/phpurl"
 )
 
 // Builder builds the pages of one request of a radio. The adapters call its methods with the values of their
@@ -160,13 +161,18 @@ func (b *Builder) Browse(by, term string, offset int) (Page, error) {
 // Station answers a station: its details, or with play its play. The ID is the item ID of the radio, the
 // number of an own stream of the server, or the Radio-Browser UUID. A play is recorded in Recent.
 func (b *Builder) Station(id string, play bool) (Page, error) {
-	if browser.IsStationID(id) {
-		return b.browserStation(id, play)
+	sid, err := service.ParseStreamID(id)
+	if err == nil && sid.Kind == service.StreamBrowser {
+		return b.browserStation(sid.UUID, play)
 	}
-	n, ok := numberOf(id)
-	if !ok {
+	if err != nil || (sid.Kind != service.StreamStation && sid.Kind != service.StreamOwn) {
 		return b.notFound(), nil
 	}
+	return b.station(sid.ID, play)
+}
+
+// station answers the station n of the radio, or the own stream n.
+func (b *Builder) station(n int, play bool) (Page, error) {
 	d, err := b.service().Station(b.ctx, b.rd, n, play)
 	switch {
 	case errors.Is(err, service.ErrNotFound):
@@ -186,16 +192,14 @@ func (b *Builder) Station(id string, play bool) (Page, error) {
 // Episode answers an episode: its details, or with play its play. The ID is "<podcast ID>X<number>", or the
 // number of an own stream that is not live. An episode is started and read, as the legacy app marks it.
 func (b *Builder) Episode(id string, play bool) (Page, error) {
-	if m := episodeSearch.FindStringSubmatch(id); m != nil {
-		pod, pok := numberOf(m[1])
-		nr, nok := numberOf(m[2])
-		if pok && nok {
-			return b.episode(pod, nr, play)
-		}
+	eid, err := service.ParseStreamID(id)
+	switch {
+	case err != nil:
 		return b.notFound(), nil
-	}
-	if n, ok := numberOf(id); ok && service.IsOwnStreamID(n) {
-		return b.Station(id, play)
+	case eid.Kind == service.StreamEpisode:
+		return b.episode(eid.ID, eid.Episode, play)
+	case eid.Kind == service.StreamOwn:
+		return b.station(eid.ID, play)
 	}
 	return b.notFound(), nil
 }
@@ -203,13 +207,16 @@ func (b *Builder) Episode(id string, play bool) (Page, error) {
 // Search answers the XML search (BrowseXML/Search.asp with sSearchtype 3 or 5): the station or episode with
 // the ID search. The radio sends it to play the item, so it is recorded as a play.
 func (b *Builder) Search(search string) (Page, error) {
-	if episodeSearch.MatchString(search) {
-		return b.Episode(search, true)
+	id, err := service.ParseStreamID(search)
+	switch {
+	case err != nil:
+		return b.notFound(), nil
+	case id.Kind == service.StreamEpisode:
+		return b.episode(id.ID, id.Episode, true)
+	case id.Kind == service.StreamBrowser:
+		return b.browserStation(id.UUID, true)
 	}
-	if _, ok := numberOf(search); ok || browser.IsStationID(search) {
-		return b.Station(search, true)
-	}
-	return b.notFound(), nil
+	return b.station(id.ID, true)
 }
 
 // episode answers the episode nr of the podcast pod. The IDs are numbers, so a zero-padded ID (01002X01) is the
@@ -310,7 +317,7 @@ func (b *Builder) root() string {
 
 // link is the absolute URL of a path of the host, e.g. "/xml/recent".
 func (b *Builder) link(path string) string {
-	return b.t.URL(strings.TrimPrefix(path, "/"))
+	return b.t.path(path)
 }
 
 // item is the URL of a station or an episode, its details or its play.
@@ -320,59 +327,29 @@ func (b *Builder) item(kind Kind, id string, play bool) string {
 
 // place is the URL of a page of the tree. A page that is not there (PlaceNone) has no URL.
 func (b *Builder) place(pl service.Place) string {
-	switch pl.Kind {
-	case service.PlaceNone:
+	if pl.Kind == service.PlaceNone {
 		return ""
-	case service.PlaceRoot, service.PlaceGUI:
-		return b.root()
-	case service.PlaceSection:
-		if pl.Type == store.KindPodcast {
-			return b.link(b.format.Prefix + "/podcasts")
-		}
-		return b.link(b.format.Prefix + "/stations")
-	case service.PlaceCategory:
-		path := b.format.Prefix + "/category/" + strconv.Itoa(pl.ID)
-		if pl.Type != "" {
-			path += "?type=" + pl.Type
-		}
-		return b.link(path)
-	case service.PlacePodcast:
-		return b.link(b.format.Prefix + "/podcast/" + strconv.Itoa(pl.ID))
-	case service.PlaceRecent:
-		return b.link(b.format.Prefix + "/recent")
-	case service.PlaceOwnStreams:
-		return b.link(b.format.Prefix + "/own-streams")
-	case service.PlaceBrowse:
-		path := b.format.Prefix + "/radio-browser"
-		if pl.By != "" {
-			path += "/" + rawURLEncode(pl.By)
-		}
-		if pl.Term != "" {
-			path += "/" + rawURLEncode(pl.Term)
-		}
-		if pl.Offset > 0 {
-			path += "?offset=" + strconv.Itoa(pl.Offset)
-		}
-		return b.link(path)
-	case service.PlaceStation:
-		return b.item(KindStation, stationID(pl), false)
-	case service.PlaceEpisode:
-		return b.item(KindEpisode, fmt.Sprintf("%dX%d", pl.ID, pl.Episode), false)
 	}
-	return b.root()
+	tree := links.Tree{
+		Prefix:  b.format.Prefix,
+		Escape:  phpurl.RawURLEncode,
+		Station: func(id string) string { return b.format.Item(KindStation, id, false) },
+		Episode: func(id string) string { return b.format.Item(KindEpisode, id, false) },
+	}
+	path := tree.Path(pl)
+	if path == "" {
+		return b.root()
+	}
+	return b.link(path)
 }
 
 // stream is the URL an entry plays: a stream of this server with the token of the radio (the stream route, or
 // the Nextcloud route for a Nextcloud station), or an outside URL.
 func (b *Builder) stream(l service.Link) string {
-	if l.StreamID == "" {
-		return l.URL
+	if path := links.Stream(l); path != "" {
+		return b.t.withToken(b.link(path))
 	}
-	route := "/utils/stream/"
-	if l.Nextcloud {
-		route = "/utils/nextcloud/"
-	}
-	return b.t.withToken(b.t.URL("api/radios/" + strconv.Itoa(l.RadioID) + route + l.StreamID))
+	return l.URL
 }
 
 // entry converts an entry of a listing or a detail to the entry of the page. status tells how much a station
@@ -380,7 +357,7 @@ func (b *Builder) stream(l service.Link) string {
 func (b *Builder) entry(e service.Entry, status Status) Entry {
 	switch e.Kind {
 	case service.EntryStation:
-		id := stationID(e.Place)
+		id := links.StationID(e.Place)
 		return Entry{Kind: KindStation, Status: status, ID: id, Name: e.Name,
 			URL: b.stream(e.Stream), Page: b.item(KindStation, id, false), Play: b.item(KindStation, id, true),
 			Desc: e.Desc, Logo: e.Logo, Key: e.Key}
@@ -412,19 +389,11 @@ func playStatus(play bool) Status {
 	return StatusFull
 }
 
-// stationID is the ID of a station place: its item ID, or the 32 hex ID of a Radio-Browser station.
-func stationID(pl service.Place) string {
-	if pl.UUID != "" {
-		return browser.StationID(pl.UUID)
-	}
-	return strconv.Itoa(pl.ID)
-}
-
-// numberOf reads a decimal ID of a route. Leading zeros are accepted; the text must be digits only.
+// numberOf reads a decimal ID of a route, such as a category or podcast ID: digits only.
 func numberOf(text string) (int, bool) {
-	if !digitsPattern.MatchString(text) {
+	id, err := service.ParseStreamID(text)
+	if err != nil || (id.Kind != service.StreamStation && id.Kind != service.StreamOwn) {
 		return 0, false
 	}
-	n, err := strconv.Atoi(text)
-	return n, err == nil
+	return id.ID, true
 }

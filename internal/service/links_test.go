@@ -33,13 +33,15 @@ func TestParseStreamID(t *testing.T) {
 		{"1001X2", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
 		{"0001001X02", StreamID{Kind: StreamEpisode, ID: 1001, Episode: 2}},
 		{uuid, StreamID{Kind: StreamBrowser, UUID: uuid}},
+		// a Radio-Browser ID in upper case is read in lower case
+		{"0123456789ABCDEF0123456789ABCDEF", StreamID{Kind: StreamBrowser, UUID: "0123456789abcdef0123456789abcdef"}},
 	} {
 		got, err := ParseStreamID(c.text)
 		if err != nil || got != c.want {
 			t.Errorf("ParseStreamID(%q) = %+v, %v; want %+v", c.text, got, err, c.want)
 		}
 	}
-	for _, text := range []string{"", "abc", "1001X", "X1", "1001X2X3", "1001x2", "0123456789ABCDEF0123456789ABCDEF", "-1"} {
+	for _, text := range []string{"", "abc", "1001X", "X1", "1001X2X3", "1001x2", "0123456789ABCDEF0123456789ABCDEG", "-1"} {
 		if _, err := ParseStreamID(text); err == nil {
 			t.Errorf("ParseStreamID(%q): no error, want ErrInvalid", text)
 		}

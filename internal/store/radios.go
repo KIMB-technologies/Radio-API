@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"regexp"
+	"strings"
+	"unicode"
 )
 
 const radioColumns = `id, user_id, mac, r_id, code, radio_token`
@@ -162,7 +164,7 @@ func (s *Store) DeleteRadio(ctx context.Context, id int) error {
 // unknown code and ErrConflict if the radio already has a user.
 func (s *Store) ClaimRadio(ctx context.Context, userID int, code string) (Radio, error) {
 	if !codePattern.MatchString(code) {
-		return Radio{}, invalidf("code must be Z followed by four letters or digits")
+		return Radio{}, invalidf("code must be a letter followed by 4 to 7 letters or digits")
 	}
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE radios SET user_id = ? WHERE code = ? AND user_id IS NULL`, userID, code)
@@ -215,9 +217,20 @@ func (s *Store) codeTaken(ctx context.Context, code string) (bool, error) {
 	return n > 0, err
 }
 
-// newCode returns a random GUI code: "Z" followed by four characters (letters and digits).
+// codeLength is the length of a new GUI code. A letter and 7 characters of base32 are about 39 bits, so a code
+// cannot be guessed by trying (the legacy 5 characters were 20 bits).
+const codeLength = 8
+
+// newCode returns a random GUI code: an upper case letter, then letters and the digits 2 to 7 (the alphabet of
+// crypto/rand.Text, which has no 0, 1, O or I to mistake when the code is read from the radio's display).
 func newCode() string {
-	return "Z" + rand.Text()[:4]
+	// the first letter of a random text is a random letter; a text of 26 characters without one is not seen
+	first := "A"
+	t := rand.Text()
+	if i := strings.IndexFunc(t, unicode.IsLetter); i >= 0 {
+		first = t[i : i+1]
+	}
+	return first + rand.Text()[:codeLength-1]
 }
 
 // radioTokenPattern is the form of a utility token: 26 characters of the base32 alphabet of crypto/rand.Text.

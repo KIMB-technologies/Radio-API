@@ -23,6 +23,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // Errors of the service. The adapters map them to their own answers with errors.Is. Errors with a
@@ -49,7 +50,7 @@ type Stream = media.Stream
 // Options are the shared dependencies of a Service. The caller creates them once.
 type Options struct {
 	Store    *store.Store
-	Client   *http.Client    // outbound client, used to resolve final URLs
+	Client   *http.Client    // outbound client: final URLs and played streams; nil is outbound.NewClient(false)
 	Podcasts *podcast.Loader // loads podcast feeds
 	Browser  *browser.Client // Radio-Browser client
 	Tracker  *Tracker        // listening state, shared with all adapters
@@ -85,9 +86,13 @@ func New(o Options) *Service {
 	if now == nil {
 		now = time.Now
 	}
+	client := o.Client
+	if client == nil {
+		client = outbound.NewClient(false)
+	}
 	return &Service{
 		store:    o.Store,
-		client:   o.Client,
+		client:   client,
 		podcasts: o.Podcasts,
 		browser:  o.Browser,
 		tracker:  o.Tracker,
@@ -98,6 +103,12 @@ func New(o Options) *Service {
 		stations: cache.New[[]browser.Station](o.CacheExpire),
 		entries:  cache.New[[]browser.Entry](o.CacheExpire),
 	}
+}
+
+// HTTPClient returns the outbound client of the service. The stream route plays with it (media.Play), so a
+// played stream follows the same network rules (PROXY_LOCAL_RANGE) as the feeds and final URLs.
+func (s *Service) HTTPClient() *http.Client {
+	return s.client
 }
 
 // detailError is an error with a message for the user. It matches its kind with errors.Is and keeps

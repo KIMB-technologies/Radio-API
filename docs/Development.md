@@ -74,6 +74,7 @@ expect no warnings         no error and no warning
 expect listing | detail
 expect title "Start"
 expect item "Radio"
+expect item 2 "Jazz"        the second item (from 1) has this title
 expect items 3
 expect previous | expect no previous
 expect stream "audio/mpeg"
@@ -171,6 +172,7 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
 - `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies
 - `internal/service/`: all radio tasks (views, items, categories, podcasts, listening state in `playback.go`, Radio-Browser), without HTTP
 - `internal/api/`: JSON API adapter, OpenAPI spec, generated code, Swagger UI, and the utilities of the radios (`utils.go`: the stream route)
+- `internal/links/`: the paths of the view places and the stream and image links, used by the JSON views and the Radio-API
 - `internal/radioapi/`: the Radio-API protocol core (pages, texts, legacy messages)
 - `internal/radioapi/xmlapi/`, `internal/radioapi/jsonapi/`: the two Radio-API protocols (spec, generated code, handler, writer)
 - `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
@@ -190,6 +192,7 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
   - `internal/utils/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
   - `internal/utils/cache/`: internal cache with expiry
   - `internal/utils/natural/`: natural (case-insensitive) sort order
+  - `internal/utils/phpurl/`: PHP's `rawurlencode`, for the legacy paths
 - `internal/config/`: INI and environment config, and writing the default `radio-api.ini`
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage, JSON export and import

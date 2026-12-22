@@ -40,7 +40,6 @@ func (s *Store) Ping(ctx context.Context) error {
 }
 
 // Close closes the database.
-// Close closes the database.
 func (s *Store) Close() error {
 	return s.db.Close()
 }
