@@ -27,13 +27,13 @@ Requires Go 1.27.5 (see `go.mod`):
 go build -o radio-api ./cmd/radio-api
 ```
 
-This is the full build, which converts logos and can cache them (`IMAGE_CACHE`). For the minimal build, without image processing, add the tag `minimal`:
+This is the full build, which converts logos and can cache them (`IMAGE_CACHE`). For the minimal build, without image processing and Swagger UI, add the tag `minimal`:
 
 ```sh
 go build -tags minimal -o radio-api ./cmd/radio-api
 ```
 
-The minimal build does not convert or cache logos: its image route answers 501, and every logo links to the logo outside (or to the default image). It is smaller: about 18 MB for linux/amd64, against about 25 MB for the full build.
+The minimal build does not convert or cache logos: its image route answers 501, and every logo links to the logo outside (or to the default image). `/api/` links to the OpenAPI specs instead of showing Swagger UI. It is smaller: about 16 MB for linux/amd64, against about 25 MB for the full build.
 
 On the first start without a config file, the app writes `radio-api.ini` with every key at its default, the admin user `gopher` and a random admin password. The file is readable by its owner only. Set `ALLOWED_DOMAIN` in it (it is written as `all`), then start with it:
 
@@ -158,7 +158,7 @@ The admin user is created on start if it does not exist. If it exists, its passw
 
 ## Using the app
 
-- **JSON API** at `/api/`. The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`). Log in with `POST /api/login` and send the token as `Authorization: Bearer <token>`. A tool can ask for a longer token with `POST /api/login?expire=720h` (a Go duration, at most a year). `GET /api/users/{id}/tokens` lists the tokens of a user that have not expired, with the times they were made and expire.
+- **JSON API** at `/api/`. The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`). In the minimal build, `/api/` only links to the three specs. Log in with `POST /api/login` and send the token as `Authorization: Bearer <token>`. A tool can ask for a longer token with `POST /api/login?expire=720h` (a Go duration, at most a year). `GET /api/users/{id}/tokens` lists the tokens of a user that have not expired, with the times they were made and expire.
 - **Version and health**, without a login: `GET /api/version` gives the version of the build, and `GET /api/healthz` answers 200 when the app works (the database answers, and with `IMAGE_CACHE` set, the logo cache directory is writable) or 503 when it does not. The healthcheck of a container can run `radio-api healthz` (with the same `-config` and environment as the app): it asks the running app on `LISTEN_ADDR` and exits 0 when it is healthy, 1 when not. A healthcheck from the local machine works even if `ALLOWED_DOMAIN` does not include it.
 - **Web UI** at `/app/`. The language comes from `?lang=`, a saved cookie or the browser. The login is kept in the HttpOnly cookie `radio_api_token` (SameSite=Strict, not marked Secure, so it works with and without HTTPS). The token travels in clear text over plain HTTP, so use HTTPS (`LISTEN_ADDR_TLS`, or a reverse proxy) for remote access.
 - **Radio-API** on all other paths, as the PHP version. An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header, on the Radio-API paths (`/xml/…` and `/frontiersmart/…`). The streams of the radios are at `/api/radios/{id}/utils/stream/{streamId}` (a station, an episode such as `1001X2`, or a Radio-Browser station) and the logos at `/api/radios/{id}/utils/image/{imageId}`. The radios get these links from their own API, with the `radio_token` of the radio in them; unclaiming a radio makes a new token, which revokes the old links. A radio that is not claimed, has no stations, podcasts or categories and has not called for 10 days is removed; when it calls again it gets a new code. A request without a radio identity redirects to `/app/`.
@@ -167,7 +167,7 @@ In the Web UI, users claim a radio with its code (the MAC and RID are shown mask
 
 ### Moving from the PHP version
 
-Export the data of the PHP version on its "Import & Export" page, and send the file to `POST /api/admin/import-legacy` as an admin (for example in the Swagger UI at `/api/`). Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known here is replaced. Merges are not imported. The radios have no owner afterwards: each user claims their radios with the GUI code, as before.
+Export the data of the PHP version on its "Import & Export" page, and send the file to `POST /api/admin/import-legacy` as an admin (for example in the Swagger UI at `/api/` of the full build). Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known here is replaced. Merges are not imported. The radios have no owner afterwards: each user claims their radios with the GUI code, as before.
 
 The content of one radio can be exported with `GET /api/radios/{id}/export` and imported into a radio with `POST /api/radios/{id}/import?mode=append` (adds to the radio) or `?mode=replace` (replaces its stations, podcasts and categories), for a backup or a move to another radio or server.
 

@@ -111,7 +111,7 @@ To compare the Go app with the PHP app request by request, see [Legacy-Compariso
 sh scripts/build.sh
 ```
 
-This writes two variants for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without it). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
+This writes two variants for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing and Swagger UI) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without them). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
@@ -147,7 +147,7 @@ Each API is spec-first. After editing a spec, regenerate its Go types and server
 
 When a route changes, change its spec and [Radio-Routes.md](Radio-Routes.md) with it, then `go generate`. The search of the XML radio on any path that ends in `Search.asp`, and the start page for unknown paths, are in `api.go`, not in the spec.
 
-The Swagger UI at `/api/` is embedded from `internal/api/docs/`.
+The docs page at `/api/` is embedded from `internal/api/docs/`: Swagger UI (`index.html`) in the full build, a plain page with links to the three specs (`index-minimal.html`) in the minimal build.
 
 ## Web UI
 

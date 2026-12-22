@@ -610,3 +610,10 @@ Three routes, JSON API only; the forms in the Web UI are part of step 15. How th
 - An entry that looks like an address but is not valid stops the start, instead of becoming a domain that never resolves. An IPv4 range written as IPv6 (`::ffff:a.b.c.d/n`) is rejected, because clients are compared as IPv4.
 - Fixed with it: a link-local IPv6 client has a zone in its peer address, which `net.ParseIP` does not read, so it was always refused. The zone is now removed for the filter.
 - Tests: `internal/access/access_test.go` (no lookup for ranges, mixed lists, invalid entries), `internal/server/server_test.go` (`TestFilterIPv6Clients`), and the config round trip with a mixed list.
+
+## Swagger UI in the full build only (after step 14)
+
+- The minimal build leaves out Swagger UI (owner's decision). `/api/` is a plain page there, with links to the three specs and a note that Swagger UI is in the full build; `/api/docs/...` answers 404. The specs are served by both builds.
+- Why: Swagger UI is 2.3 MB of embedded JS and CSS. The minimal build shrinks from 17.3 to 15.0 MB (darwin/arm64) and from 18.0 to 15.8 MB (linux/amd64); the full build keeps its size.
+- Built as `docs_full.go` and `docs_minimal.go` in `internal/api`, like the image conversion. Tests: `TestDocsPage` in each build, and `TestRadioSpecsServed` in both.
+- Size of the full build, measured on darwin/arm64 (24.0 MB): rendering SVG logos (`tdewolff/canvas` and what it imports) is 6.1 MB, the other image formats and the scaling about 0.7 MB. Not changed.

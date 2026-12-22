@@ -218,6 +218,8 @@ A podcast without a feed logo shows the default image, whatever its database log
 
 The route groups are the Swagger tags of `internal/api/openapi.yaml`. The spec is the source of truth.
 
+The docs page at `/api/` depends on the build: `docs_full.go` embeds Swagger UI, `docs_minimal.go` (tag `minimal`) a plain page with links to the three specs, which both builds serve.
+
 - `app`: register, login, logout, `me`, the own password change (`PUT /api/me/password`), Radio-Browser search (`/api/radio-browser/search`)
 - `app_radios`: list, claim, delete, unclaim, merge and unmerge radios, `radio-browser-latest`
 - `app_radios_items`: categories, stations and podcasts (`/api/radios/{id}/items`), episodes and the `finished` mark, export and import of a radio (`/api/radios/{id}/export`, `/api/radios/{id}/import`)

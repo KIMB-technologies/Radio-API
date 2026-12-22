@@ -1,7 +1,8 @@
 #!/bin/sh
 # Cross-compiles radio-api into dist/ for the target platforms (pure Go, no cgo), in two variants:
-#   full:    with image processing (logo conversion and the logo cache)
-#   minimal: without it (build tag minimal); the image route answers 501, logos link to the outside
+#   full:    with image processing (logo conversion and the logo cache) and Swagger UI
+#   minimal: without it (build tag minimal); the image route answers 501, logos link to the outside,
+#            and /api/ links to the OpenAPI specs instead of showing Swagger UI
 # OUT_DIR overrides the output directory.
 set -eu
 
