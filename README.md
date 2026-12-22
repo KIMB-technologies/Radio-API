@@ -99,6 +99,44 @@ Set `LISTEN_ADDR_TLS` (e.g. `:8443`) to serve the same routes over HTTPS on a se
 
 Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy. The headers are then trusted from every client that reaches the app, so its port must be reachable only through the proxy (for example a Docker port bound to the host's loopback address), and the proxy must set `X-Real-IP` itself (nginx: `proxy_set_header X-Real-IP $remote_addr;` and `proxy_set_header X-Forwarded-Proto $scheme;`).
 
+
+```conf
+server {
+	# the real name of the server and the two radio domains
+	server_name radio.example.com .wifiradiofrontier.com .internetradiofrontier.com;
+
+	location / {
+		set $url "${scheme}${request_uri}";
+		if ( $url ~* "^http/app.*$" ){ # user interface shall use HTTPs
+			return 301 https://radio.example.com$request_uri;
+		}
+
+		# where Go is running, we do not net Go to do TLS, make sure to bind Go to a local port only!
+		proxy_pass http://127.0.0.1:8080/; 
+		
+		proxy_http_version 1.1;
+		proxy_read_timeout 3m;
+		proxy_send_timeout 3m;
+
+		# set TRUST_X_IP_PROTO = true 
+		proxy_set_header X-Real-IP $remote_addr; 
+		proxy_set_header X-Forwarded-Proto $scheme;
+
+		# we set/ write the host here to assure that it is correctly one of the server_name values
+		proxy_set_header Host $host;
+	}
+
+	# for the older XML radios
+	listen 80; 
+	listen [::]:80;	
+
+	# for the newer JSON radios, and app, api
+	listen [::]:443 ssl; 
+	listen 443 ssl;
+	# more ssl setup, like certificates, keys, ...
+}
+```
+
 ### Public network
 
 `ALLOWED_DOMAIN` compares the client's IP address with the addresses its domains resolve to, so it works with a static IP or a DynDNS name of your router. Notes:
