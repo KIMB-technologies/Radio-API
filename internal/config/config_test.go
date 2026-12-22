@@ -69,13 +69,6 @@ func TestTrustXIPProto(t *testing.T) {
 	}
 }
 
-func TestOldTrustXRealIPIsRefused(t *testing.T) {
-	clearEnv(t)
-	if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\nTRUST_X_REAL_IP = true\n")); err == nil {
-		t.Error("Load accepted the renamed key TRUST_X_REAL_IP")
-	}
-}
-
 func TestAllowRegister(t *testing.T) {
 	clearEnv(t)
 	path := writeINI(t, "ALLOWED_DOMAIN = all\n")
@@ -250,12 +243,10 @@ func TestStreamJSON(t *testing.T) {
 		t.Errorf("default StreamJSON = %q, want off", cfg.StreamJSON)
 	}
 
-	for _, value := range []string{"", "off", "OFF", "false"} {
-		t.Setenv("STREAM_JSON", value)
-		cfg, err = Load(path)
-		if err != nil || cfg.StreamJSON != "off" {
-			t.Errorf("STREAM_JSON %q: got %q, %v; want off", value, cfg.StreamJSON, err)
-		}
+	t.Setenv("STREAM_JSON", "off")
+	cfg, err = Load(path)
+	if err != nil || cfg.StreamJSON != "off" {
+		t.Errorf("STREAM_JSON off: got %q, %v; want off", cfg.StreamJSON, err)
 	}
 
 	t.Setenv("STREAM_JSON", "https://example.org/streams.json")

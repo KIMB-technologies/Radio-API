@@ -54,13 +54,13 @@ func selfSigned(now time.Time) (tls.Certificate, error) {
 	if err != nil {
 		return tls.Certificate{}, fmt.Errorf("generate serial: %w", err)
 	}
-	dnsNames := []string{"localhost"}
+	dnsNames := []string{"localhost", "*.wifiradiofrontier.com", "*.internetradiofrontier.com"}
 	if host, err := os.Hostname(); err == nil && host != "" {
 		dnsNames = append(dnsNames, host)
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial.Add(serial, big.NewInt(1)),
-		Subject:               pkix.Name{CommonName: "radio-api"},
+		Subject:               pkix.Name{CommonName: "radio-api.local"},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(selfSignedValidity),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

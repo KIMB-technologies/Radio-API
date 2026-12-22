@@ -41,6 +41,9 @@ const TLSOff = "off"
 // StreamJSONOff is the STREAM_JSON value that turns the own streams off.
 const StreamJSONOff = "off"
 
+// ImageCacheOff is the IMAGE_CACHE value that turns the own streams off.
+const ImageCacheOff = "off"
+
 // SelfSigned is the CERT_FILE and KEY_FILE value that makes the app generate its own certificate in memory.
 const SelfSigned = "self"
 
@@ -126,9 +129,6 @@ func Load(path string) (Config, error) {
 	if cfg.CacheExpire, err = duration("CACHE_EXPIRE", def.CacheExpire); err != nil {
 		return Config{}, err
 	}
-	if get("TRUST_X_REAL_IP") != "" {
-		return Config{}, errors.New("TRUST_X_REAL_IP was renamed to TRUST_X_IP_PROTO, which also covers X-Forwarded-Proto")
-	}
 	if cfg.TrustXIPProto, err = boolean("TRUST_X_IP_PROTO", def.TrustXIPProto); err != nil {
 		return Config{}, err
 	}
@@ -154,11 +154,10 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
-// streamJSON checks STREAM_JSON: "off" (also "false" and empty, as in the legacy app) turns the own streams off,
+// streamJSON checks STREAM_JSON: "off" turns the own streams off,
 // else the value is the absolute http or https URL of the JSON list. It returns "off" or the URL.
 func streamJSON(value string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", StreamJSONOff, "false":
+	if value == StreamJSONOff {
 		return StreamJSONOff, nil
 	}
 	u, err := url.Parse(value)

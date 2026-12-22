@@ -136,9 +136,19 @@ func requestLog(logger *log.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		start := time.Now()
+
+		// do not log tokens
+		c, q := *r.URL, r.URL.Query()
+		for _, s := range []string{"radio_token", "mac"} {
+			if q.Has(s) {
+				q.Set(s, "xxx")
+			}
+		}
+		c.RawQuery = q.Encode()
+
 		next.ServeHTTP(sw, r)
 		logger.Printf("%s %s %s %s %d %s",
-			start.Format(time.RFC3339), clientAddr(r), r.Method, r.URL.RequestURI(),
+			start.Format(time.RFC3339), clientAddr(r), r.Method, &c,
 			sw.status, time.Since(start).Round(time.Microsecond))
 	})
 }

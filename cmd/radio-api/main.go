@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -106,21 +105,20 @@ func run(cfgPath string) error {
 
 	// The shared dependencies are created once here, so all adapters share their caches and listening state.
 	client := outbound.NewClient(cfg.ProxyLocalRange)
-	imageDir := cfg.ImageCache
-	if strings.EqualFold(imageDir, "off") || imageDir == "" {
-		imageDir = ""
+
+	var imageCache *images.Cache
+	if cfg.ImageCache != config.ImageCacheOff && cfg.ImageCache != "" {
+		imageCache, err = images.New(cfg.ImageCache, client, cfg.CacheExpire)
+		if err != nil {
+			return err
+		}
+		if imageCache.Enabled() {
+			log.Printf("logo cache in %s", cfg.ImageCache)
+		} else {
+			log.Printf("IMAGE_CACHE %q is ignored: this is the minimal build, which has no image processing", cfg.ImageCache)
+		}
 	}
-	if imageDir != "" && !images.Available {
-		log.Printf("IMAGE_CACHE %q is ignored: this is the minimal build, which has no image processing", imageDir)
-		imageDir = ""
-	}
-	imageCache, err := images.New(imageDir, client, cfg.CacheExpire)
-	if err != nil {
-		return err
-	}
-	if imageCache.Enabled() {
-		log.Printf("logo cache in %s", imageDir)
-	}
+
 	// The own streams list is set by the admin (STREAM_JSON), so it may be on a local address; the streams in it
 	// still follow PROXY_LOCAL_RANGE when they are played.
 	var streams *ownstreams.Loader

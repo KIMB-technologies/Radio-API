@@ -119,8 +119,8 @@ func TestHTTPSListenerServesRequests(t *testing.T) {
 	if resp.TLS == nil || len(resp.TLS.PeerCertificates) == 0 {
 		t.Fatal("no peer certificate")
 	}
-	if resp.TLS.PeerCertificates[0].Issuer.CommonName != "radio-api" {
-		t.Errorf("issuer = %q, want radio-api", resp.TLS.PeerCertificates[0].Issuer.CommonName)
+	if resp.TLS.PeerCertificates[0].Issuer.CommonName != "radio-api.local" {
+		t.Errorf("issuer = %q, want radio-api.local", resp.TLS.PeerCertificates[0].Issuer.CommonName)
 	}
 }
 
