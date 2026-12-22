@@ -166,3 +166,26 @@ func TestHealthzFromLoopbackSkipsFilter(t *testing.T) {
 		})
 	}
 }
+
+// TestFilterIPv6Clients: ranges in ALLOWED_DOMAIN match the peer address, also a link-local one with a zone.
+func TestFilterIPv6Clients(t *testing.T) {
+	filter, err := access.New("2001:db8:abcd::/48, fe80::/10", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(filter, log.New(io.Discard, "", 0), false, placeholder("JSON API"), placeholder("web interface"), placeholder("Radio-API"))
+	for peer, want := range map[string]int{
+		"[2001:db8:abcd:1::7]:5000": http.StatusNotImplemented,
+		"[fe80::1%eth0]:5000":       http.StatusNotImplemented,
+		"[2001:db8:abce::7]:5000":   http.StatusForbidden,
+		"192.0.2.7:5000":            http.StatusForbidden,
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/version", nil)
+		req.RemoteAddr = peer
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("%s: status = %d, want %d", peer, rec.Code, want)
+		}
+	}
+}

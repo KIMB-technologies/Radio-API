@@ -68,7 +68,9 @@ func stripProxyHeaders(trustProxy bool, next http.Handler) http.Handler {
 
 func networkFilter(filter *access.Filter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isLocalHealthCheck(r) && !filter.Allowed(net.ParseIP(clientAddr(r))) {
+		// a link-local IPv6 client has a zone (fe80::1%eth0), which net.ParseIP does not read
+		ip, _, _ := strings.Cut(clientAddr(r), "%")
+		if !isLocalHealthCheck(r) && !filter.Allowed(net.ParseIP(ip)) {
 			http.Error(w, "Not Allowed!", http.StatusForbidden)
 			return
 		}

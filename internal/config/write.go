@@ -26,7 +26,7 @@ func (c Config) INI() string {
 		{"Certificate file for HTTPS, or 'self' for a self-signed certificate generated in memory on each start", "CERT_FILE", c.CertFile},
 		{"Key file for HTTPS, or 'self' (must be 'self' together with CERT_FILE)", "KEY_FILE", c.KeyFile},
 		{"Log file for requests: a path, 'stdout' or 'stderr'", "LOG_FILE", c.LogFile},
-		{"\"all\", or a comma-separated list of domains whose resolved IPs may use the app", "ALLOWED_DOMAIN", c.AllowedDomain},
+		{"\"all\", or a comma-separated list of who may use the app: domains (their resolved IPs), IP addresses and ranges, e.g. home.example.org, 192.0.2.7, 2001:db8::/48", "ALLOWED_DOMAIN", c.AllowedDomain},
 		{"Cache lifetime in seconds or as a Go duration (e.g. 20m)", "CACHE_EXPIRE", formatDuration(c.CacheExpire)},
 		{"Read the client IP from X-Real-IP and the scheme (http or https) from X-Forwarded-Proto (only behind a trusted reverse proxy)", "TRUST_X_IP_PROTO", strconv.FormatBool(c.TrustXIPProto)},
 		{"Allow users to register themselves", "ALLOW_REGISTER", strconv.FormatBool(c.AllowRegister)},

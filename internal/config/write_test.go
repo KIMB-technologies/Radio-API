@@ -85,7 +85,7 @@ func TestWriteDefaultSkippedForEnvironment(t *testing.T) {
 func TestINIRoundTrip(t *testing.T) {
 	clearEnv(t)
 	want := Defaults()
-	want.AllowedDomain = "example.org,all"
+	want.AllowedDomain = "example.org, 192.0.2.7, 2001:db8::/48"
 	want.AdminUser = "admin"
 	want.AdminPW = "secret-pw"
 	want.CacheExpire = 20 * time.Minute

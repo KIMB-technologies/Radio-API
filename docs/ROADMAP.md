@@ -26,6 +26,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 12. [x] Testing approaches: the radio emulator for the XML and JSON radio (`cmd/radio-emulator/`, terminal view, checks, scripts, tests against the Radio-API) and the routes as `/xml/...` and `/frontiersmart/...`. Both real radios work (the owner's report). Windows is not checked. See [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md).
 13. [x] Code quality: review with refactors (shared links, one stream ID parser, dead code removed), emulator scripts for favorites, categories, Recent and own streams, security fixes (proxy media types, claim codes, `ALLOWED_DOMAIN` caching, owner changes, unused radios, image limits, own password change), code rules in [Code-Rules.md](Code-Rules.md), fixes of `legacy/docs`. See [History.md](History.md).
 14. [x] Data migration and import/export: `POST /api/admin/import-legacy` (radios of the PHP app), `GET /api/radios/{id}/export` and `POST /api/radios/{id}/import` (content of one radio). JSON API only. See [History.md](History.md).
+14a. [x] `ALLOWED_DOMAIN` also takes IP addresses and ranges (IPv4 and IPv6), without a DNS lookup. See [History.md](History.md).
 
 ## Open
 

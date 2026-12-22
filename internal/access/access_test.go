@@ -109,3 +109,67 @@ func TestEmptyListRejected(t *testing.T) {
 		t.Fatal("expected error for empty domain list")
 	}
 }
+
+// Listed addresses and ranges are allowed without a DNS lookup, for IPv4 and IPv6.
+func TestAddressesAndRangesNeedNoLookup(t *testing.T) {
+	lookup := func(_ context.Context, host string) ([]net.IP, error) {
+		t.Errorf("unexpected lookup of %q", host)
+		return nil, errors.New("no lookup expected")
+	}
+	f, err := newFilter("192.0.2.10, 198.51.100.77/24,2001:db8:1::5, 2001:db8:abcd::/48, ::ffff:203.0.113.4",
+		time.Minute, lookup, newClock().now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ip, want := range map[string]bool{
+		"192.0.2.10":              true,
+		"::ffff:192.0.2.10":       true,
+		"192.0.2.11":              false,
+		"198.51.100.0":            true,
+		"198.51.100.255":          true,
+		"198.51.101.0":            false,
+		"203.0.113.4":             true,
+		"2001:db8:1::5":           true,
+		"2001:db8:1::6":           false,
+		"2001:db8:abcd:12:3:4::9": true,
+		"2001:db8:abce::1":        false,
+	} {
+		if got := f.Allowed(net.ParseIP(ip)); got != want {
+			t.Errorf("Allowed(%s) = %v, want %v", ip, got, want)
+		}
+	}
+	if f.Allowed(nil) {
+		t.Error("expected denial for no IP")
+	}
+}
+
+// Domains and ranges can be mixed: only a client outside the ranges causes a lookup.
+func TestDomainsAndRangesMixed(t *testing.T) {
+	calls := 0
+	lookup := func(context.Context, string) ([]net.IP, error) {
+		calls++
+		return []net.IP{net.ParseIP("192.0.2.10")}, nil
+	}
+	f, err := newFilter("home.example, 2001:db8::/32", time.Minute, lookup, newClock().now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Allowed(net.ParseIP("2001:db8::1")) || calls != 0 {
+		t.Errorf("client in the range: want access without a lookup, lookups = %d", calls)
+	}
+	if !f.Allowed(net.ParseIP("192.0.2.10")) || calls != 1 {
+		t.Errorf("client of the domain: want access after one lookup, lookups = %d", calls)
+	}
+	if f.Allowed(net.ParseIP("198.51.100.1")) {
+		t.Error("expected denial for another client")
+	}
+}
+
+func TestInvalidAddressesRejected(t *testing.T) {
+	for _, entry := range []string{"192.0.2.300", "192.0.2", "192.0.2.0/33", "192.0.2.0/", "2001:db8::/129", "2001:db8:::1",
+		"[2001:db8::1]", "192.0.2.1:8080", "home.example/24", "https://home.example", "fe80::1%en0", "::ffff:192.0.2.0/120"} {
+		if _, err := New("home.example, "+entry, time.Minute); err == nil {
+			t.Errorf("%s: no error", entry)
+		}
+	}
+}

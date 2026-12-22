@@ -603,3 +603,10 @@ Three routes, JSON API only; the forms in the Web UI are part of step 15. How th
 	- The JSON API calls the store for both, as for the admin dump; the store resolves nothing itself, so the handler reads the content radio (`ContentRadioID`) for the export, and the import checks the merge in its transaction.
 	- The file names are `Radio-API_admin-export_<date>_<time>.json` (the admin dump, before `radio-api-export.json`) and `Radio-API_user-export_radio-<id>_<date>_<time>.json` (the owner asked for names by type, admin and user), in UTC, where the PHP app used local time.
 - Tests: `internal/store/legacy_test.go` and `radiodump_test.go` (made-up identifiers, round trip, append twice, replace, invalid entries, merged radio, rejected files leave the data unchanged), `internal/api/radio_dump_test.go` (access, file names, mode, 409, 413, the export matches `RadioExport` of the spec). The sample export of the owner was imported in a scratch database: radios 1 and 9 imported, 2 to 8 skipped.
+
+## IP addresses and ranges in ALLOWED_DOMAIN (after step 14)
+
+- `ALLOWED_DOMAIN` takes IP addresses and CIDR ranges (IPv4 and IPv6) next to domains, for a static IPv4 address or an own IPv6 prefix (owner's request). They need no DNS lookup and are checked before the domains. The key keeps its name.
+- An entry that looks like an address but is not valid stops the start, instead of becoming a domain that never resolves. An IPv4 range written as IPv6 (`::ffff:a.b.c.d/n`) is rejected, because clients are compared as IPv4.
+- Fixed with it: a link-local IPv6 client has a zone in its peer address, which `net.ParseIP` does not read, so it was always refused. The zone is now removed for the filter.
+- Tests: `internal/access/access_test.go` (no lookup for ranges, mixed lists, invalid entries), `internal/server/server_test.go` (`TestFilterIPv6Clients`), and the config round trip with a mixed list.

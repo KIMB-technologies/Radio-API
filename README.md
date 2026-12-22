@@ -53,7 +53,7 @@ go run ./cmd/radio-api -config config.ini
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `ALLOWED_DOMAIN` | required | `all`, or a comma-separated list of domains whose resolved IP addresses may use the server |
+| `ALLOWED_DOMAIN` | required | who may use the server: `all`, or a comma-separated list of domains (their resolved IP addresses), IP addresses and IP ranges, e.g. `home.example.org, 192.0.2.7, 2001:db8:abcd::/48` |
 | `LISTEN_ADDR` | `:8080` | address to listen on for HTTP |
 | `LISTEN_ADDR_TLS` | `off` | address to listen on for HTTPS, e.g. `:8443`; `off` turns HTTPS off (see below) |
 | `CERT_FILE`, `KEY_FILE` | `self` | certificate and key file (PEM) for HTTPS; `self` for both generates a self-signed certificate in memory |
@@ -139,9 +139,15 @@ server {
 
 ### Public network
 
-`ALLOWED_DOMAIN` compares the client's IP address with the addresses its domains resolve to, so it works with a static IP or a DynDNS name of your router. Notes:
+`ALLOWED_DOMAIN` compares the client's IP address with its list. The entries can be mixed, separated by commas:
 
-- The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record; with A records only, IPv6 clients are refused.
+- A domain, such as the DynDNS name of your router: the addresses it resolves to (A and AAAA records) are let in.
+- An IP address, IPv4 or IPv6, such as `192.0.2.7`: for a static address. No DNS lookup is needed.
+- An IP range as address and prefix length, such as `192.0.2.0/24` or `2001:db8:abcd::/48`: for your own network or IPv6 prefix. No DNS lookup is needed.
+
+A mistyped address or range stops the app at the start with an error. Notes:
+
+- The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record, or if its address or range is listed. Devices usually have their own, changing IPv6 addresses, so list the prefix of your network (often a `/56` or `/64`) if it is static.
 - If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.
 - After a DynDNS address changes, the new address is refused until the cache expires (`CACHE_EXPIRE`, 20 minutes by default).
 - The app has no rate limit. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash) and the Radio-API paths (an unknown MAC or RID registers a new radio). Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes (about 40 bits) need a login.
