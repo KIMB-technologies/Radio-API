@@ -131,20 +131,41 @@ func TestConvertRejectsNonImages(t *testing.T) {
 	}
 }
 
-// hugePNG is a PNG whose header claims a huge size; its data is never read.
-func hugePNG() []byte {
+// hugePNG is a PNG whose header claims the size w x h; its data is never read.
+func hugePNG(w, h uint32) []byte {
 	var buf bytes.Buffer
 	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)))
 	raw := buf.Bytes()
 	// IHDR data starts at byte 16: width (4), height (4); fix the CRC over the changed data
-	binary.BigEndian.PutUint32(raw[16:], 20000)
-	binary.BigEndian.PutUint32(raw[20:], 20000)
+	binary.BigEndian.PutUint32(raw[16:], w)
+	binary.BigEndian.PutUint32(raw[20:], h)
 	binary.BigEndian.PutUint32(raw[29:], crc32.ChecksumIEEE(raw[12:29]))
 	return raw
 }
 
 func TestConvertRejectsHugeImages(t *testing.T) {
-	if _, err := Convert(hugePNG()); err == nil {
-		t.Error("an image of 400 megapixels was accepted")
+	// 400 megapixels; just over the limit; and sides whose product overflows a 32-bit int
+	for _, side := range [][2]uint32{{20000, 20000}, {3163, 3163}, {65536, 65537}} {
+		if _, err := Convert(hugePNG(side[0], side[1])); err == nil {
+			t.Errorf("an image of %d x %d was accepted", side[0], side[1])
+		}
+	}
+}
+
+// TestConvertInParallel checks that more conversions than maxConverting at once all finish.
+func TestConvertInParallel(t *testing.T) {
+	var buf bytes.Buffer
+	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 10, 10)))
+	errs := make(chan error, 3*maxConverting)
+	for range cap(errs) {
+		go func() {
+			_, err := Convert(buf.Bytes())
+			errs <- err
+		}()
+	}
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
 	}
 }

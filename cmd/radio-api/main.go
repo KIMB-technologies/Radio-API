@@ -37,6 +37,13 @@ import (
 // never end by themselves, so they are cut off after it.
 const shutdownTimeout = 10 * time.Second
 
+// unusedRadioAge is how long an unclaimed radio without content is kept after its last call; cleanupInterval
+// is how often such radios are looked for.
+const (
+	unusedRadioAge  = 10 * 24 * time.Hour
+	cleanupInterval = time.Hour
+)
+
 func main() {
 	// The subcommand is checked before the flags: "radio-api healthz" has its own flags.
 	if len(os.Args) > 1 && os.Args[1] == "healthz" {
@@ -174,6 +181,7 @@ func run(cfgPath string) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go removeUnusedRadios(ctx, st)
 
 	// One result per server; each server returns exactly once, after its Serve call ends.
 	serveErr := make(chan error, len(endpoints))
@@ -248,5 +256,27 @@ func newServer(handler http.Handler, tlsConfig *tls.Config) *http.Server {
 		// No WriteTimeout: proxied radio streams run for hours.
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+	}
+}
+
+// removeUnusedRadios deletes the unclaimed radios without content that have not called for unusedRadioAge, at
+// start and then every cleanupInterval, until ctx ends. They hold no data, so a radio that calls again is only
+// registered again with a new code.
+func removeUnusedRadios(ctx context.Context, st *store.Store) {
+	tick := time.NewTicker(cleanupInterval)
+	defer tick.Stop()
+	for {
+		n, err := st.DeleteUnusedRadios(ctx, time.Now().Add(-unusedRadioAge))
+		switch {
+		case err != nil && ctx.Err() == nil:
+			log.Printf("remove unused radios: %v", err)
+		case n > 0:
+			log.Printf("removed %d unclaimed radios without content, not seen for %s", n, unusedRadioAge)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
 	}
 }

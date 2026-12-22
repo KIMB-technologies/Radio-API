@@ -20,7 +20,8 @@ func (s *Store) RadioByRID(ctx context.Context, rid string) (Radio, error) {
 
 // RegisterRadio returns the radio of a client that identifies itself by its MAC (old radios, XML)
 // or its R-ID (new radios, JSON). A client that is not known yet is created without user, so that it
-// can be claimed later with its GUI code. Exactly one of mac and rid must be set.
+// can be claimed later with its GUI code. A known radio gets its last-seen time renewed (see touchRadio).
+// Exactly one of mac and rid must be set.
 //
 // The identifier the client did not send stays NULL. Nothing can send NULL, so the other identifier
 // cannot collide with a real radio; SQLite's UNIQUE constraints allow any number of NULLs.
@@ -31,7 +32,7 @@ func (s *Store) RegisterRadio(ctx context.Context, mac, rid *string) (Radio, err
 	for attempt := 0; attempt < registerAttempts; attempt++ {
 		rd, err := s.radioByIdentifier(ctx, mac, rid)
 		if err == nil {
-			return rd, nil
+			return rd, s.touchRadio(ctx, &rd)
 		}
 		if !errors.Is(err, ErrNotFound) {
 			return Radio{}, err

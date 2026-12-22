@@ -63,7 +63,7 @@ func (s *Server) DeleteRadio(w http.ResponseWriter, r *http.Request, id Id) {
 }
 
 // UnclaimRadio removes the user from a radio of the user of the token, or from any radio for admins.
-// The radio keeps its stations, podcasts and listening state, but loses its merge.
+// The radio keeps its stations, podcasts and listening state, but loses its merges and its radio_token.
 func (s *Server) UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
@@ -110,7 +110,7 @@ func (s *Server) AdminCreateRadio(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, radioJSON(rd))
 }
 
-// AdminUpdateRadio replaces user, MAC and R-ID of a radio. Without a user the radio is unclaimed and loses its merge.
+// AdminUpdateRadio replaces user, MAC and R-ID of a radio. A new user (or none) acts as unclaim and claim (store.UpdateRadio).
 func (s *Server) AdminUpdateRadio(w http.ResponseWriter, r *http.Request, id Id) {
 	if _, ok := s.requireAdmin(w, r); !ok {
 		return

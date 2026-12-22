@@ -244,7 +244,7 @@ paths:
       operationId: unclaimRadio
       tags:
         - app_radios
-      summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
+      summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge and the merges into it are removed and its radio_token is renewed; allowed for its user and for admins
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -453,7 +453,7 @@ paths:
       operationId: adminUpdateRadio
       tags:
         - app_admin
-      summary: Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
+      summary: Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; a new user (or none) acts as unclaim and claim, so the merges of the radio are removed and its radio_token is renewed
       security:
         - bearerAuth: []
         - cookieAuth: []

@@ -7,18 +7,23 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 )
 
-const radioColumns = `id, user_id, mac, r_id, code, radio_token`
+const radioColumns = `id, user_id, mac, r_id, code, radio_token, last_seen`
 
 // codeAttempts bounds the retries when a random GUI code is already taken.
 const codeAttempts = 5
 
 // scanRadio reads one row selected with radioColumns.
 func scanRadio(sc interface{ Scan(...any) error }) (Radio, error) {
-	var rd Radio
-	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.RadioToken)
+	var (
+		rd   Radio
+		seen int64
+	)
+	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.RadioToken, &seen)
+	rd.LastSeen = time.Unix(seen, 0)
 	return rd, err
 }
 
@@ -58,9 +63,10 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 	for attempt := 0; attempt < codeAttempts; attempt++ {
 		code := newCode()
 		token := newRadioToken()
+		seen := time.Now().Truncate(time.Second)
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO radios (user_id, mac, r_id, code, radio_token) VALUES (?, ?, ?, ?, ?)`,
-			rd.UserID, rd.MAC, rd.RID, code, token)
+			`INSERT INTO radios (user_id, mac, r_id, code, radio_token, last_seen) VALUES (?, ?, ?, ?, ?, ?)`,
+			rd.UserID, rd.MAC, rd.RID, code, token, seen.Unix())
 		if isUnique(err) {
 			// the error code does not tell the column: retry only if the generated code is the one taken
 			taken, cerr := s.codeTaken(ctx, code)
@@ -81,13 +87,15 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 		rd.ID = int(id)
 		rd.Code = code
 		rd.RadioToken = token
+		rd.LastSeen = seen
 		return rd, nil
 	}
 	return Radio{}, errors.New("create radio: no free GUI code found")
 }
 
 // UpdateRadio replaces user, MAC and R-ID of the radio with id. The GUI code does not change.
-// A radio without user is unclaimed, so its merge is removed in the same transaction.
+// A change of the user is an unclaim followed by a claim, in the same transaction: the merges of the radio
+// are removed (see releaseRadio) and it gets a new utility token. The same user keeps both.
 // It returns ErrNotFound, ErrConflict or ErrInvalid like CreateRadio.
 func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error) {
 	if err := validateRadio(rd); err != nil {
@@ -99,19 +107,22 @@ func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx,
-		`UPDATE radios SET user_id = ?, mac = ?, r_id = ? WHERE id = ?`,
-		rd.UserID, rd.MAC, rd.RID, id)
-	if err != nil {
-		return Radio{}, radioError(err)
-	}
-	if n, err := res.RowsAffected(); err != nil {
-		return Radio{}, err
-	} else if n == 0 {
+	var old *int
+	err = tx.QueryRowContext(ctx, `SELECT user_id FROM radios WHERE id = ?`, id).Scan(&old)
+	if errors.Is(err, sql.ErrNoRows) {
 		return Radio{}, ErrNotFound
 	}
-	if rd.UserID == nil {
-		if err := clearMerge(ctx, tx, id); err != nil {
+	if err != nil {
+		return Radio{}, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE radios SET user_id = ?, mac = ?, r_id = ? WHERE id = ?`,
+		rd.UserID, rd.MAC, rd.RID, id); err != nil {
+		return Radio{}, radioError(err)
+	}
+	sameUser := (old == nil && rd.UserID == nil) || (old != nil && rd.UserID != nil && *old == *rd.UserID)
+	if !sameUser {
+		if err := releaseRadio(ctx, tx, id); err != nil {
 			return Radio{}, err
 		}
 	}
@@ -121,9 +132,9 @@ func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error
 	return s.GetRadio(ctx, id)
 }
 
-// UnclaimRadio removes the user of the radio with id and the merge of the radio, and renews its utility token,
-// so that the links with the old token stop working. Its stations, podcasts, categories and listening state
-// stay. It returns ErrNotFound for an unknown radio.
+// UnclaimRadio removes the user of the radio with id and its merges (see releaseRadio), and renews its utility
+// token, so that the links with the old token stop working. Its stations, podcasts, categories and listening
+// state stay. It returns ErrNotFound for an unknown radio.
 func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -131,7 +142,7 @@ func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx, `UPDATE radios SET user_id = NULL, radio_token = ? WHERE id = ?`, newRadioToken(), id)
+	res, err := tx.ExecContext(ctx, `UPDATE radios SET user_id = NULL WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -140,10 +151,55 @@ func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	} else if n == 0 {
 		return ErrNotFound
 	}
-	if err := clearMerge(ctx, tx, id); err != nil {
+	if err := releaseRadio(ctx, tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// releaseRadio is the part of an unclaim that does not touch the user: it removes the merge of the radio and
+// the merges of other radios into it, and renews its utility token. A merge only joins radios of one user, so
+// after a change of the user no radio of the old user may show its content, and it shows no content of them.
+func releaseRadio(ctx context.Context, ex execer, id int) error {
+	if _, err := ex.ExecContext(ctx,
+		`DELETE FROM radio_merges WHERE radio_id = ? OR target_radio_id = ?`, id, id); err != nil {
+		return err
+	}
+	_, err := ex.ExecContext(ctx, `UPDATE radios SET radio_token = ? WHERE id = ?`, newRadioToken(), id)
+	return err
+}
+
+// seenPrecision is how old the last-seen time of a radio may get before a call of the radio writes it again,
+// so that not every request of a radio is a write.
+const seenPrecision = time.Hour
+
+// touchRadio sets the last-seen time of rd to now, if the stored one is older than seenPrecision.
+func (s *Store) touchRadio(ctx context.Context, rd *Radio) error {
+	now := time.Now().Truncate(time.Second)
+	if now.Sub(rd.LastSeen) < seenPrecision {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE radios SET last_seen = ? WHERE id = ?`, now.Unix(), rd.ID); err != nil {
+		return err
+	}
+	rd.LastSeen = now
+	return nil
+}
+
+// DeleteUnusedRadios removes the radios that have no user, no categories, no stations or podcasts and no
+// radio merged into them, and that have not called the Radio-API since seenBefore. Such a radio holds no
+// data of anyone (at most its recently played Radio-Browser stations), and it is registered again with a new
+// code when it calls again. It returns the number of radios removed.
+func (s *Store) DeleteUnusedRadios(ctx context.Context, seenBefore time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM radios WHERE user_id IS NULL AND last_seen < ?
+		AND NOT EXISTS (SELECT 1 FROM items WHERE items.radio_id = radios.id)
+		AND NOT EXISTS (SELECT 1 FROM categories WHERE categories.radio_id = radios.id)
+		AND NOT EXISTS (SELECT 1 FROM radio_merges WHERE radio_merges.target_radio_id = radios.id)`,
+		seenBefore.Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // DeleteRadio removes the radio with id, or returns ErrNotFound.

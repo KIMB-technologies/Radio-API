@@ -559,3 +559,12 @@ Security fixes:
 - Claim codes have 8 characters instead of 5, without the `Z` rule, still starting with a letter; legacy codes still import.
 - `ALLOWED_DOMAIN`: a failed lookup used to be retried on every request, which a client could use to slow the server, and it dropped the known addresses. Now each domain is cached on its own, failures keep the last good addresses and are retried after a minute at most.
 - Not changed (owner): no rate limit on the login (the server is meant for a private network or behind `ALLOWED_DOMAIN`); the `radio_token` in the request log is by design.
+
+Second round (owner's decisions):
+
+- Legacy messages: the wording of the texts the radios show may change, but they stay plain text messages (JSON would be acceptable too). The text cleaning stays.
+- Unclaimed radios: `radios.last_seen` (migration 2), renewed at most once an hour when a radio calls. Radios that are unclaimed, without categories, items or merges into them and not seen for 10 days are removed hourly. They hold no data, so removing them early loses nothing; the radio is registered again when it calls.
+- Owner change by an admin: it acts as unclaim and claim. Before, the radio kept its merge into a radio of the old user, and radios of the old user merged into it showed the new user's content. Unclaim had the same gap: it removed the radio's own merge but not the merges into it, so after a claim by someone else the old user's radios showed that user's stations. Both now remove the merges in both directions and renew the `radio_token`.
+- `PROXY_LOCAL_RANGE`: the reserved ranges (`0.0.0.0/8`, `100.64.0.0/10`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, NAT64) count as local.
+- Images: free memory cannot be read portably with the standard library, so the memory is bounded instead: at most 10 megapixels (about 40 MB decoded) and 5 conversions at a time. The pixel check uses `int64`, since the product of two sides overflowed `int` on 32-bit builds (`linux/arm/7`).
+- Logos outside: an `http://` logo stays `http://` for a radio on HTTPS, since its server may have no HTTPS; an `https://` logo still becomes `http://` for a radio on plain HTTP, which may not speak HTTPS. Legacy rewrote both ways. The JSON emulator script now opens the station with the outside logo over HTTPS too.

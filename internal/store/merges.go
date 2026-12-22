@@ -104,12 +104,6 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// clearMerge removes the merge of radioID, if it has one. Radios that use radioID are not changed.
-func clearMerge(ctx context.Context, ex execer, radioID int) error {
-	_, err := ex.ExecContext(ctx, `DELETE FROM radio_merges WHERE radio_id = ?`, radioID)
-	return err
-}
-
 // ContentRadioID returns the ID of the radio whose stations, podcasts, finished episodes and last streams
 // radioID serves (its merge target, or itself).
 func (s *Store) ContentRadioID(ctx context.Context, radioID int) (int, error) {

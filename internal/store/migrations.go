@@ -94,6 +94,12 @@ CREATE TABLE radio_browser_known (
 	fetched_at  INTEGER NOT NULL
 );
 `,
+	// 2: when a radio last called the Radio-API (Unix seconds), so that unclaimed radios without content
+	// can be removed; radios that exist count as seen now
+	`
+ALTER TABLE radios ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;
+UPDATE radios SET last_seen = CAST(strftime('%s', 'now') AS INTEGER);
+`,
 }
 
 // currentSchema is the schema version this build of the app expects.

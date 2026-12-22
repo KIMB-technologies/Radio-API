@@ -1,5 +1,5 @@
 # The JSON radio: a section lists its categories (favorites first) before the items without a category. A
-# category of stations holds only its stations.
+# category of stations holds only its stations. Rock Item is proxied and has a logo: both are checked.
 start
 open "Radio"
 open "Radio stations"
@@ -16,9 +16,11 @@ back
 
 open "Rock"
 expect items 1
-# Rock Item is not opened here: over HTTPS the radio gets its outside http logo as https:// (legacy cleanUrl),
-# which the logo host does not serve, so the emulator reports the logo. Open question in docs/ROADMAP.md,
-# step 13. The proxied stream route of the JSON radio is checked by json-own-streams.emu.
+# Rock Item is proxied and has an outside http logo, which stays http also when the radio uses HTTPS.
+open "Rock Item"
+expect detail
+expect stream "audio/mpeg"
+expect no errors
 
 start
 open "Radio"

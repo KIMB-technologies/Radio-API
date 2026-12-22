@@ -21,7 +21,7 @@ var ErrLocalAddress = errors.New("connection to a local address is not allowed (
 const maxRedirects = 10
 
 // NewClient returns a client for outbound requests. If allowLocal is false, connections to loopback,
-// private, link-local, multicast and unspecified addresses are refused. The check runs on the address
+// private, link-local, multicast, unspecified and the reserved addresses are refused. The check runs on the address
 // the socket really connects to, so DNS names that resolve to local addresses are refused too, and
 // so are redirects to such addresses.
 func NewClient(allowLocal bool) *http.Client {
@@ -63,10 +63,30 @@ func refuseLocal(network, address string, _ syscall.RawConn) error {
 	return nil
 }
 
+// reserved are the ranges that are not public unicast addresses and that netip has no test for: they may
+// reach machines of the local network or of the provider.
+var reserved = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),      // "this network"
+	netip.MustParsePrefix("100.64.0.0/10"),  // shared address space: carrier-grade NAT, Tailscale
+	netip.MustParsePrefix("192.0.0.0/24"),   // IETF protocol assignments
+	netip.MustParsePrefix("198.18.0.0/15"),  // benchmarking, used inside networks
+	netip.MustParsePrefix("240.0.0.0/4"),    // reserved, with the broadcast address 255.255.255.255
+	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64: an IPv4 address in IPv6, possibly a local one
+	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 for local use
+}
+
 // isLocal reports whether addr is not a public unicast address.
 func isLocal(addr netip.Addr) bool {
-	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() ||
-		addr.IsLinkLocalMulticast() || addr.IsMulticast() || addr.IsUnspecified()
+	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() ||
+		addr.IsLinkLocalMulticast() || addr.IsMulticast() || addr.IsUnspecified() {
+		return true
+	}
+	for _, p := range reserved {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkScheme allows only http and https URLs.

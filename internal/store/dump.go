@@ -56,6 +56,8 @@ type Radio struct {
 	RID        *string `json:"r_id"`
 	Code       string  `json:"code"`
 	RadioToken string  `json:"-"`
+	// LastSeen is when the radio last called the Radio-API, set on create and import too; not in the dump
+	LastSeen time.Time `json:"-"`
 }
 
 // RadioMerge makes a radio use the stations and podcasts of another radio.
@@ -235,8 +237,8 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	}
 	for _, rd := range d.Radios {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO radios (id, user_id, mac, r_id, code, radio_token) VALUES (?, ?, ?, ?, ?, ?)`,
-			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, newRadioToken()); err != nil {
+			`INSERT INTO radios (id, user_id, mac, r_id, code, radio_token, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, newRadioToken(), time.Now().Unix()); err != nil {
 			return invalidf("import: radio %d: %w", rd.ID, err)
 		}
 	}

@@ -31,13 +31,23 @@ const Available = true
 // Size is the side of the converted image, in pixels.
 const Size = 256
 
-// maxPixels limits the size of a decoded image, so a small file cannot take all memory when decoded.
-const maxPixels = 25_000_000
+// maxPixels limits the size of a decoded image, so a small file cannot take all memory when decoded: at most
+// about 40 MB as RGBA (more for 16-bit formats).
+const maxPixels = 10_000_000
+
+// maxConverting is how many conversions run at the same time; others wait. With maxPixels it bounds the memory
+// that logos take, whatever number of radios asks at once.
+const maxConverting = 5
+
+// converting holds one slot per running conversion.
+var converting = make(chan struct{}, maxConverting)
 
 // Convert returns raw, an image file of any supported format (sniffed, not trusted by its type), as a
 // Size x Size PNG. The image is scaled to fit, keeping its aspect ratio, and centered on a white square,
 // so the result is opaque. A file that is not an image is an error.
 func Convert(raw []byte) (out []byte, err error) {
+	converting <- struct{}{}
+	defer func() { <-converting }()
 	defer func() {
 		// canvas parses untrusted SVG; a panic there must not stop the server
 		if r := recover(); r != nil {
@@ -65,7 +75,8 @@ func decode(raw []byte) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("not an image: %w", err)
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > maxPixels {
+	// int64: the product of two large sides overflows int on 32-bit platforms
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxPixels {
 		return nil, errors.New("image dimensions not supported")
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))

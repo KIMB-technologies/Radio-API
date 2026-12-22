@@ -191,7 +191,7 @@ func episodePart(t radioapi.Text, e radioapi.Entry) part {
 // images is the cover of an item; a missing logo gives the default image.
 func images(t radioapi.Text, logo service.Image) []any {
 	return []any{object{
-		{"url", t.CleanURL(t.Image(logo), true)},
+		{"url", t.CleanURL(t.Image(logo), false)},
 		{"size", []any{150, 150}},
 		{"type", "cover"},
 	}}

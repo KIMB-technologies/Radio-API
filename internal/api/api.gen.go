@@ -787,7 +787,7 @@ type ServerInterface interface {
 	// AdminCreateRadio Register a radio; the GUI code is generated (admin)
 	// (POST /api/admin/radios)
 	AdminCreateRadio(w http.ResponseWriter, r *http.Request)
-	// AdminUpdateRadio Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; without a user the radio is unclaimed and loses its merge
+	// AdminUpdateRadio Replace the user, MAC and R-ID of a radio (admin); the GUI code does not change; a new user (or none) acts as unclaim and claim, so the merges of the radio are removed and its radio_token is renewed
 	// (PUT /api/admin/radios/{id})
 	AdminUpdateRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// AdminListUsers List all users (admin)
@@ -904,7 +904,7 @@ type ServerInterface interface {
 	// RadioStations The stations without a category, and the categories that hold stations
 	// (GET /api/radios/{id}/radio/stations)
 	RadioStations(w http.ResponseWriter, r *http.Request, id Id)
-	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge is removed; allowed for its user and for admins
+	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge and the merges into it are removed and its radio_token is renewed; allowed for its user and for admins
 	// (POST /api/radios/{id}/unclaim)
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// ImageItem The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG
