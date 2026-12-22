@@ -168,6 +168,35 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/me/password:
+    put:
+      operationId: changeOwnPassword
+      tags:
+        - app
+      summary: Change the password of the user of the token; its other tokens are revoked, this one stays valid
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Password changed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The current password is wrong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/radios:
     get:
       operationId: listOwnRadios
@@ -1618,6 +1647,16 @@ components:
         username:
           $ref: '#/components/schemas/Username'
         password:
+          $ref: '#/components/schemas/Password'
+
+    PasswordChange:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          maxLength: 1024
+        new_password:
           $ref: '#/components/schemas/Password'
 
     Session:

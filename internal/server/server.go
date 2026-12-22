@@ -81,16 +81,24 @@ const localHealthPath = "/api/healthz"
 
 // isLocalHealthCheck reports whether r is the health check from this machine: the route /api/healthz, asked by
 // a loopback address. It is the only request that skips ALLOWED_DOMAIN, so the healthcheck works when the
-// allowed domains do not include the loopback address. The TCP peer is checked, not X-Real-IP, so a remote
-// client cannot make itself look local.
+// allowed domains do not include the loopback address. The TCP peer must be loopback, so a remote client
+// cannot make itself look local with X-Real-IP. A reverse proxy on this machine is a loopback peer for every
+// client, so a trusted X-Real-IP (stripProxyHeaders removed it otherwise) must be loopback too: the proxied
+// request of a remote client is filtered as usual.
 func isLocalHealthCheck(r *http.Request) bool {
 	if r.URL.Path != localHealthPath {
 		return false
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
+	if err != nil || !isLoopback(host) {
 		return false
 	}
+	forwarded := strings.TrimSpace(r.Header.Get("X-Real-IP"))
+	return forwarded == "" || isLoopback(forwarded)
+}
+
+// isLoopback reports whether host is a loopback IP address.
+func isLoopback(host string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
 }

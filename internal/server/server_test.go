@@ -145,6 +145,10 @@ func TestHealthzFromLoopbackSkipsFilter(t *testing.T) {
 		{"remote health check", "/api/healthz", "192.0.2.7:5000", false, "", http.StatusForbidden},
 		{"remote claims loopback in X-Real-IP", "/api/healthz", "192.0.2.7:5000", true, "127.0.0.1", http.StatusForbidden},
 		{"remote claims allowed address in X-Real-IP", "/api/healthz", "192.0.2.7:5000", true, "10.0.0.1", http.StatusNotImplemented},
+		{"local proxy forwards a remote client", "/api/healthz", "127.0.0.1:5000", true, "192.0.2.7", http.StatusForbidden},
+		{"local proxy forwards an allowed client", "/api/healthz", "127.0.0.1:5000", true, "10.0.0.1", http.StatusNotImplemented},
+		{"local proxy forwards a local client", "/api/healthz", "127.0.0.1:5000", true, "127.0.0.1", http.StatusNotImplemented},
+		{"untrusted X-Real-IP is ignored", "/api/healthz", "127.0.0.1:5000", false, "192.0.2.7", http.StatusNotImplemented},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

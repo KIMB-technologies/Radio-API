@@ -32,8 +32,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- With the emulator from step 12 we can script it and build more real tests
 	- The Radio-API reads its query parameters raw, not through the generated typed params. Done with the Radio-API generated code again (see [History.md](History.md), "Generated radio routes"): the typed params are used, and the values the legacy answers depend on (`offset`, `sSearchtype`, `type`) stay strings.
 	- Done: review and refactors R1 to R5 and R7, proxy media types with `nosniff`, 8-character claim codes, `ALLOWED_DOMAIN` lookup errors cached. See [History.md](History.md), "Code quality (step 13)".
-	- Open: security review of the logins, the data each user reaches, malicious images and streams, `ALLOWED_DOMAIN` on the public internet; then the code rules in the docs and the fixes in `legacy/docs`.
-	- Done: unclaimed radios without content are removed after 10 days unseen; unclaim and an admin owner change release the merges and renew the `radio_token`; reserved ranges in the local address block; images at most 10 megapixels, 5 conversions at a time; outside `http://` logos stay `http://` on HTTPS.
+	- Done: security review of the logins, the data each user reaches, malicious images and streams, `ALLOWED_DOMAIN` on the public internet (see [History.md](History.md)).
+	- Open: the code rules in the docs, and the fixes in `legacy/docs`.
+	- Done: unclaimed radios without content are removed after 10 days unseen; unclaim and an admin owner change release the merges and renew the `radio_token`; reserved ranges in the local address block; images at most 10 megapixels, 5 conversions at a time; outside `http://` logos stay `http://` on HTTPS; own password change in the JSON API; the local health check exception filters proxied remote clients.
 
 14. [ ] Data migration and import/export
 	- Admins: import a JSON export of the legacy PHP app into the Go app (users, radios with MAC/RID/code, stations, podcasts, categories, finished episodes, last streams), so existing installations can switch. The PHP export is based on its `im-export.php` feature. Stations and podcasts get new IDs when imported (RID, MAC and GUI code are kept); radio merges can be dropped
@@ -41,6 +42,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 15. [ ] Web interface polish
 	- Make the GUI a bit nicer (layout, styling)
+	- A form for users to change their own password (`PUT /api/me/password`, done in the JSON API in step 13)
 	- Optional imprint and privacy policy links (URLs from the config, e.g. `IMPRINT_URL`), shown in the footer of `/app/`
 
 16. [ ] Release preparation

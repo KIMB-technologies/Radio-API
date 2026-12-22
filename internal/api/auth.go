@@ -216,6 +216,37 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ChangeOwnPassword sets a new password for the user of the token, after checking the current one. The other
+// tokens of the user are revoked, so a session someone else may hold ends; the token of this request stays.
+func (s *Server) ChangeOwnPassword(w http.ResponseWriter, r *http.Request) {
+	user, hash, ok := s.authenticate(w, r)
+	if !ok {
+		return
+	}
+	var body PasswordChange
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if err := checkPassword(body.NewPassword); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !auth.VerifyPassword(body.CurrentPassword, user.PasswordHash) {
+		writeError(w, http.StatusForbidden, "the current password is wrong")
+		return
+	}
+	newHash, err := auth.HashPassword(body.NewPassword)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if err := s.store.ChangePassword(r.Context(), user.ID, newHash, hash); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // GetMe returns the user of the token.
 func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 	user, _, ok := s.authenticate(w, r)

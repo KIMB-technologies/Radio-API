@@ -97,7 +97,16 @@ The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since yo
 
 Set `LISTEN_ADDR_TLS` (e.g. `:8443`) to serve the same routes over HTTPS on a second port, next to the HTTP port. With `CERT_FILE` and `KEY_FILE` both `self`, the app generates a self-signed certificate in memory on each start. It is not saved, so it changes on every restart and browsers warn about it. Radios with HTTPS do not check certificates, so this is what they need. To use your own certificate, set both keys to PEM files instead. The files are read on start, and a wrong path stops the app before it listens.
 
-Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy.
+Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy. The headers are then trusted from every client that reaches the app, so its port must be reachable only through the proxy (for example a Docker port bound to the host's loopback address), and the proxy must set `X-Real-IP` itself (nginx: `proxy_set_header X-Real-IP $remote_addr;` and `proxy_set_header X-Forwarded-Proto $scheme;`).
+
+### Public network
+
+`ALLOWED_DOMAIN` compares the client's IP address with the addresses its domains resolve to, so it works with a static IP or a DynDNS name of your router. Notes:
+
+- The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record; with A records only, IPv6 clients are refused.
+- If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.
+- After a DynDNS address changes, the new address is refused until the cache expires (`CACHE_EXPIRE`, 20 minutes by default).
+- The app has no rate limit. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash) and the Radio-API paths (an unknown MAC or RID registers a new radio). Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes (about 40 bits) need a login.
 
 The HTTPS port uses TLS 1.2 or newer with Go's default cipher suites. Old TLS stacks that only offer RSA key exchange (e.g. `TLS_RSA_WITH_AES_128_CBC_SHA`) cannot connect; the XML radios use plain HTTP anyway.
 

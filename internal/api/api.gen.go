@@ -327,6 +327,12 @@ type NewUser struct {
 // Password defines model for Password.
 type Password = string
 
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	CurrentPassword string   `json:"current_password"`
+	NewPassword     Password `json:"new_password"`
+}
+
 // Radio defines model for Radio.
 type Radio struct {
 	// Code GUI code, a letter followed by 7 letters or digits (codes of the legacy app have 4)
@@ -622,6 +628,9 @@ type AdminUpdateUserJSONRequestBody = UserUpdate
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = Credentials
 
+// ChangeOwnPasswordJSONRequestBody defines body for ChangeOwnPassword for application/json ContentType.
+type ChangeOwnPasswordJSONRequestBody = PasswordChange
+
 // ClaimRadioJSONRequestBody defines body for ClaimRadio for application/json ContentType.
 type ClaimRadioJSONRequestBody = Claim
 
@@ -814,6 +823,9 @@ type ServerInterface interface {
 	// GetMe Get the user of the token
 	// (GET /api/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ChangeOwnPassword Change the password of the user of the token; its other tokens are revoked, this one stays valid
+	// (PUT /api/me/password)
+	ChangeOwnPassword(w http.ResponseWriter, r *http.Request)
 	// SearchBrowserStations Search stations of Radio-Browser by name, most clicked first
 	// (GET /api/radio-browser/search)
 	SearchBrowserStations(w http.ResponseWriter, r *http.Request, params SearchBrowserStationsParams)
@@ -1178,6 +1190,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeOwnPassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangeOwnPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeOwnPassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2512,6 +2538,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/me/password", wrapper.ChangeOwnPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios", wrapper.ListOwnRadios)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/claim", wrapper.ClaimRadio)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}", wrapper.DeleteRadio)

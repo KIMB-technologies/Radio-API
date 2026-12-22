@@ -104,3 +104,29 @@ func TestListUserTokens(t *testing.T) {
 		t.Errorf("tokens of carol = %q, want []", got)
 	}
 }
+
+// TestChangeOwnPassword checks that a user changes its password with the current one, that the token of the
+// request stays valid while its other tokens are revoked, and that the new password logs in.
+func TestChangeOwnPassword(t *testing.T) {
+	f := newFixture(t)
+	f.register("alice", "alice-secret")
+	token := f.login("alice", "alice-secret")
+	other := f.login("alice", "alice-secret")
+	bob := f.register("bob", "bob-secret-1")
+	bobToken := f.login("bob", "bob-secret-1")
+	path := "/api/me/password"
+
+	f.expect(f.do("PUT", path, "", PasswordChange{CurrentPassword: "alice-secret", NewPassword: "new-secret"}), http.StatusUnauthorized)
+	f.expect(f.do("PUT", path, token, PasswordChange{CurrentPassword: "wrong-secret", NewPassword: "new-secret"}), http.StatusForbidden)
+	f.expect(f.do("PUT", path, token, PasswordChange{CurrentPassword: "alice-secret", NewPassword: "short"}), http.StatusBadRequest)
+	f.expect(f.do("PUT", path, token, PasswordChange{CurrentPassword: "alice-secret", NewPassword: "new-secret"}), http.StatusNoContent)
+
+	f.expect(f.do("GET", "/api/me", token, nil), http.StatusOK)
+	f.expect(f.do("GET", "/api/me", other, nil), http.StatusUnauthorized)
+	f.expect(f.do("POST", "/api/login", "", Credentials{Username: "alice", Password: "alice-secret"}), http.StatusUnauthorized)
+	f.login("alice", "new-secret")
+	// another user is not touched
+	if me := f.me(bobToken); me.Id != bob.Id {
+		t.Errorf("bob after alice's change = %+v", me)
+	}
+}

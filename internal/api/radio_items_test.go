@@ -235,3 +235,41 @@ func TestPodcastsAndPlay(t *testing.T) {
 	f.expect(f.do("GET", base+"/radio/episodes/1-1", aliceToken, nil), http.StatusBadRequest)
 	f.expect(f.do("PUT", base+"/items/"+itoa(plain.Id)+"/episodes/3/finished", aliceToken, EpisodeFinished{Finished: true}), http.StatusNotFound)
 }
+
+// TestAdminMergeAcrossUsers checks a merge an admin made between radios of two users: the merged radio shows and
+// plays the stations of the target through its own routes, its user cannot edit them, and the target's user can.
+func TestAdminMergeAcrossUsers(t *testing.T) {
+	f := newFixture(t)
+	adminToken := f.login(adminUser, adminPW)
+	f.register("alice", "alice-secret")
+	f.register("bob", "bob-secret-1")
+	aliceToken := f.login("alice", "alice-secret")
+	bobToken := f.login("bob", "bob-secret-1")
+	shared := f.createRadio(adminToken, mac1, rid1, nil)
+	target := f.createRadio(adminToken, mac2, rid2, nil)
+	f.expect(f.do("POST", "/api/radios/claim", aliceToken, Claim{Code: shared.Code}), http.StatusOK)
+	f.expect(f.do("POST", "/api/radios/claim", bobToken, Claim{Code: target.Code}), http.StatusOK)
+	targetBase := "/api/radios/" + itoa(target.Id)
+	sharedBase := "/api/radios/" + itoa(shared.Id)
+	station := expectJSON[Item](f, f.do("POST", targetBase+"/items", bobToken, ItemInput{
+		Kind: "station", Name: "Bob FM", Url: "https://example.com/bob.mp3", Type: "radio",
+	}), http.StatusCreated)
+
+	f.expect(f.do("PUT", sharedBase+"/merge", adminToken, MergeInput{TargetCode: target.Code}), http.StatusOK)
+
+	items := expectJSON[[]Item](f, f.do("GET", sharedBase+"/items", aliceToken, nil), http.StatusOK)
+	if len(items) != 1 || items[0].Id != station.Id {
+		t.Fatalf("items of the merged radio = %+v, want the station of the target", items)
+	}
+	rec := f.do("GET", sharedBase+"/utils/stream/"+itoa(station.Id), aliceToken, nil)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != station.Url {
+		t.Fatalf("stream through the merged radio = %d %q, want a redirect to %s", rec.Code, rec.Header().Get("Location"), station.Url)
+	}
+	// only the user of the target edits; the merged radio's user cannot, through either radio
+	f.expect(f.do("POST", sharedBase+"/items", aliceToken, ItemInput{Kind: "station", Name: "X", Url: "https://example.com/x", Type: "radio"}), http.StatusConflict)
+	f.expect(f.do("DELETE", targetBase+"/items/"+itoa(station.Id), aliceToken, nil), http.StatusNotFound)
+	f.expect(f.do("DELETE", sharedBase+"/items/"+itoa(station.Id), aliceToken, nil), http.StatusConflict)
+	f.expect(f.do("PUT", targetBase+"/items/"+itoa(station.Id), bobToken, ItemInput{
+		Kind: "station", Name: "Bob FM 2", Url: "https://example.com/bob.mp3", Type: "radio",
+	}), http.StatusOK)
+}

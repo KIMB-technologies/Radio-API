@@ -112,6 +112,31 @@ func (s *Store) UpdateUser(ctx context.Context, id int, username string, isAdmin
 	return u, nil
 }
 
+// ChangePassword sets the password hash of the user id and revokes all its tokens except keepTokenHash, the one
+// of the session that changed it. It returns ErrNotFound if the user is missing.
+func (s *Store) ChangePassword(ctx context.Context, id int, passwordHash, keepTokenHash string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM tokens WHERE user_id = ? AND token_hash <> ?`, id, keepTokenHash); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // DeleteUser removes a user together with its tokens and radios. It returns ErrNotFound if the user is missing.
 func (s *Store) DeleteUser(ctx context.Context, id int) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
