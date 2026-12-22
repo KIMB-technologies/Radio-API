@@ -36,9 +36,11 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `Radio-Tree.md`: the menu tree of a radio, as the preview and the Radio-API show it
 	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
 	- `Radio-Routes.md`: the paths of the XML and JSON radios as built, what the radios decide themselves, and the decisions and open checks with real radios
+	- `Code-Rules.md`: rules for changing the code (tests that must stay green, layers, radio output, data access, untrusted input, specs, docs)
 - `VERSION`: The version of the build (embedded by `buildinfo.go`, shown at `/api/version`); also used by the CI in `.github`
 
 ## Coding rules
+- Follow docs/Code-Rules.md
 - Use tabs for indentation
 - Try to use as few packages/ external libraries as possible. Stick with standard library if possible. You may use relevant and big external packages if you need them for extensive tasks in multiple locations. Not one big library for something that can be solved with 50 lines and standard packages.
 - Do not use big JS/ HTML/ CSS based bundling frameworks like webpack. Build on Go HTML templates and clean HTML, CSS, JS files. You can use small libraries like jQuery or Bootstrap. The files will be bundled into the go binary as single-fat-binary.

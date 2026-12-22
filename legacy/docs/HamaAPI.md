@@ -1,5 +1,5 @@
 # XML-based API
-These page contains the *Documentation* of a `Hama DIR3100MS`.
+This page contains the *Documentation* of a `Hama DIR3100MS`.
 The logged connection requests can be found [here](HamaData.md).
 
 ## Preliminary Information
@@ -35,8 +35,8 @@ The radio supports MP3 and other well known audio formats streams over HTTP. The
 	- Microsoft IIS
 	- ASP.NET
 - Normal HTTP 1.1 requests on port 80
-- Server sends as ASP.NET session cookie, but radio never responds with it, always a new one
-- `Content-Length`-Header is important, otherwise radio will not read the response!
+- Server sends an ASP.NET session cookie, but radio never responds with it, always a new one
+- `Content-Length`-Header is important, otherwise radio will not read the response! This holds for images (logos) too.
 
 ### Request
 ```
@@ -61,7 +61,9 @@ The radio always adds the following parameters at the end of each URL:
 - `ven` The vendor of the radio.
 	- `hama7`
 	- `medion2` for some Medion radios
-- These parameters are not added when requesting a stream url, so no leaking of MAC to radio stations
+- These parameters are not added when requesting a stream url, so no leaking of MAC to radio stations. They are not added to logo (image) urls either.
+	- So a server that needs to know the radio when a stream or logo is requested has to put this into the stream and logo urls itself.
+- The parameters are appended with `?` to an url without query (e.g., `http://radio.example.com/xml/recent?mac=...`) and with `&` to an url that already has a query (e.g., `http://radio.example.com/xml/category/1?type=station&mac=...`). So a server can give plain paths as directory urls; they do not have to end with `?` or `&`.
 
 ```
 	&mac=c0d414e16b8a0789796e088387337fab&dlang=ger&fver=8&ven=hama7
@@ -87,16 +89,21 @@ The answer is always the string `<EncryptedToken>3a3f5ac48a1dab4e</EncryptedToke
 - API has to respond with `EncryptedToken`
 
 ### Startpage
-The list shown after a successful connection is based on a XML response. Its the same file url as the login `loginXML.asp?gofile=&...`. The API identifies that it has to send the list of items based on the fact that the radio sent a MAC.
+The list shown after a successful connection is based on a XML response. It's the same file url as the login `loginXML.asp?gofile=&...`. The API identifies that it has to send the list of items based on the fact that the radio sent a MAC.
 
-The response it a directory containing all items from the list menu of the internet radio.
+The response is a directory containing all items from the list menu of the internet radio.
 
 ### Other Lists/ Directories
 All other lists are reachable by the URLs provided over the previous directory requests.
-The radio know two default URLs, the one for the login (connection test) and the second to get the first list (directory).
+The radio knows two default URLs, the one for the login (connection test) and the second to get the first list (directory).
+Besides them, it calls the fixed search url (see Searches below) to play a station or an episode.
+
+The directory urls can be any path on the server, they do not need the `/setupapp/<vendor>/asp/BrowseXML/` form. The Go version of [Radio-API](https://github.com/KIMB-technologies/Radio-API) uses, e.g., `http://radio.example.com/xml/stations` and `http://radio.example.com/xml/podcast/1007`.
 
 ### Searches
 There are also some URLs, which provide information about shows/ stations if a `Show ID` or `Station ID` is known.
+
+The radio always uses its fixed path `/setupapp/<vendor>/asp/BrowseXML/Search.asp` for them, wherever the list with the station or episode came from (a server may answer any path that ends in `Search.asp`). No `play` or similar parameter is sent: the radio plays the station or episode of the answer.
 
 Search types:
 - 3
@@ -250,14 +257,14 @@ Most responses are build like:
 		- some bandwidth information
 		- e.g. `32`
 	- `<StationMime>`*
-		- the mine-type
+		- the mime-type
 		- e.g. `MP3`
 	- `<Relia>`*
 		- some reliability score
 		- seen `5`
 
 * optional fields: These fields are not part of a response while listing multiple radio stations at the same time.
-When selecting one of the stations from a list ot play it, the radio does a `Search.asp?sSearchtype=3&Search=<StationId>` request. It then expects a XML with a single item of type `Station` and all 11 parameters. To stream the station's audio the radio will request `StationUrl`.
+When selecting one of the stations from a list to play it, the radio does a `Search.asp?sSearchtype=3&Search=<StationId>` request. It then expects a XML with a single item of type `Station` and all 11 parameters. To stream the station's audio the radio will request `StationUrl`.
 
 #### `Search`
 - Opens a search box (text input)

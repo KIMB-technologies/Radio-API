@@ -26,11 +26,11 @@ The API documentation is based on recordings and tests with:
 - Manufacturer: Hama  
 - Model: DIR3100MS
 
-The documentation consist of
+The documentation consists of
 - [Documentation](HamaAPI.md)
 - [Connection Logs](HamaData.md)
 
-The documentations consists of the *daily usage* and how the radio gets information about radio stations, podcasts and how files and streams are played.
+The documentation consists of the *daily usage* and how the radio gets information about radio stations, podcasts and how files and streams are played.
 Documentation of the firmware update (and firmware files) can be found at: https://github.com/cweiske/frontier-silicon-firmwares
 
 	
@@ -39,11 +39,11 @@ The API documentation is based on recordings and tests with:
 - Manufacturer: Majority  
 - Model: Touro
 
-The documentation consist of
+The documentation consists of
 - [Documentation](MajorityAPI.md)
 - [Connection Logs](MajorityData.md)
 
-The documentations consists of the *daily usage* and how the radio gets information about radio stations, podcasts and how files and streams are played.
+The documentation consists of the *daily usage* and how the radio gets information about radio stations, podcasts and how files and streams are played.
 
 ## Note
 This is a private project and has no connections to Frontier Smart/ Frontier Nuvola/ Frontier Silicon nor airable.

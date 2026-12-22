@@ -1,5 +1,5 @@
 # JSON-based API
-These page contains the *Connection Logs* of a `Majority Touro`. 
+This page contains the *Connection Logs* of a `Majority Touro`. 
 A documentation can be found [here](MajorityAPI.md).
 
 ## Logs

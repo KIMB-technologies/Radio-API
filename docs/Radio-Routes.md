@@ -114,14 +114,14 @@ Chosen while building (not in the owner's list; each can be changed in the code)
 - Zero-padded IDs are read as numbers: `01002X1`, `1002X01` and `1002X1` are the same episode, and the answer uses the canonical form (`1002X1`). A station ID `0001000` answers station 1000. The legacy router does not accept zero-padded podcast IDs or numbers ("No item found"); the owner decided that the Go app does not copy this.
 - A podcast ID that is unknown lists nothing (no "No item found" message).
 
-## The XML parameter form (fallback, not built)
+## The XML parameter form
 
-The radio appends its parameters with `?` after a bare path and with `&` after a path that has a query. If the radio always used `&`, a bare link such as `/xml/recent` would arrive as `/xml/recent&mac=…`, and the identity would not be found. The fallback, if a real radio shows it, is that the XML writer adds a harmless `go` query to its links and the server ignores it. Only the XML output would change.
+The radio appends its parameters with `?` after a bare path and with `&` after a path that has a query. Confirmed by the owner with the real XML radio: the bare links (`/xml/recent`) and the links with a query (`/xml/category/1?type=station`) both work, so no fallback is needed.
 
 ## Checks with real radios
 
 The owner reports that both real radios work with these routes. The access-log lines of the individual checks were not recorded here, so none of them is ticked off in detail.
 
-- XML radio: the form of the appended parameter on a bare link (`?mac=` or `&mac=`) was not written down. The fallback above is not built and is not needed.
+- XML radio: the parameter is appended with `?` to a bare link and with `&` to a link with a query (the owner's report, see above).
 - Open: the XML radio shows no logos since the `Content-Length` header was added. It fetches one logo and does not show it. See [History.md](History.md), section "Logos on the XML radio", and ROADMAP step 18.
 - JSON radio: the presets and favorites stored before the change stop working, as decided.

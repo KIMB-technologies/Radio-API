@@ -578,3 +578,12 @@ Security review (step 4 of the step), with the owner's decisions:
 - `PUT /api/me/password`: users change their own password with the current one; the other tokens of the user are revoked. The Web UI form is in step 15.
 - `ALLOWED_DOMAIN` on the public internet: fine for a static IPv4 or a DynDNS name. The radios use IPv4 only; an IPv6 client of a domain with only A records is refused. Shared IPv4 addresses (carrier-grade NAT) and the delay after a DynDNS change are documented.
 - No rate limit in the app (owner): with `ALLOWED_DOMAIN = all` it belongs in the reverse proxy or firewall. Login and radio tokens cannot be guessed; MACs and RIDs come from the radio hardware and are the legacy identity; an unknown one registers a radio, which the 10-day cleanup removes.
+
+`legacy/docs` (the last part of the step): the radio docs, which the owner copies to the WiFi-RadioAPI repo, were checked against the PHP code, the Go app and the reports from the real radios.
+
+- Fixed: the "Single Episode" example of `MajorityAPI.md` had the type `redirect`; the episode info is `episode` (as `OutputJSON.php` sends it), only the play answer is `redirect`. That the radio follows the `url` of an episode is marked as not confirmed.
+- The JSON examples are now answers of the Go app (`/frontiersmart/radio/1000`, `/frontiersmart/radio/1000/play`, `/frontiersmart/episode/3000X1`), taken from the golden files, instead of the legacy `?sSearchtype=` paths.
+- Added from what was learned: TLS 1.2 with ECDHE suites works for the JSON radio; the `Authorization` value has no `Basic ` prefix; neither radio sends its identity with streams and logos; the XML radio uses the fixed `Search.asp` path to play and sends no `play`; `Content-Length` matters for logos too; the XML radio appends its parameters with `?` to a bare url and with `&` to one with a query (confirmed by the owner, so the fallback in Radio-Routes.md is dropped); directory urls can be any path.
+- Not added: that a radio follows a 302 from a stream url (a plain station gets its outside url directly, so this is not confirmed), why the XML radio sometimes shows no logos, the meaning of the token after the RID (ROADMAP step 18, WiFi-RadioAPI issue 1).
+- Typos fixed in the four files.
+- Step 13 is closed.

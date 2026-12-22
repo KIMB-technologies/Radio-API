@@ -1,5 +1,5 @@
 # XML-based API
-These page contains the *Connection Logs* of a `Hama DIR3100MS`. 
+This page contains the *Connection Logs* of a `Hama DIR3100MS`. 
 A documentation can be found [here](HamaAPI.md).
 
 ## Logs
