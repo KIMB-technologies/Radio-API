@@ -145,12 +145,12 @@ class Inner {
 				"ID" => $id,
 				"COUNT" => $count,
 				"NAME" => htmlspecialchars($radio['name'], encoding: 'UTF-8'),
-				"URL" => $radio['url'],
+				"URL" => htmlspecialchars($radio['url'], encoding: 'UTF-8'),
 				"PROXY_YES" => $radio['proxy'] ? 'checked="checked"' : '',
 				"PROXY_NO" => !$radio['proxy'] ? 'checked="checked"' : '',
 				"TYPE_RADIO" => $radio['type'] != 'nc' ? 'checked="checked"' : '',
 				"TYPE_NC" => $radio['type'] == 'nc' ? 'checked="checked"' : '',
-				"LOGO" => $radio['logo'],
+				"LOGO" => htmlspecialchars($radio['logo'], encoding: 'UTF-8'),
 				"DESC" => htmlspecialchars($radio['desc'], encoding: 'UTF-8'),
 				"CAT_OPTIONS" => array_reduce(
 					$categories,
@@ -177,7 +177,7 @@ class Inner {
 				"ID" => $id,
 				"COUNT" => $count,
 				"NAME" => htmlspecialchars($pod['name'], encoding: 'UTF-8'),
-				"URL" => $pod['url'],
+				"URL" => htmlspecialchars($pod['url'], encoding: 'UTF-8'),
 				"TYPE_RSS" => $pod['type'] == 'rss' ? 'checked="checked"' : '',
 				"TYPE_NC" => $pod['type'] == 'nc' ? 'checked="checked"' : '',
 				"ENDURL_YES" => $pod['finalurl'] ? 'checked="checked"' : '',
@@ -205,7 +205,7 @@ class Inner {
 	// ==== //
 
 	public static function filterURL(string $url) : string {
-		$url = filter_var( $url, FILTER_VALIDATE_URL) ? substr( $url , 0, 1000) : 'invalid';
+		$url = filter_var( $url, FILTER_VALIDATE_URL) && preg_match('/^https?:\/\//i', $url) === 1 ? substr( $url , 0, 1000) : 'invalid';
 		return empty($url) ? '' : $url;
 	}
 

@@ -1,6 +1,6 @@
 ---
-name: Set up Issues
-about: Questions or problems regarding the set up of Radio-API (not errors of Radio-API
+name: Setup Issues
+about: Questions or problems regarding the setup of Radio-API (not errors of Radio-API
   itself)
 title: ''
 labels: question
@@ -24,7 +24,7 @@ assignees: kimbtech
 
 **Describe the Issue**  
 - A clear and concise description of the issue.
-- Unsuccessful attempts to fix problem (i.e., troubleshooting)
+- Unsuccessful attempts to fix the problem (i.e., troubleshooting)
 
 **Error Message or Log Files**  
 Please add error message and/ or related messages from the log files (make sure to redact your mac, RID, domain, GUI-Code, and any `radio_token`).

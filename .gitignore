@@ -5,3 +5,7 @@
 /media/
 /redis/
 .DS_Store
+
+# Go branch related files
+/dist/
+/internal/ 

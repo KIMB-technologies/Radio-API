@@ -17,7 +17,7 @@ A clear and concise description of what the bug is.
 **To Reproduce**  
 Steps to reproduce the behavior:
 1. Go to ..., Click on ..., ...
-2. Unsuccessful attempts to fix problem (i.e., troubleshooting)
+2. Unsuccessful attempts to fix the problem (i.e., troubleshooting)
 
 **Error Message or Log Files**  
 Please add error message and/ or related messages from the log files (make sure to redact your mac, RID, domain, GUI-Code, and any `radio_token`).
@@ -32,5 +32,5 @@ Please add error message and/ or related messages from the log files (make sure 
 - Usage of reverse proxy: yes or no
 
 > [!WARNING]
-> If your bug is security related, please report it [here](https://github.com/KIMB-technologies/Radio-API/security).
+> If your bug is security-related, please report it [here](https://github.com/KIMB-technologies/Radio-API/security).
 > Using this method, a fix can be published before the issue is made public!

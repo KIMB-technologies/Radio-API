@@ -74,7 +74,7 @@ class RadioLogo {
 
 	private function fetchLogo(string $logo) : bool {
 		//download
-		$image = file_get_contents($logo);
+		$image = Helper::fetchUrl($logo);
 		if($image === false){
 			return false;
 		}

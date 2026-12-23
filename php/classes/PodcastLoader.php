@@ -43,13 +43,10 @@ class PodcastLoader {
 		$share = $matches[3]; // the token/ name of share
 
 		// do webdav request
-		$cont = stream_context_create( array(
-			"http" => array(
-				'method' => "PROPFIND",
-				"header" => "Authorization: Basic " . base64_encode($share . ':')
-			)
+		$data = Helper::fetchUrl( $server . '/public.php/webdav/', array(
+			'method' => "PROPFIND",
+			'header' => "Authorization: Basic " . base64_encode($share . ':')
 		));
-		$data = file_get_contents( $server . '/public.php/webdav/', false, $cont );
 
 		// parse webdav XML
 		$data = json_decode(json_encode(
@@ -111,7 +108,7 @@ class PodcastLoader {
 	 * RSS/ Atom loader
 	 */
 	private static function loadFromFeed( string $url ) : array{
-		$rss = file_get_contents( $url );
+		$rss = Helper::fetchUrl( $url );
 		$data = json_decode(json_encode( simplexml_load_string( $rss, 'SimpleXMLElement', LIBXML_NOCDATA ) ), true );
 				
 		$poddata = array(

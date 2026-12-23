@@ -142,7 +142,7 @@ abstract class Output {
 	}
 
 	protected function cleanUrl( string $s, bool $addHttpS = true ): string {
-		$url = mb_convert_encoding(str_replace( str_split('<>'), '', $s ), 'UTF-8', 'UTF-8');
+		$url = mb_convert_encoding(str_replace( ['<', '>', '"'], ['', '', '%22'], $s ), 'UTF-8', 'UTF-8');
 		return str_starts_with($url, 'http://') && !$addHttpS ?
 			$url : // do not add an S here
 			'http' . ( empty($_SERVER['HTTPS']) ? ':' : 's:' ) . substr( $url, strpos( $url, '//') );

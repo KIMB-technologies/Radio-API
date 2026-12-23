@@ -183,6 +183,9 @@ class Id {
 				if($type === self::CODE){
 					throw new Exception('Unknown Code, use Radio with Mac/ Rid to create!');
 				}
+				else if(!Config::ALLOW_NEW_RADIOS){
+					throw new Exception('Unknown Radio, setup of new radios is disabled!');
+				}
 				else{
 					$this->id = $this->generateNewId($val, $type, $redis,); 
 				}	

@@ -78,13 +78,25 @@ define(
 	'ENV_LEGACY_NEXTCLOUD',
 		!empty($ENV['CONF_LEGACY_NEXTCLOUD']) && $ENV['CONF_LEGACY_NEXTCLOUD'] == 'true'
 );
+define(
+	'ENV_TRUST_X_IP_PROTO',
+		!empty($ENV['CONF_TRUST_X_IP_PROTO']) && $ENV['CONF_TRUST_X_IP_PROTO'] == 'true'
+);
+define(
+	'ENV_PROXY_LOCAL_RANGE',
+		!empty($ENV['CONF_PROXY_LOCAL_RANGE']) && $ENV['CONF_PROXY_LOCAL_RANGE'] == 'true'
+);
+define(
+	'ENV_ALLOW_NEW_RADIOS',
+		filter_var($ENV['CONF_ALLOW_NEW_RADIOS'] ?? true, FILTER_VALIDATE_BOOLEAN)
+);
 
 // IP on reverse proxy setup
-if( !empty($_SERVER['HTTP_X_REAL_IP']) ){
+if( ENV_TRUST_X_IP_PROTO && !empty($_SERVER['HTTP_X_REAL_IP']) ){
 	$_SERVER['REMOTE_ADDR'] = $_SERVER['HTTP_X_REAL_IP'];
 }
 // HTTPS or HTTP on reverse proxy setup
-if( !empty( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https' ){
+if( ENV_TRUST_X_IP_PROTO && !empty( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https' ){
 	$_SERVER['HTTPS'] = 'on';
 }
 
@@ -156,6 +168,16 @@ class Config {
 	 * Nextcloud version 31.0.0 changes how files can be downloaded from shares, use the old way required by older version of Nextcloud servers?
 	 */
 	const LEGACY_NEXTCLOUD = ENV_LEGACY_NEXTCLOUD;
+
+	/**
+	 * Load streams, podcasts and logos from the local network?
+	 */
+	const PROXY_LOCAL_RANGE = ENV_PROXY_LOCAL_RANGE;
+
+	/**
+	 * Set up new radios on their first request?
+	 */
+	const ALLOW_NEW_RADIOS = ENV_ALLOW_NEW_RADIOS;
 
 	/**
 	 * Store redis cache for ALLOWED_DOMAINS

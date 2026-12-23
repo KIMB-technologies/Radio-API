@@ -48,7 +48,7 @@ Config::checkAccess($auth->getClientID());
 /**
  * Check the authentication and handle the routing
  */
-$radioId = $auth->auth(true);
+$radioId = $auth->auth(true, $uri);
 $router = new Router($radioId, $auth->getClientType());
 $router->handleGet($uri);
 ?>

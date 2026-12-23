@@ -51,7 +51,7 @@ class RadioBrowser {
 	 * Create the Radio-Browser object to access https://api.radio-browser.info/
 	 */
 	public function __construct( Id|int $id ){
-		if(is_integer($id)){
+		if(is_int($id)){
 			$this->radioId = new Id( strval($id), Id::ID );
 		}
 		else {

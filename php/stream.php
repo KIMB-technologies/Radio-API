@@ -65,23 +65,12 @@ if( !empty( $_GET['id'] ) ){
 				die();
 			}
 
-			// get hostname and url parts before and after
-			$matches = array();
-			$matchok = preg_match( '/^(https?:\/\/)([^\/]+\.?[a-zA-Z]+)((?::[0-9]+)?(?:\/.*)?)$/', $url, $matches ); // get host
-			$host = $matches[2];
-
 			// host ok?
-			if( $matchok === 1 ){
-				// check ip address
-				$ip = gethostbyname( $host ); 
-				// create url using ip
-				$url = $matches[1] . $ip . $matches[3];
-				// allow only external ips
-				if( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE |  FILTER_FLAG_NO_RES_RANGE) !== false ){
-					//let nginx do the rest
-					header("X-Accel-Redirect: /proxy/". $host ."/?" . $url );
-					die();
-				}
+			$target = Helper::resolveUrl($url);
+			if( !is_null($target) ){
+				//let nginx do the rest
+				header("X-Accel-Redirect: /proxy/". $target['host'] ."/?" . $target['url'] );
+				die();
 			}
 		}
 		else{

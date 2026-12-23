@@ -60,6 +60,10 @@ function choseData(){
 	$("input[name='logo["+radiocount+"]']").val(item.hasOwnProperty('logo') ? item.logo : '');
 }
 
+function escapeText(text){
+	return $("<div>").text(text).html();
+}
+
 function runRequest(term){
 	var isSearch = term.length > 0
 
@@ -86,9 +90,9 @@ function runRequest(term){
 				html += "<dt>Nothing found!</td>"
 			}
 			data.forEach( (v, k) => {
-				html += '<dt class="radioBrowserChoose" did="'+k+'"><input type="button" value="+"> '+ v.name +'</dt>';
+				html += '<dt class="radioBrowserChoose" did="'+k+'"><input type="button" value="+"> '+ escapeText(v.name) +'</dt>';
 				if(v.hasOwnProperty('desc')){
-					html += '<dd>'+ v.desc +'</dd>';
+					html += '<dd>'+ escapeText(v.desc) +'</dd>';
 				}
 			})
 			$("div#results").html(html + "</dl>");

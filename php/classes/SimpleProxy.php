@@ -35,7 +35,7 @@ class SimpleProxy {
 		return array_diff( $headers, [' ', '']);
 	}
 	
-	private static function createContextByHeaders( $headers, $host = null ){
+	private static function createOptionsByHeaders( $headers ){
 		// Method
 		$method = $headers['Request-Method'];
 		if( !in_array( strtolower( $method ), ['head','get','post'] ) ){
@@ -43,10 +43,9 @@ class SimpleProxy {
 		}
 		unset($headers['Request-Method']);
 		
-		// Host
-		if( $host !== null ){
-			$headers['Host'] = $host;
-		}
+		// Host is set when opening the url
+		unset($headers['Host']);
+
 		// Other Header fields
 		array_walk( $headers, function (&$value, $key) {
 				$value = $key . ': ' . preg_replace( "/:|\n|\r/", '', $value );
@@ -61,59 +60,26 @@ class SimpleProxy {
 		}
 		
 		// Create
-		$opts = array(
-			'http' => array(
-				'method' => $method,
-				'header' => implode( "\r\n", $headers ) . "\r\n",
-				'timeout' => self::$TIMEOUT,
-				'content' => $postdata
-			)
+		return array(
+			'method' => $method,
+			'header' => implode( "\r\n", $headers ) . "\r\n",
+			'timeout' => self::$TIMEOUT,
+			'content' => $postdata
 		);
-		$ctx = stream_context_create($opts);
-		stream_context_set_params($ctx, array("notification" => "SimpleProxy::callback"));
-		return $ctx;
 	}
-	
-	private static function callback( $notification_code, $severity, $message, $message_code, $bytes_transferred, $bytes_max ){
-		if( $notification_code === STREAM_NOTIFY_FILE_SIZE_IS ){
-			header( 'Content-Length: ' . $bytes_max );
-		}
-		if( $notification_code === STREAM_NOTIFY_MIME_TYPE_IS ){
-			header( 'Content-Type: ' . $message );
-		}
-	}
-	
+
 	private static function sendHeader( $header ){
-		$nohead = array( 'Content-Length:', 'Content-Type:');
 		foreach( $header as $h ){
-			$ok = true;
-			foreach( $nohead as $pref ){
-				if( substr( $h, 0, strlen( $pref ) ) == $pref ){
-					$ok = false;
-					break;
-				}
-			}
-			if( $ok ){
-				header( preg_replace( "/\n|\r/", '', $h ) );
-			}
+			header( preg_replace( "/\n|\r/", '', $h ) );
 		}
 	}
-	
+
 	public static function open( $url ){
-		$host = preg_filter( '/^https?:\/\/([^\/\:]+).*$/', '$1', $url );
-		$f = fopen(
-				$url,
-				'rb',
-				false,
-				self::createContextByHeaders(
-					self::getAllRequestHeaders(),
-					$host
-				)
-			);
-		$header = $http_response_header;
-		
-		if( $f !== false ){
-			self::sendHeader($header);
+		$result = Helper::openUrl( $url, self::createOptionsByHeaders( self::getAllRequestHeaders() ) );
+
+		if( !is_null($result) ){
+			$f = $result['stream'];
+			self::sendHeader($result['header']);
 			// unset the execution limit (long time proxying)
 			set_time_limit(0);
 			// while something to proxy and still a client

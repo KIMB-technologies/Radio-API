@@ -25,6 +25,9 @@ services:
       # - CONF_IM_EXPORT_TOKEN= # define a token for use with the im-, export web interface at ./gui/im-export.php
       - CONF_USE_LOGO_CACHE=true # cache logos (make them accessible without ssl and convert svgs to pngs for the radio, stores files in ./media/)
       # - CONF_FAVORITE_ITEMS=Radio,Radio-Browser # define favorite items, which will be listed first on radio
+      # - CONF_TRUST_X_IP_PROTO=false # set to 'true' if running behind a reverse proxy, uses the headers X-Real-IP and X-Forwarded-Proto
+      # - CONF_PROXY_LOCAL_RANGE=false # set to 'true' to load streams (via proxy), podcasts, nextcloud shares, and logos from servers in the local network
+      # - CONF_ALLOW_NEW_RADIOS=true # set to 'false' to only allow radios already known
     depends_on:
       - redis
   

@@ -109,8 +109,9 @@ class Auth {
 	/**
 	 * Tries to auth radio request based on Mac or RadioID parameter and returns a RadioID Object
 	 * @param $redirectGui redirect to Gui Login, if not successful
+	 * @param $uri the requested path, if known
 	 */
-	public function auth(bool $redirectGui = false) : Id {
+	public function auth(bool $redirectGui = false, ?string $uri = null) : Id {
 		// return id object if already created
 		if(!is_null($this->radioId)){
 			return $this->radioId;
@@ -120,12 +121,12 @@ class Auth {
 		if($this->clientType === ClientType::RadioXML){
 			// have ClientType::RadioXML and this can only be set if mac !== null!
 			// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
-			$this->radioId = new Id($this->clientMac, Id::MAC);
+			$this->radioId = $this->loadId($this->clientMac, Id::MAC, $uri);
 		}
 		else if($this->clientType === ClientType::RadioJSON){
 			// have ClientType::RadioJSON and this can only be set if mac !== null!
 			// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
-			$this->radioId = new Id($this->clientRid, Id::RID);
+			$this->radioId = $this->loadId($this->clientRid, Id::RID, $uri);
 		}
 		else{
 			// no auth data, so fail			
@@ -141,6 +142,27 @@ class Auth {
 
 		return $this->radioId;
 	}
-	
+
+	/**
+	 * Create the Id, shows a message on the radio if this is not possible
+	 */
+	private function loadId(string $val, int $type, ?string $uri) : Id {
+		try {
+			return new Id($val, $type);
+		}
+		catch(Exception $e) {
+			$out = $type === Id::RID ? new OutputJSON() : new OutputXML();
+			if($type === Id::RID && $uri === ''){
+				$out->index(); // JSON radios always need the index first
+			}
+			else{
+				$out->addDir($e->getMessage(), Config::RADIO_DOMAIN . '?go=initial');
+				$out->currentUrl(Config::RADIO_DOMAIN . 'index?go=initial', 'Error');
+			}
+			unset($out); // sends the output
+			die();
+		}
+	}
+
 }
 ?>

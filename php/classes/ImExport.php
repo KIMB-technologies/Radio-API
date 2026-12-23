@@ -196,7 +196,7 @@ class ImExport {
 					$ok = $ok && is_string($k) && RadioBrowser::uuidFromStationID(RadioBrowser::stationIDfromUUID($k)) === $k;
 
 					$ok = $ok && array_key_exists("name", $v) && array_key_exists("url", $v) && array_key_exists("time", $v);
-					$ok = $ok && is_string($v["name"]) && Inner::filterURL($v["url"]) === $v["url"] && is_integer($v["time"]);
+					$ok = $ok && is_string($v["name"]) && Inner::filterURL($v["url"]) === $v["url"] && is_int($v["time"]);
 				}
 			}
 		}
@@ -208,14 +208,14 @@ class ImExport {
 		if($ok){
 			$macs = array_filter(
 				$content["macs"],
-				fn($v, $k) => Helper::checkValue( $k, Id::MAC_PREG ) && is_integer($v) && Id::isIdInteger($v),
+				fn($v, $k) => Helper::checkValue( $k, Id::MAC_PREG ) && is_int($v) && Id::isIdInteger($v),
 				ARRAY_FILTER_USE_BOTH
 			);
 			$ok = $ok && count($macs) === count($content["macs"]);
 
 			$codes = array_filter(
 				$content["codes"],
-				fn($v, $k) => Helper::checkValue( $k, Id::CODE_PREG ) && is_integer($v) && Id::isIdInteger($v),
+				fn($v, $k) => Helper::checkValue( $k, Id::CODE_PREG ) && is_int($v) && Id::isIdInteger($v),
 				ARRAY_FILTER_USE_BOTH
 			);
 			$ok = $ok && count($codes) === count($content["codes"]);
@@ -233,7 +233,7 @@ class ImExport {
 			if(array_key_exists("rids", $content)){
 				$rids = array_filter(
 					$content["rids"],
-					fn($v, $k) => Helper::checkValue( $k, Id::RID_PREG ) && is_integer($v) && Id::isIdInteger($v),
+					fn($v, $k) => Helper::checkValue( $k, Id::RID_PREG ) && is_int($v) && Id::isIdInteger($v),
 					ARRAY_FILTER_USE_BOTH
 				);
 				$ok = $ok && count($rids) === count($content["rids"]);
