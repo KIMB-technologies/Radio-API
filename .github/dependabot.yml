@@ -1,0 +1,27 @@
+# GitHub reads this file from the default branch (master) only, so it must be there; target-branch sends the pull
+# requests to the Go branch, where .github/workflows/test.yml checks them.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    target-branch: ng-golang
+    schedule:
+      interval: weekly
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ng-golang
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: ng-golang
+    schedule:
+      interval: monthly

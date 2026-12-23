@@ -3,7 +3,7 @@ name: Docker Image Push (for tags and on base image update)
 on:
   push:
     tags:
-      - '*'
+      - 'v[1-3].*'
   schedule:
     - cron: "15 4 */3 * *"
 
