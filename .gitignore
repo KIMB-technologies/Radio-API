@@ -1,6 +1,8 @@
+# PHP branch related (PHP dev)
 /php/data/*.log
 /php/data/cache
 
+# PHP branch related (Docker dev)
 /data/
 /media/
 /redis/
