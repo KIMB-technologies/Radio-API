@@ -60,14 +60,10 @@ jobs:
         run: sh scripts/build.sh
 
       - name: Build the Docker images and run their healthcheck
-        env:
-          ALLOWED_DOMAIN: all
-          ADMIN_USER: admin 
-          ADMIN_PW: testtest
         run: |
           for variant in full minimal; do
             docker build --build-arg VARIANT="$variant" --tag "radio-api:$variant" .
-            docker run --detach --name "$variant" "radio-api:$variant"
+            docker run -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=testtest --detach --name "$variant" "radio-api:$variant"
             healthy=""
             for _ in $(seq 10); do
               if docker exec "$variant" /radio-api healthz; then
