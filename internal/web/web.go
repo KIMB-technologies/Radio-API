@@ -48,6 +48,8 @@ type pageData struct {
 	ImageCache    bool
 	FooterHTML    template.HTML
 	Build         buildinfo.Info
+	// BuildType is full or minimal. The minimal build cannot turn the logo cache on.
+	BuildType string
 	// RadioID is the radio of the edit page; empty on other pages.
 	RadioID string
 }
@@ -117,7 +119,7 @@ func (h *handler) page(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		lang := h.language(w, r)
 		msgs := h.bundle.Messages(lang)
-		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister, ImageCache: h.imageCache, FooterHTML: h.footerHTML, Build: buildinfo.Current(), RadioID: r.PathValue("id")}
+		data := pageData{Lang: lang, Page: name, Title: msgs[name+".title"], T: msgs, AllowRegister: h.allowRegister, ImageCache: h.imageCache, FooterHTML: h.footerHTML, Build: buildinfo.Current(), BuildType: buildinfo.Type, RadioID: r.PathValue("id")}
 
 		var buf bytes.Buffer
 		if err := h.pages[name].ExecuteTemplate(&buf, "layout", data); err != nil {

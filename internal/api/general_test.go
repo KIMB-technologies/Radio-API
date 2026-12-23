@@ -26,7 +26,7 @@ func TestVersionNeedsNoLogin(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		t.Fatalf("decode %q: %v", rec.Body.String(), err)
 	}
-	for _, key := range []string{"version", "latest", "checked", "update_available", "development"} {
+	for _, key := range []string{"version", "build", "latest", "checked", "update_available", "development"} {
 		if _, ok := raw[key]; !ok {
 			t.Errorf("key %q missing in %s", key, rec.Body.String())
 		}
@@ -43,6 +43,13 @@ func TestVersionNeedsNoLogin(t *testing.T) {
 	got := decode[Version](t, rec)
 	if got.Version != info.Version || got.Development != info.Development {
 		t.Errorf("version = %+v, want version %q development %v", got, info.Version, info.Development)
+	}
+	want := Minimal
+	if images.Available {
+		want = Full
+	}
+	if got.Build != want {
+		t.Errorf("build = %q, want %q", got.Build, want)
 	}
 	if info.Version == "" {
 		t.Error("the build has no version")

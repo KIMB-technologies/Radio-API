@@ -630,3 +630,9 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Help texts: taken from the PHP GUI and changed where this app differs (a Nextcloud station is one shuffled stream and not an M3U playlist, favorites are a flag of a category and not a name, the logo cache also serves logos to radios without SSL).
 - Fixed: deleting a radio on the admin page called `DELETE /api/admin/radios/{id}`, which does not exist. `TestAPICallsAreInSpec` now checks every call of the scripts against the spec. The admin form of a radio required a MAC and an RID, so a radio with only one of them could not be saved.
 - Checked in headless Chrome against a scratch database, both languages: all forms and dialogs, tabs, the preview order, a phone width. Radio-Browser and the update message were checked with stubbed answers.
+
+## Build type in the version (after step 15)
+
+- `GET /api/version` has `build` (`full` or `minimal`), and `/app/` shows it in the footer and in the version section of the admin page (owner's request).
+- Why: the admin page of the minimal build advised to turn the logo cache on with `IMAGE_CACHE`, which that build ignores. It now says that the minimal build has no logo cache.
+- Tests: `TestVersionNeedsNoLogin` and `TestBuildType`, each in both builds.

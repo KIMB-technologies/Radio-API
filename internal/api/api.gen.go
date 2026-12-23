@@ -210,6 +210,24 @@ func (e RadioStationType) Valid() bool {
 	}
 }
 
+// Defines values for VersionBuild.
+const (
+	Full    VersionBuild = "full"
+	Minimal VersionBuild = "minimal"
+)
+
+// Valid indicates whether the value is a known member of the VersionBuild enum.
+func (e VersionBuild) Valid() bool {
+	switch e {
+	case Full:
+		return true
+	case Minimal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TypeFilter.
 const (
 	TypeFilterPodcast TypeFilter = "podcast"
@@ -668,6 +686,9 @@ type Username = string
 
 // Version defines model for Version.
 type Version struct {
+	// Build The type of the build. minimal has no image processing (no logo cache) and no Swagger UI
+	Build VersionBuild `json:"build"`
+
 	// Checked When the newest release was checked (null until the update check exists)
 	Checked *time.Time `json:"checked"`
 
@@ -685,6 +706,9 @@ type Version struct {
 	// Example: v3.0.2
 	Version string `json:"version"`
 }
+
+// VersionBuild The type of the build. minimal has no image processing (no logo cache) and no Swagger UI
+type VersionBuild string
 
 // By defines model for By.
 type By = string
@@ -1176,7 +1200,7 @@ type ServerInterface interface {
 	// ListUserTokens List the login tokens of a user that have not expired
 	// (GET /api/users/{id}/tokens)
 	ListUserTokens(w http.ResponseWriter, r *http.Request, id Id)
-	// GetVersion Get the version of the app
+	// GetVersion Get the version and the build type of the app
 	// (GET /api/version)
 	GetVersion(w http.ResponseWriter, r *http.Request)
 }

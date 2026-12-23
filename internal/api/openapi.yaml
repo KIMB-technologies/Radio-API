@@ -32,7 +32,7 @@ paths:
       operationId: getVersion
       tags:
         - general
-      summary: Get the version of the app
+      summary: Get the version and the build type of the app
       description: |
         The version is the first line of the VERSION file of the build that is not empty and not a comment.
         `development` is false only for a release version of the form vX.Y.Z. `latest` (the newest release) and
@@ -1716,12 +1716,16 @@ components:
   schemas:
     Version:
       type: object
-      required: [version, latest, checked, update_available, development]
+      required: [version, build, latest, checked, update_available, development]
       properties:
         version:
           type: string
           example: v3.0.2
           description: The version of the build, e.g. v3.0.2, or the development name from the VERSION file
+        build:
+          type: string
+          enum: [full, minimal]
+          description: The type of the build. minimal has no image processing (no logo cache) and no Swagger UI
         latest:
           type: string
           nullable: true

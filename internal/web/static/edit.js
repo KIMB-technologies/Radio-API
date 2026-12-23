@@ -20,7 +20,7 @@ function row(name, badges, lines, buttons) {
 	return el('li', {},
 		el('div', { class: 'row-text' },
 			el('div', {}, el('strong', { text: name }), ...badges.flatMap((node) => [' ', node])),
-			...lines.filter(Boolean).map((text) => el('div', { class: 'hint', text }))),
+			...lines.filter(Boolean).map((text) => el('div', { class: 'hint clamp', text }))),
 		el('div', { class: 'buttons' }, ...buttons));
 }
 

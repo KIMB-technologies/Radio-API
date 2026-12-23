@@ -79,6 +79,8 @@
 			{{if .ImageCache}}
 			<p>{{.Tr "admin.images.hint"}}</p>
 			<p><button type="button" id="clear-images">{{.Tr "button.clear_images"}}</button></p>
+			{{else if eq .BuildType "minimal"}}
+			<p>{{.Tr "admin.images.minimal"}}</p>
 			{{else}}
 			<p>{{.Tr "admin.images.off"}}</p>
 			{{end}}

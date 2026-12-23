@@ -293,6 +293,24 @@ func TestAPICallsAreInSpec(t *testing.T) {
 	}
 }
 
+// TestBuildType: every page names the build type in the footer, and the admin page of the minimal build does
+// not advise IMAGE_CACHE, which that build ignores.
+func TestBuildType(t *testing.T) {
+	body := get(t, newHandler(t, false), "/app/admin", nil).Body.String()
+	if want := buildinfo.Current().Version + " (" + buildinfo.Type + " build)"; !strings.Contains(body, want) &&
+		!strings.Contains(body, buildinfo.Current().Version+"</a> ("+buildinfo.Type+" build)") {
+		t.Errorf("the footer has no %q", want)
+	}
+	// The texts are also in the page as JSON for the scripts, so only the paragraph counts.
+	want, not := "<p>The logo cache is off", "<p>This is the minimal build"
+	if buildinfo.Type == "minimal" {
+		want, not = not, want
+	}
+	if !strings.Contains(body, want) || strings.Contains(body, not) {
+		t.Errorf("the logo cache section should have %q and not %q", want, not)
+	}
+}
+
 func TestFooter(t *testing.T) {
 	const custom = `<a href="https://example.org/imprint">Imprint &amp; more</a>`
 	h, err := New(Options{FooterHTML: custom})

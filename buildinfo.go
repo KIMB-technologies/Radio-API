@@ -1,4 +1,4 @@
-// Package buildinfo holds the version of this build. The VERSION file of the repo is embedded, so every
+// Package buildinfo holds the version and the type (full or minimal) of this build. The VERSION file of the repo is embedded, so every
 // build (go build, go test, scripts/build.sh) knows its version without extra flags.
 package buildinfo
 

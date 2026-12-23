@@ -30,6 +30,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 14b. [x] Swagger UI is part of the full build only; `/api/` of the minimal build links to the three specs. See [History.md](History.md).
 
 15. [x] Web interface polish: tabs, dialogs, a new edit page, the help texts of the PHP app, forms for all API routes of step 13 and 14, a footer with `FOOTER_HTML`, and the update message (view and API field only). See [History.md](History.md).
+15a. [x] Build type (`full` or `minimal`) in `/api/version`, the footer and the admin page. See [History.md](History.md).
 
 ## Open
 

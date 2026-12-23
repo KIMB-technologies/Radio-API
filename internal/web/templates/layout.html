@@ -29,7 +29,7 @@
 	<footer>
 		<a href="/api/" target="_blank">{{.Tr "footer.api"}} &nearr;</a>
 		<a href="https://github.com/KIMB-technologies/Radio-API" target="_blank" rel="noopener">GitHub &nearr;</a>
-		<span>{{.Tr "footer.version"}}: {{if .Build.Development}}{{.Build.Version}}{{else}}<a href="https://github.com/KIMB-technologies/Radio-API/releases/tag/{{.Build.Version}}" target="_blank" rel="noopener">{{.Build.Version}}</a>{{end}}</span>
+		<span>{{.Tr "footer.version"}}: {{if .Build.Development}}{{.Build.Version}}{{else}}<a href="https://github.com/KIMB-technologies/Radio-API/releases/tag/{{.Build.Version}}" target="_blank" rel="noopener">{{.Build.Version}}</a>{{end}} ({{.Tr (print "build." .BuildType)}})</span>
 		{{if .FooterHTML}}<span id="footer-custom">{{.FooterHTML}}</span>{{end}}
 	</footer>
 	<dialog id="ask" aria-labelledby="ask-text">

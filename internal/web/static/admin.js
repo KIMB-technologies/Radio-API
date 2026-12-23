@@ -156,6 +156,7 @@ async function loadVersion() {
 	const version = await api('GET', '/version');
 	$('#version').replaceChildren(...facts([
 		[t('admin.version.current'), version.version + (version.development ? ` (${t('admin.version.development')})` : '')],
+		[t('admin.version.build'), t(`build.${version.build}`)],
 		[t('admin.version.update'), version.update_available ? `${t('update.available')} ${version.latest ?? ''}` : t('admin.version.none')],
 		[t('admin.version.checked'), version.checked ? formatTime(version.checked) : t('admin.version.never')],
 	]));
