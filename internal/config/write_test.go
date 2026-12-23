@@ -31,7 +31,7 @@ func TestWriteDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.ListenAddr != ":8080" || cfg.LogFile != "stdout" || cfg.AllowedDomain != "all" ||
-		cfg.CacheExpire != 1200*time.Second || cfg.TrustXIPProto || !cfg.AllowRegister || cfg.ProxyLocalRange ||
+		cfg.CacheExpire != 1200*time.Second || cfg.TrustXIPProto || !cfg.AllowRegister || cfg.ProxyLocalRange || !cfg.UpdateCheck ||
 		cfg.DBFile != "radio-api.db" || cfg.TokenExpire != 2*time.Hour {
 		t.Errorf("generated defaults differ from Load defaults: %+v", cfg)
 	}
@@ -91,6 +91,7 @@ func TestINIRoundTrip(t *testing.T) {
 	want.CacheExpire = 20 * time.Minute
 	want.TokenExpire = 90 * time.Minute
 	want.TrustXIPProto = true
+	want.UpdateCheck = false
 	want.ListenAddrTLS = ":8443"
 	want.CertFile = "/etc/radio-api/cert.pem"
 	want.KeyFile = "/etc/radio-api/key.pem"

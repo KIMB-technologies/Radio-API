@@ -20,7 +20,6 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 11. [x] Own streams: `STREAM_JSON` names a JSON list of audio URLs, shared by all radios, with the IDs 1 to 999; live entries are stations, the others episodes without a number. The PHP app keeps its IDs (2000 to 2999). See [Architecture.md](Architecture.md#own-streams) and [History.md](History.md).
 	- Open: a radio with a list that mixes live and not live entries (the known issue in `legacy/Setup.md`) is not tried on a real radio. The XML answers match the PHP app in the pages checked. The JSON radio pages were checked on the Go side only.
 11a. [x] Version and health: `/api/version` (from the embedded `VERSION` file), `/api/healthz` (database and, with `IMAGE_CACHE` on, the cache directory; 200 or 503) and `radio-api healthz` for the Docker healthcheck. See [Architecture.md](Architecture.md#version-and-health) and [History.md](History.md).
-	- Open: the update check, which fills `latest`, `checked` and `update_available`, is not built (step 16).
 	- Open: `/api/healthz` from a loopback address skips `ALLOWED_DOMAIN`, so the local healthcheck works. This departs from "the filter applies to all web requests" in AGENTS.md; confirm or change it.
 
 12. [x] Testing approaches: the radio emulator for the XML and JSON radio (`cmd/radio-emulator/`, terminal view, checks, scripts, tests against the Radio-API) and the routes as `/xml/...` and `/frontiersmart/...`. Both real radios work (the owner's report). Windows is not checked. See [Radio-Routes.md](Radio-Routes.md) and [History.md](History.md).
@@ -34,15 +33,14 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 ## Open
 
-16. [ ] Release preparation
-	- Update `README.md` and `VERSION` for the new version
-	- Docker image and CI workflow in `.github`
-	- Do GitHub tags with v.0.x.x-alpha etc.?
-	- We will need a way to have the version of the running build; bundle VERSION? (Done in step 11a: `VERSION` is embedded, and `/api/version` shows it)
-	- Update check: look on GitHub whether a newer release exists and fill `latest`, `checked` and `update_available` of `GET /api/version` (now null, null and false). The message in `/app/` is there (step 15, admins only). Needs the release tags of this step
-		- How often to check (every three days?). Cache the result in memory: the first check after a day of running, so frequent restarts do not cause many requests. A config key turns it off, so the server does not contact GitHub
-		- Make sure this does not break the update check of the older PHP version, which uses the GitHub tags
-	- Done: a real JSON radio connects to the HTTPS listener (`LISTEN_ADDR_TLS`) with Go's default cipher suites, reported by the user. So RSA key exchange is not offered: a radio whose TLS stack needs it does not connect (a security trade-off, not taken). The radio does not check certificates (`legacy/docs/MajorityAPI.md`), so the self-signed certificate is accepted.
+16. [ ] Release preparation. Built: the update check (`UPDATE_CHECK`), the Docker image, the workflows for tests and releases, the Dependabot config and the issue templates. See [History.md](History.md).
+	- Open: the first release (set `VERSION`, tag it, see [Development.md](Development.md#release)). The workflows and the Docker image have not run yet.
+	- Open, on the branch `master` (the PHP version):
+		- Copy `.github/dependabot.yml` and `.github/ISSUE_TEMPLATE` from `ng-golang`; GitHub reads both only from the default branch
+		- Limit the tags in `docker-build.yml` to `v[1-3].*`
+		- Name both versions in `Readme.md`, with links
+		- Security: a filter for local addresses in the proxy, and a flag that turns off the setup of new radios
+		- The update check of the PHP version needs no change (see [History.md](History.md))
 
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server

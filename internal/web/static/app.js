@@ -13,7 +13,9 @@ const pages = {
 async function showUpdate() {
 	const version = await api('GET', '/version');
 	if (!version.update_available) return;
-	$('#update-version').textContent = version.latest ?? '';
+	$('#update-version').textContent = version.latest;
+	// Not releases/latest: that is a release of the PHP version.
+	$('#update-link').href = `https://github.com/KIMB-technologies/Radio-API/releases/tag/${encodeURIComponent(version.latest)}`;
 	$('#update').hidden = false;
 }
 

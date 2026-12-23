@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
 	"kimb-technologies.eu/radio-api/internal/config"
@@ -28,6 +29,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/server"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/update"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 	"kimb-technologies.eu/radio-api/internal/web"
 )
@@ -140,10 +142,15 @@ func run(cfgPath string) error {
 		Streams:     streams,
 		CacheExpire: cfg.CacheExpire,
 	})
+	var updates *update.Checker
+	if cfg.UpdateCheck {
+		updates = update.New(client, update.ReleasesURL, buildinfo.Current().Version)
+	}
 	jsonAPI := api.New(st, svc, api.Options{
 		TokenExpire:   cfg.TokenExpire,
 		AllowRegister: cfg.AllowRegister,
 		Texts:         texts,
+		Updates:       updates,
 		RadioSpecs: map[string][]byte{
 			"radio-xml.yaml":  xmlapi.Spec,
 			"radio-json.yaml": jsonapi.Spec,
@@ -180,6 +187,9 @@ func run(cfgPath string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go removeUnusedRadios(ctx, st)
+	if updates != nil {
+		go updates.Run(ctx)
+	}
 
 	// One result per server; each server returns exactly once, after its Serve call ends.
 	serveErr := make(chan error, len(endpoints))

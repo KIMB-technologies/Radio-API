@@ -1729,15 +1729,15 @@ components:
         latest:
           type: string
           nullable: true
-          description: The newest release (null until the update check exists)
+          description: The newest release of the Go version (null before the first check, a day after the start, and with UPDATE_CHECK off)
         checked:
           type: string
           format: date-time
           nullable: true
-          description: When the newest release was checked (null until the update check exists)
+          description: When the newest release was checked (null before the first check and with UPDATE_CHECK off)
         update_available:
           type: boolean
-          description: True if latest is newer than version (always false until the update check exists)
+          description: True if latest is newer than version (always false for a development build)
         development:
           type: boolean
           description: True unless the version is a release of the form vX.Y.Z

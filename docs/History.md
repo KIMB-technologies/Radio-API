@@ -151,7 +151,7 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
 - The radio links need no change: `textFor` already takes the scheme from the request (`r.TLS`, or `X-Forwarded-Proto` behind a trusted proxy). It has a test now for the four cases.
 - Checks: unit tests for the config (defaults, quoted values from the INI, environment, rejected combinations), the certificate (RSA 2048, SANs, a new serial each time, no files written), file pairs (loading, missing files), a real TLS handshake, and the scheme of the links. `gofmt`, `go vet ./...` and `go test -count=1 ./...` pass.
 - Live check against a scratch build with both listeners: HTTP and HTTPS answer at the same time; the XML start page over HTTPS links to `https://127.0.0.1:18443/...`, over HTTP to `http://...`; the self-signed certificate changes on restart; SIGINT gives one "shutting down" and exit 0 with no listener left; `off` binds no HTTPS port; a missing certificate file and a taken HTTPS port both stop the start before HTTP is bound; `LISTEN_ADDR_TLS = 8443` (no colon) and a port equal to `LISTEN_ADDR` are refused; a PEM pair is served with its fingerprint.
-- Open, answered later: with TLS 1.2 and `TLS_RSA_WITH_AES_128_CBC_SHA` the handshake fails with `openssl s_client`. A real JSON radio connects with Go's default suites, so RSA key exchange is not offered; see [ROADMAP.md](ROADMAP.md), step 16.
+- Open, answered later: with TLS 1.2 and `TLS_RSA_WITH_AES_128_CBC_SHA` the handshake fails with `openssl s_client`. A real JSON radio connects with Go's default suites, so RSA key exchange is not offered; a radio that needs it cannot connect (a security trade-off, not taken).
 
 ## Image route and logo cache (step 9)
 
@@ -636,3 +636,14 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - `GET /api/version` has `build` (`full` or `minimal`), and `/app/` shows it in the footer and in the version section of the admin page (owner's request).
 - Why: the admin page of the minimal build advised to turn the logo cache on with `IMAGE_CACHE`, which that build ignores. It now says that the minimal build has no logo cache.
 - Tests: `TestVersionNeedsNoLogin` and `TestBuildType`, each in both builds.
+
+## Release preparation (step 16)
+
+- Tags: `v0.y.z` and `v4` or higher are the Go version, `v1` to `v3` the PHP version (owner's decision). If the Go version becomes the main one, it starts at `v4.0.0`.
+- Update check: one request for the list of releases, filtered by the major version. A JSON file on GitHub Pages was considered and not built: the list of all 31 releases since 2019 is 83 KB in one request, and a second place for the version could get out of step with the releases.
+- The PHP version needs no change: it reads `releases/latest`, and the release workflow marks each v0 release as a prerelease and not as the latest one. This also covers the installed PHP versions, which a change on `master` would not reach. A `v4` release becomes the latest one on purpose.
+- The banner in `/app/` linked to `releases/latest`, which is a PHP release; it now links to the tag of the new release.
+- `docker-build.yml` was removed from `ng-golang`: it runs on every tag and would have pushed a Go tag as the PHP image `radio_api`. A tag uses the workflows of its own commit, so the PHP build on `master` is not affected.
+- The image is `scratch` with the binary and the CA certificates, for the platforms of the PHP image (linux/arm/6 was added to `scripts/build.sh`). It has no base image that needs updates, so there is no scheduled build. It runs as user 1000.
+- The release is created after the images are pushed, because the update check finds it from then on.
+- Tests: `internal/update/update_test.go` (choice of the release, comparison, failures, the schedule with a fake clock), `TestVersionUpdate`. The parsing was also run on the real list of releases, which has no Go release yet. The workflows were checked with `actionlint` only; the Docker image was not built, since no Docker was running.

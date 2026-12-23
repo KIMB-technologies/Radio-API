@@ -111,13 +111,35 @@ To compare the Go app with the PHP app request by request, see [Legacy-Compariso
 sh scripts/build.sh
 ```
 
-This writes two variants for linux/amd64, linux/arm64, linux/arm/7, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing and Swagger UI) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without them). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
+This writes two variants for linux/amd64, linux/arm64, linux/arm/7, linux/arm/6, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing and Swagger UI) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without them). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
 ```
 
+## Docker image
+
+The image packs the binaries of `dist/`, so build them first. `VARIANT` is `full` or `minimal`:
+
+```sh
+sh scripts/build.sh
+docker build --build-arg VARIANT=full -t radio-api .
+docker run --rm -p 8080:8080 radio-api
+```
+
+## Release
+
+1. Set `VERSION` to the new version, e.g. `v0.1.0`, and commit it on `ng-golang`.
+2. Tag this commit with the same version and push the branch and the tag: `git tag v0.1.0 && git push GH ng-golang v0.1.0`.
+
+`.github/workflows/release.yml` then checks that the tag is the version in `VERSION`, runs the tests (`test.yml`), builds the binaries, pushes the Docker images to `kimbtechnologies/radio_api_go` (`latest`, `0.1.0`, `latest-minimal`, `0.1.0-minimal`) and at last creates the GitHub release with the binaries and `SHA256SUMS`. It needs the repository secrets `DOCKER_USERNAME` and `DOCKER_TOKEN`.
+
+The Go version uses the tags `v0.y.z` and `v4` or higher, the PHP version (branch `master`) `v1` to `v3`. The workflow marks a `v0` release as a prerelease that is not the latest release: installed PHP versions ask GitHub for the latest release, and would otherwise no longer see their own updates. Do not change this by hand on GitHub. A release from `v4` on becomes the latest one, which tells the PHP users to move.
+
 ## Update the dependencies
+
+Dependabot opens pull requests for the Go modules, the actions and the base image of the Dockerfile against `ng-golang`, once its config is on `master` (GitHub reads it only there). Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
+
 ```sh
 # check for vulnerabilities
 govulncheck ./... 
@@ -193,10 +215,12 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
   - `internal/utils/cache/`: internal cache with expiry
   - `internal/utils/natural/`: natural (case-insensitive) sort order
   - `internal/utils/phpurl/`: PHP's `rawurlencode`, for the legacy paths
+- `internal/update/`: the update check, which reads the releases on GitHub
 - `internal/config/`: INI and environment config, and writing the default `radio-api.ini`
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage, JSON export and import
 - `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see the Radio emulator section of Architecture.md)
 - `legacy/`: PHP reference implementation and its API docs
 - `scripts/build.sh`: cross-compilation into `dist/`
+- `Dockerfile`, `.github/workflows/`: the Docker image, the tests and the release
 - `docs/`: documentation

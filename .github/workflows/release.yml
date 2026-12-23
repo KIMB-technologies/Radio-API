@@ -1,0 +1,98 @@
+name: Release (Go)
+
+# A tag of the Go version: v0.y.z, and v4 or higher. The tags v1 to v3 belong to the PHP version (branch master).
+on:
+  push:
+    tags:
+      - 'v0.*'
+      - 'v[4-9].*'
+      - 'v[1-9][0-9]+.*'
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: kimbtechnologies/radio_api_go
+  PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare the tag with the VERSION file
+        run: |
+          version="$(grep -v -e '^#' -e '^[[:space:]]*$' VERSION | head -n 1 | tr -d '[:space:]')"
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not have the form vX.Y.Z"
+            exit 1
+          fi
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but VERSION says $version"
+            exit 1
+          fi
+
+  test:
+    needs: version
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false # a release is built without files of other runs
+
+      - name: Build for all platforms
+        run: |
+          sh scripts/build.sh
+          cd dist
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
+
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+
+      # The image only copies the binary, so no emulation (QEMU) is needed for the other platforms.
+      - name: Build and push the Docker images
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          docker buildx build --platform "$PLATFORMS" --build-arg VARIANT=full \
+            --tag "$IMAGE:$version" --tag "$IMAGE:latest" --push .
+          docker buildx build --platform "$PLATFORMS" --build-arg VARIANT=minimal \
+            --tag "$IMAGE:$version-minimal" --tag "$IMAGE:latest-minimal" --push .
+
+      # Last, because the update check of the running apps finds the release.
+      # A v0 release must never become the "latest" release of the repository: the PHP version reads
+      # releases/latest for its own update check. From v4 on it shall, so PHP users are told to move.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          flags=(--latest)
+          if [[ "$GITHUB_REF_NAME" == v0.* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          Release of the **Go version** of Radio-API. The PHP version has the releases v1 to v3.
+
+          - Docker: \`$IMAGE:$version\` (full) and \`$IMAGE:$version-minimal\`
+          - Radio-API Binaries: \`radio-api-full-…\` or \`radio-api-minimal-…\` (without image processing and Swagger UI) for different platforms; checksums in \`SHA256SUMS\`
+          - Radio Emulators: \`radio-emulator-...`\ for common desktop setups
+          - Setup: [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Radio-API Go $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"

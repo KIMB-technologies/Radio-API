@@ -1,7 +1,7 @@
 > [!NOTE]
-> This branch of the repository contains a rewrite of Radio-API in go. The idea is to provide a single binary
+> This branch of the repository contains a rewrite of Radio-API in Go. The idea is to provide a single binary
 > for all platforms with low resource requirements.
-> This code is to a large extend created by an LLM and made to comply with the older PHP implementation, in a much more modern way.
+> This code is to a large extend created by an LLM and made to follow all the Radios' requirements like the older PHP implementation.
 > At the moment there is not plan to drop the PHP version! 
 
 # Radio-API (NG)
@@ -9,15 +9,51 @@
 > Silicon Frontier, Frontier Silicon, or Frontier Nuvola (Smart) Internet Radio alternative API
 
 see https://github.com/kimbtech/WiFi-RadioAPI for information about the (XML) API used by the radios  
-see https://hub.docker.com/r/kimbtechnologies/radio_api for the Docker Image
+see https://hub.docker.com/r/kimbtechnologies/radio_api_go for the Docker image of this version (the PHP version is at https://hub.docker.com/r/kimbtechnologies/radio_api)
 
-&rarr; Always use the main version for setting up Radio-API: [here](https://github.com/KIMB-technologies/Radio-API)!
+> [!IMPORTANT]
+> Which version to choose:
+> - Modern interface and modern tech stack, not really a problem if things break &rarr; [Go](#install) 
+> - Dated interface and classic tech stack, should work and be well tested &rarr; [PHP](https://github.com/KIMB-technologies/Radio-API) 
 
 One binary with a SQLite database. It serves:
 
 - the **Radio-API** for the radios (XML and JSON), with the same answers as the PHP version, on new paths (see [differences](#differences-from-the-php-version)),
 - a **JSON API** at `/api/`, with an OpenAPI spec and Swagger UI,
 - a **Web UI** at `/app/` for users and admins, in German and English.
+
+## Install
+
+The Go version has the releases `v0.y.z` (alpha), and later `v4` and higher; `v1` to `v3` are the PHP version. Each release has:
+
+- binaries for Linux (amd64, arm64, armv7, armv6), macOS (arm64) and Windows (amd64) on the [releases page](https://github.com/KIMB-technologies/Radio-API/releases), with their checksums in `SHA256SUMS`,
+- Docker images for Linux, `kimbtechnologies/radio_api_go`, with the tags `latest` and `0.y.z` for the full build, `latest-minimal` and `0.y.z-minimal` for the minimal build.
+
+### Docker
+
+```yaml
+services:
+  app:
+    image: kimbtechnologies/radio_api_go:latest
+    container_name: radio_api
+    restart: unless-stopped
+    ports:
+      - "80:80" # the radios connect via standard HTTP on port 80
+      - "443:443" # the JSON radios need HTTPS, on standard port 443
+    volumes:
+      - ./data/:/data/ # database and logo cache
+    environment:
+      - ALLOWED_DOMAIN= # who may use the server, see Configuration below
+	# - LISTEN_ADDR_TLS=off # disable TLS, if only used with XML radio or reverse proxy handles TLS
+	- TRUST_X_IP_PROTO=false # trust X-Real-IP headers, use with reverse proxy
+	- ADMIN_USER=admin # the initial admin use, remove later, credentials in database
+      - ADMIN_PW=secret # the initial admin use, remove later, credentials in database
+	- ALLOW_REGISTER=true 
+	# - UPDATE_CHECK=false # enable update checks and notifications 
+
+```
+
+The app runs as the user 1000 in the container, so the directory must belong to it: `mkdir data && sudo chown 1000:1000 data`. Instead of the environment, you can use a config file: the Docker image sets environment, the app does not write `/data/radio-api.ini` on the first start (see below) within Docker. The image has a healthcheck.
 
 ## Build and run
 
@@ -64,6 +100,7 @@ go run ./cmd/radio-api -config config.ini
 | `TOKEN_EXPIRE` | `2h` | lifetime of a login token (Go duration) |
 | `TRUST_X_IP_PROTO` | `false` | set `true` only behind a reverse proxy: the client IP is then read from `X-Real-IP` and the scheme from `X-Forwarded-Proto`. With `false`, both headers are ignored |
 | `PROXY_LOCAL_RANGE` | `false` | `true` allows the URLs set in the app (streams, podcast feeds, Nextcloud shares, logos, Radio-Browser) to be fetched from local addresses (private, loopback, link-local and reserved ranges, such as carrier-grade NAT `100.64.0.0/10`). `STREAM_JSON` is not affected |
+| `UPDATE_CHECK` | `true` | look on GitHub whether a newer release exists, a day after the start and then every three days, and tell the admins in `/app/`. `false` sends no request to GitHub |
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 | `IMAGE_CACHE` | `off` | `off`, or a directory for the logo cache (full build only). With a directory, each logo is downloaded once, converted to a 256×256 PNG and kept there, for all radios and users. Clear it in the admin view. Use an absolute path |
 | `STREAM_JSON` | `off` | `off`, or the URL of a JSON list of own streams (audio URLs), shared by all radios. See [Own streams](#own-streams) |

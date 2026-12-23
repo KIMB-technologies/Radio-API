@@ -13,6 +13,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/update"
 	"kimb-technologies.eu/radio-api/internal/utils/auth"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
@@ -34,6 +35,7 @@ type testOptions struct {
 	Texts           *i18n.Bundle
 	ImageCache      *images.Cache
 	OwnStreams      string // the URL of the own streams list (STREAM_JSON), empty for off
+	Updates         *update.Checker
 }
 
 // newTestServer returns the JSON API on st with a clock that now reports.
@@ -59,5 +61,6 @@ func newTestServer(st *store.Store, o testOptions, now func() time.Time) http.Ha
 		AllowRegister: o.AllowRegister,
 		RadioSpecs:    o.RadioSpecs,
 		Texts:         o.Texts,
+		Updates:       o.Updates,
 	}, now)
 }

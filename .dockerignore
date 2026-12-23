@@ -1,0 +1,3 @@
+# The image only needs the Linux binaries.
+*
+!dist/radio-api-*-linux-*

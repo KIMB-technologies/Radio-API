@@ -37,6 +37,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 	- `Legacy-Comparison.md`: how to compare the Go app with the PHP app
 	- `Radio-Routes.md`: the paths of the XML and JSON radios as built, what the radios decide themselves, and the decisions and open checks with real radios
 	- `Code-Rules.md`: rules for changing the code (tests that must stay green, layers, radio output, data access, untrusted input, specs, docs)
+- `Dockerfile`, `.dockerignore`: the Docker image, which packs a binary from `dist/`
 - `VERSION`: The version of the build (embedded by `buildinfo.go`, shown at `/api/version`); also used by the CI in `.github`
 
 ## Coding rules
@@ -59,6 +60,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - `LOG_FILE` (default `stdout`): request log, a file path, `stdout` or `stderr`
 - `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache
 - `IMAGE_CACHE` (default `off`): `off`, or a directory for the logo cache. With a directory, logos are downloaded once, converted to 256x256 PNG and served by `/api/radios/{id}/utils/image/{imageId}`; with `off`, logos stay the outside URLs (empty ones get the default image through the same route). Full build only: the minimal build (tag `minimal`) has no image processing and ignores the directory with a warning
+- `UPDATE_CHECK` (default `true`): looks on GitHub for a newer release of the Go version, first a day after the start, then every three days (`internal/update`). `false` turns it off
 - `FOOTER_HTML` (default empty): HTML added as it is to the footer of `/app/`, one value for all languages. In the INI file it is written between backticks
 - Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, SameSite=Strict cookie (not Secure, so it also works over plain HTTP) instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump. `POST /api/login?expire=<duration>` sets a longer or shorter lifetime (at most a year, `8760h`), for tools that manage users. `GET /api/users/{id}/tokens` lists the unexpired tokens of a user (its own or, for admins, anyone's) as `created_at` and `expires_at` only (tag `app`)
 - Provide the following services via HTTP:
@@ -91,5 +93,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - Keep docs/Architecture.md and the other design notes in docs/ current with the code
 
 ## Deploy and CI
-- The docker build and other .github files will be updated later.
+- Versions: the Go version has the tags `v0.y.z` and `v4` or higher, the PHP version (branch `master`) `v1` to `v3`. A `v0` release must never become the "latest" release on GitHub, because the PHP version reads `releases/latest` for its update check
+- `.github/workflows/test.yml` runs on pull requests and pushes to `ng-golang`, `release.yml` on the tags of the Go version. See docs/Development.md, Release
+- `.github/dependabot.yml` and `.github/ISSUE_TEMPLATE` only work on the default branch (`master`); the copies here are the source for it
 - Do not push to git or tag any commits!

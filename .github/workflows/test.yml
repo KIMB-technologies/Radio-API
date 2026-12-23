@@ -1,0 +1,82 @@
+name: Test (Go)
+
+# On pull requests and pushes to the Go branch; release.yml calls it before it builds a release.
+on:
+  pull_request:
+    branches: [ng-golang]
+  push:
+    branches: [ng-golang]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Check the format
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then
+            echo "Run gofmt on:"
+            echo "$files"
+            exit 1
+          fi
+      - name: Check go.mod and go.sum
+        run: go mod tidy -diff
+      - name: Check the generated code
+        run: |
+          go generate ./...
+          git diff --exit-code
+
+      - name: Vet and test the full build
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+      - name: Vet and test the minimal build
+        run: |
+          go vet -tags minimal ./...
+          go test -count=1 -tags minimal ./...
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build for all platforms
+        run: sh scripts/build.sh
+
+      - name: Build the Docker images and run their healthcheck
+        env:
+          ALLOWED_DOMAIN: all
+          ADMIN_USER: admin 
+          ADMIN_PW: testtest
+        run: |
+          for variant in full minimal; do
+            docker build --build-arg VARIANT="$variant" --tag "radio-api:$variant" .
+            docker run --detach --name "$variant" "radio-api:$variant"
+            healthy=""
+            for _ in $(seq 10); do
+              if docker exec "$variant" /radio-api healthz; then
+                healthy=yes
+                break
+              fi
+              sleep 1
+            done
+            docker logs "$variant" 2>&1
+            docker rm --force "$variant"
+            [ -n "$healthy" ]
+          done

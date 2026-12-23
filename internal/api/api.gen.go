@@ -689,16 +689,16 @@ type Version struct {
 	// Build The type of the build. minimal has no image processing (no logo cache) and no Swagger UI
 	Build VersionBuild `json:"build"`
 
-	// Checked When the newest release was checked (null until the update check exists)
+	// Checked When the newest release was checked (null before the first check and with UPDATE_CHECK off)
 	Checked *time.Time `json:"checked"`
 
 	// Development True unless the version is a release of the form vX.Y.Z
 	Development bool `json:"development"`
 
-	// Latest The newest release (null until the update check exists)
+	// Latest The newest release of the Go version (null before the first check, a day after the start, and with UPDATE_CHECK off)
 	Latest *string `json:"latest"`
 
-	// UpdateAvailable True if latest is newer than version (always false until the update check exists)
+	// UpdateAvailable True if latest is newer than version (always false for a development build)
 	UpdateAvailable bool `json:"update_available"`
 
 	// Version The version of the build, e.g. v3.0.2, or the development name from the VERSION file

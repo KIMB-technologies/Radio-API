@@ -13,6 +13,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/update"
 	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
 
@@ -32,6 +33,8 @@ type Options struct {
 	RadioSpecs map[string][]byte
 	// Texts are the messages of the responses, by language (the names of the directories are translated).
 	Texts *i18n.Bundle
+	// Updates knows the newest release for /api/version; nil if the update check is off.
+	Updates *update.Checker
 }
 
 // Server implements ServerInterface. The logic is in the service; the server authenticates, parses
@@ -43,6 +46,7 @@ type Server struct {
 	allowRegister bool
 	now           func() time.Time
 	texts         *i18n.Bundle
+	updates       *update.Checker
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
@@ -60,6 +64,7 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 		allowRegister: opts.AllowRegister,
 		now:           now,
 		texts:         opts.Texts,
+		updates:       opts.Updates,
 	}
 
 	mux := http.NewServeMux()

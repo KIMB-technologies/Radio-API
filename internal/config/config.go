@@ -26,6 +26,7 @@ type Config struct {
 	TrustXIPProto   bool
 	AllowRegister   bool
 	ProxyLocalRange bool
+	UpdateCheck     bool   // look on GitHub for a newer release
 	ImageCache      string // "off", or the directory of the logo cache
 	StreamJSON      string // "off", or the URL of the JSON list of own streams (IDs 1 to 999)
 	DBFile          string
@@ -41,7 +42,7 @@ const TLSOff = "off"
 // StreamJSONOff is the STREAM_JSON value that turns the own streams off.
 const StreamJSONOff = "off"
 
-// ImageCacheOff is the IMAGE_CACHE value that turns the own streams off.
+// ImageCacheOff is the IMAGE_CACHE value that turns the logo cache off.
 const ImageCacheOff = "off"
 
 // SelfSigned is the CERT_FILE and KEY_FILE value that makes the app generate its own certificate in memory.
@@ -61,6 +62,7 @@ func Defaults() Config {
 		TrustXIPProto:   false,
 		AllowRegister:   true,
 		ProxyLocalRange: false,
+		UpdateCheck:     true,
 		ImageCache:      "off",
 		StreamJSON:      StreamJSONOff,
 		DBFile:          "radio-api.db",
@@ -140,6 +142,9 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	if cfg.ProxyLocalRange, err = boolean("PROXY_LOCAL_RANGE", def.ProxyLocalRange); err != nil {
+		return Config{}, err
+	}
+	if cfg.UpdateCheck, err = boolean("UPDATE_CHECK", def.UpdateCheck); err != nil {
 		return Config{}, err
 	}
 	if cfg.TokenExpire, err = duration("TOKEN_EXPIRE", def.TokenExpire); err != nil {

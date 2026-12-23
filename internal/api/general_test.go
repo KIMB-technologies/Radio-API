@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,11 +14,12 @@ import (
 
 	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/update"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // TestVersionNeedsNoLogin checks the shape of GET /api/version: every key is there, latest and checked are
-// null (no update check yet), and development and version come from the build.
+// null (no update check), and development and version come from the build.
 func TestVersionNeedsNoLogin(t *testing.T) {
 	f := newFixture(t)
 	rec := f.do("GET", "/api/version", "", nil)
@@ -56,6 +59,24 @@ func TestVersionNeedsNoLogin(t *testing.T) {
 	}
 	if !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
 		t.Errorf("Content-Type = %q", rec.Header().Get("Content-Type"))
+	}
+}
+
+// TestVersionUpdate: the result of the update check is in the answer.
+func TestVersionUpdate(t *testing.T) {
+	releases := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `[{"tag_name":"v3.0.2"},{"tag_name":"v0.2.0","prerelease":true}]`)
+	}))
+	defer releases.Close()
+	updates := update.New(outbound.NewClient(true), releases.URL, "v0.1.0")
+	if err := updates.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t)
+	f.h = newTestServer(f.st, testOptions{Updates: updates}, func() time.Time { return f.now })
+	got := decode[Version](t, f.do("GET", "/api/version", "", nil))
+	if got.Latest == nil || *got.Latest != "v0.2.0" || got.Checked == nil || !got.UpdateAvailable {
+		t.Errorf("version = %+v, want latest v0.2.0, checked and update_available", got)
 	}
 }
 
