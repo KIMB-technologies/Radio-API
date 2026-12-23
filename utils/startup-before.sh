@@ -3,9 +3,9 @@
 
 # migrations (currently none)
 
-# 	create default data dir, if does not exist
+# 	create default data dir, if does not exist (never overwrite existing files)
 if [ ! -f /php-code/data/radios_1.json ]; then 
-	mv /data-dir-default/* /php-code/data/ 
+	mv -n /data-dir-default/* /php-code/data/ 
 fi;
 
 # 	create default media dir, if does not exist

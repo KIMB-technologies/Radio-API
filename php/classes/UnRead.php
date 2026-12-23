@@ -16,6 +16,9 @@ defined('HAMARadio') or die('Invalid Endpoint');
  */
 class UnRead {
 
+	// internal keys, no episode urls
+	private const STARTED_KEY_PREG = '/^(\d+-)?started$/';
+
 	private Cache $redis;
 	private bool $dontRemove = false;
 
@@ -97,6 +100,9 @@ class UnRead {
 				$redis = new Cache('unread_podcasts.' . $id );
 				$reads[$id] = array();
 				foreach($redis->getAllKeysOfGroup() as $key ){
+					if( preg_match(self::STARTED_KEY_PREG, $key) === 1 ){
+						continue;
+					}
 					// redis removes ":", thus keys are "http//" instead of "https://"
 					$reads[$id][] = preg_replace('/^(https?):?(\/\/.*)$/', '$1:$2', $key);
 				}
@@ -121,6 +127,9 @@ class UnRead {
 				if( !empty($read) ){
 					$redis = new Cache('unread_podcasts.' . $id );
 					foreach( $read as $r ){
+						if( preg_match(self::STARTED_KEY_PREG, $r) === 1 ){ // included in older dumps
+							continue;
+						}
 						// update "old" key! "3001-http://..." => "http://..."
 						if( preg_match('/^\d+\-(.*)$/', $r, $matches) === 1 ){
 							$r = $matches[1];

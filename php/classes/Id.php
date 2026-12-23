@@ -179,6 +179,10 @@ class Id {
 			if($redis->arrayKeyExists($key, $val)){
 				$this->id = $redis->arrayKeyGet($key, $val); // get ID
 			}
+			else if(isset(self::getTableData()[$key][$val])){ // known in file (primary storage), but missing in cache
+				$this->loadFileIntoRedis($redis);
+				$this->id = $redis->arrayKeyGet($key, $val);
+			}
 			else{
 				if($type === self::CODE){
 					throw new Exception('Unknown Code, use Radio with Mac/ Rid to create!');

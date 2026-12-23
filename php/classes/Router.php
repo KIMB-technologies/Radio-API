@@ -202,6 +202,10 @@ class Router {
 		);
 
 		$pd = PodcastLoader::getPodcastDataById( $id, $this->data );
+		if( empty($pd) ){
+			$this->out->addDir( 'No item found for this ID!', Config::RADIO_DOMAIN . '?go=initial');
+			return;
+		}
 
 		foreach( $pd['episodes'] as $eid => $e ){
 			$this->out->addEpisode(

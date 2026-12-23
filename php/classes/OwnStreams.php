@@ -60,7 +60,7 @@ class OwnStreams {
 
 					$streams[] = $stream;
 				}
-				$this->redis->arraySet( 'list', $list, Config::CACHE_EXPIRE );
+				$this->redis->arraySet( 'list', $streams, Config::CACHE_EXPIRE );
 			}
 		}
 

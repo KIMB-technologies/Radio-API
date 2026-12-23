@@ -54,7 +54,7 @@ define( 'ENV_LOG_DIR',
 );
 define(
 	'ENV_CACHE_DIR',
-	!empty($ENV['CONF_CACHE_DIR']) && realpath(substr($ENV['CONF_LOG_DIR'], 0, strrpos($ENV['CONF_LOG_DIR'], '/', -2))) ?
+	!empty($ENV['CONF_CACHE_DIR']) && is_dir(dirname($ENV['CONF_CACHE_DIR'])) ?
 		$ENV['CONF_CACHE_DIR'] : __DIR__ . '/../data/cache'
 );
 define(
@@ -293,8 +293,9 @@ class Config {
 					)))
 				), true);
 
-			if(is_null($infos)){
-				// error checking latest version
+			if(empty($infos["tag_name"])){
+				// error checking latest version, assume no update and retry in one hour
+				self::$redisUpdateStatus->set('latest_version', self::VERSION, 60*60);
 				return false;
 			}
 			else{

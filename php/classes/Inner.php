@@ -41,7 +41,19 @@ class Inner {
 		}
 	}
 
+	// PHP silently drops all fields after the first max_input_vars ones
+	private function isPostTruncated() : bool {
+		$count = 0;
+		array_walk_recursive($_POST, function () use (&$count) { $count++; });
+		return $count >= intval(ini_get('max_input_vars'));
+	}
+
 	public function checkPost() : void {
+		if($this->isPostTruncated()){
+			$this->html[] = '<span style="color:red;">Nothing saved, too many items! Increase <code>max_input_vars</code> in the PHP configuration.</span>';
+			return;
+		}
+
 		if(isset( $_GET['radios'] )){
 			$this->template->setContent('OPEN_RADIO', 'open');
 
@@ -211,13 +223,14 @@ class Inner {
 
 	public static function filterName(string $name): string{
 		// $name = str_replace( ['ä','ü','ß','ö','Ä','Ü','Ö'], ['ae','ue','ss','oe','Ae','Ue','Oe'], $name);
-		$name = substr( preg_replace(
+		// limit to 200 bytes, but do not split multibyte chars (json_encode fails on invalid UTF-8)
+		$name = mb_strcut( preg_replace(
 			'/[^ -\x{2122}]/u',
 			// pattern inspired from
 			//	https://stackoverflow.com/a/43106144 by mickmackusa
 			//	CC BY-SA, https://creativecommons.org/licenses/by-sa/3.0/
 			'', $name
-		), 0, 200 );
+		) ?? '', 0, 200, 'UTF-8' );
 		
 		return empty($name) ? 'empty' : $name;
 	}

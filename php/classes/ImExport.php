@@ -187,7 +187,7 @@ class ImExport {
 			if($name == "unread.json"){
 				$ok = $ok && array_reduce(
 					$value,
-					fn($c, $i) => $c && Inner::filterURL($i) === $i,
+					fn($c, $i) => $c && is_string($i), // urls as given by the feeds, may contain, e.g., umlauts
 					true
 				);
 			}
@@ -196,7 +196,7 @@ class ImExport {
 					$ok = $ok && is_string($k) && RadioBrowser::uuidFromStationID(RadioBrowser::stationIDfromUUID($k)) === $k;
 
 					$ok = $ok && array_key_exists("name", $v) && array_key_exists("url", $v) && array_key_exists("time", $v);
-					$ok = $ok && is_string($v["name"]) && Inner::filterURL($v["url"]) === $v["url"] && is_int($v["time"]);
+					$ok = $ok && is_string($v["name"]) && is_string($v["url"]) && is_int($v["time"]);
 				}
 			}
 		}
@@ -358,6 +358,9 @@ class ImExport {
 		$mainTable = Id::getTableData();
 		$idShift = count( $mainTable['ids'] );
 
+		// collect the renamed lists separately, as new names may equal names still to be processed
+		$lists = array();
+
 		// change the data to import in a way such that the items are appended
 		foreach($export as $f => $value){
 			if($this->exportFile($f, "list")){ // increment ids of all list files 
@@ -367,7 +370,7 @@ class ImExport {
 					$f
 				);
 
-				$export[$newF] = $value;
+				$lists[$newF] = $value;
 				unset($export[$f]);
 			}
 			else if($this->exportFile($f, "cache")){ // increment the keys of the cache files 
@@ -410,7 +413,7 @@ class ImExport {
 		}
 
 		// run a replace with changed data (and no clean up of data dir!)
-		return $this->runReplace($export, false);
+		return $this->runReplace(array_merge($export, $lists), false);
 		
 	}
 

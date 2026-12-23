@@ -79,7 +79,7 @@ class RadioBrowser {
 			else {
 				// get server ips
 				$records = dns_get_record(self::RADIO_BROWSER_API, DNS_A);
-				if($records === false){
+				if(empty($records)){ // false on error, may also be an empty list
 					if(!is_null($out)){
 						$out->addDir("Error connecting to Radio-Browser API!", Config::RADIO_DOMAIN . "?go=initial");
 					}
@@ -110,6 +110,10 @@ class RadioBrowser {
 	}
 
 	private function run_request(string $path, array $params = array(), bool $cache = true) {
+		if(!$this->initialized){ // no API server available
+			return false;
+		}
+
 		$cacheKey = '';
 		if($cache){
 			$cacheKey = 'api_cache.' . sha1($path . json_encode($params));
@@ -399,7 +403,7 @@ class RadioBrowser {
 
 		// fetch station data
 		$stations = $this->run_request("stations/byuuid", array("uuids" => $uuid));
-		if($stations === false || !is_array($stations)){
+		if(!is_array($stations) || empty($stations[0])){ // error or unknown station
 			$out->addDir("Error fetching data from Radio-Browser API!", Config::RADIO_DOMAIN . "?go=initial");
 			return;
 		}

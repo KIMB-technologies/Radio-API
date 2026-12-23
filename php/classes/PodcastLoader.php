@@ -36,7 +36,7 @@ class PodcastLoader {
 	private static function loadFromNextcloud( string $url, bool $sort = true ) : array {
 		// "<server base path> / <possibly index.php> /s/ <token>"
 		if(preg_match('/^(https?\:\/\/.*)(?<!index\.php)(\/index\.php)?\/s\/([0-9A-Za-z]+)/', $url, $matches) !== 1){
-			return array();
+			return array('title' => '', 'logo' => '', 'episodes' => array());
 		}
 		$server = $matches[1]; // the base path to nextcloud
 		$useindex = !empty($matches[2]); // used index.php to access files?
@@ -99,9 +99,42 @@ class PodcastLoader {
 			usort($episodes, fn($x, $y) => strnatcasecmp($x['title'], $y['title']));
 		}
 		// reindex episodes, starts with 1
-		$poddata['episodes'] = array_combine(range(1, count($episodes)), $episodes);
+		$poddata['episodes'] = empty($episodes) ? array() : array_combine(range(1, count($episodes)), $episodes);
 
 		return $poddata;
+	}
+
+	/**
+	 * Convert a parsed Atom feed to the structure of a parsed RSS feed
+	 */
+	private static function atomToRss( array $atom ) : array {
+		// a single element is not wrapped in a list
+		$toList = fn($e) => is_array($e) && array_is_list($e) ? $e : array($e);
+		$toText = fn($t) => is_string($t) ? $t : '';
+
+		$items = array();
+		foreach( $toList($atom['entry']) as $entry ){
+			$enclosures = array();
+			foreach( $toList($entry['link'] ?? array()) as $link ){
+				if( ($link['@attributes']['rel'] ?? '') === 'enclosure' && !empty($link['@attributes']['href']) ){
+					$enclosures[] = array('@attributes' => array(
+						'url' => $link['@attributes']['href'],
+						'type' => $link['@attributes']['type'] ?? ''
+					));
+				}
+			}
+			$items[] = array(
+				'title' => $toText($entry['title'] ?? ''),
+				'description' => $toText($entry['summary'] ?? $entry['content'] ?? ''),
+				'enclosure' => count($enclosures) === 1 ? $enclosures[0] : $enclosures
+			);
+		}
+
+		return array('channel' => array(
+			'title' => $toText($atom['title'] ?? ''),
+			'image' => array('url' => $toText($atom['logo'] ?? $atom['icon'] ?? '')),
+			'item' => $items
+		));
 	}
 
 	/**
@@ -110,6 +143,9 @@ class PodcastLoader {
 	private static function loadFromFeed( string $url ) : array{
 		$rss = Helper::fetchUrl( $url );
 		$data = json_decode(json_encode( simplexml_load_string( $rss, 'SimpleXMLElement', LIBXML_NOCDATA ) ), true );
+		if( is_array($data) && isset($data['entry']) ){
+			$data = self::atomToRss($data);
+		}
 				
 		$poddata = array(
 			'title' => is_array($data) ? ($data['channel']['title'] ?? '') : '',

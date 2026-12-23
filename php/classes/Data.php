@@ -29,9 +29,12 @@ class Data {
 		$this->redis = new Cache('radios_podcasts.' . $this->id );
 		$this->own_streams = new OwnStreams();
 		
-		if( !$this->redis->keyExists( 'types' ) || $preload ){
+		// also outdated, if own streams were enabled or disabled since caching
+		$outdated = !$this->redis->keyExists( 'types' ) ||
+			$this->redis->arrayKeyExists( 'types', '2' ) !== OwnStreams::IS_ACTIVE;
+		if( $outdated || $preload ){
 			$this->preloadAll();
-			if( !$this->redis->keyExists( 'types' ) ){
+			if( $outdated ){
 				$this->constructTable();
 			}
 		}
