@@ -30,13 +30,10 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 
 15. [x] Web interface polish: tabs, dialogs, a new edit page, the help texts of the PHP app, forms for all API routes of step 13 and 14, a footer with `FOOTER_HTML`, and the update message (view and API field only). See [History.md](History.md).
 15a. [x] Build type (`full` or `minimal`) in `/api/version`, the footer and the admin page. See [History.md](History.md).
+16. [x] Release preparation: the update check (`UPDATE_CHECK`), the Docker image, the workflows for tests and releases, and the first release `v0.0.1`. The work left on the PHP version is done on `master`. See [History.md](History.md).
 
 ## Open
-
-16. [ ] Release preparation. Built: the update check (`UPDATE_CHECK`), the Docker image, the workflows for tests and releases, the Dependabot config and the issue templates. See [History.md](History.md).
-	- Done: the tests and the Docker image run in the CI; `master` has the Dependabot config, the issue templates and the tag filter `v[1-3].*`.
-	- Open: the first release (set `VERSION`, tag it, see [Development.md](Development.md#release)). `release.yml` has not run yet.
-	- Open, on the branch `master` (the PHP version): name both versions in `Readme.md`; security: a filter for local addresses in the proxy, and a flag that turns off the setup of new radios.
+> General: Read the documentation for humans and make is more clean, short and straight.
 
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
