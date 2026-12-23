@@ -15,15 +15,9 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 
 ## Folder Layout
 - `.github`: Deployment and CI
-- `legacy`: The older PHP based version of Radio-API. This is there to provide a reference for you. You can run and work with it using the built-in PHP server and the `legacy/utils/router.php` file:
-	- In the repo root: `php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php`
-		- Will run at: http://localhost:8080/
-		- You can use the GUI-Code: `ZdsY0` for the GUI at http://localhost:8080/gui/
-		- The MAC is: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`
-		- The RID is: `NAJJG59PI2T0K1L7L5Y8`
-		- It stores the data in `legacy/php/data/` -> You will see data changes if you do something in the interface, API. We can use git to undo changes.
-	- Do not use Docker to run it locally!
-	- In the folder `legacy/docs` a copy of the API-Docs from the repo https://github.com/kimbtech/WiFi-RadioAPI is available
+- The older PHP based version of Radio-API was in `legacy` and is removed from this branch. It is still the reference: read it from the last commit that has it (`git show 39bc971:legacy/php/index.php`, `git ls-tree -r --name-only 39bc971 legacy`), or check it out next to the repo. Paths like `legacy/php/...` in the docs and comments mean this commit. To run it, see docs/Development.md, Legacy PHP reference (not in Docker)
+	- GUI-Code `ZdsY0`, MAC `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, RID `NAJJG59PI2T0K1L7L5Y8`
+	- `legacy/docs` there is a copy of the API-Docs from the repo https://github.com/kimbtech/WiFi-RadioAPI
 - `.gitignore`
 - `AGENTS.md`
 - `LICENSE`: Keep GPLv3
@@ -95,5 +89,5 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 ## Deploy and CI
 - Versions: the Go version has the tags `v0.y.z` and `v4` or higher, the PHP version (branch `master`) `v1` to `v3`. A `v0` release must never become the "latest" release on GitHub, because the PHP version reads `releases/latest` for its update check
 - `.github/workflows/test.yml` runs on pull requests and pushes to `ng-golang`, `release.yml` on the tags of the Go version. See docs/Development.md, Release
-- `.github/dependabot.yml` and `.github/ISSUE_TEMPLATE` only work on the default branch (`master`); the copies here are the source for it
+- `.github/dependabot.yml` and `.github/ISSUE_TEMPLATE` are on `master` only, because GitHub reads them from the default branch
 - Do not push to git or tag any commits!

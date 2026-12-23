@@ -34,13 +34,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 ## Open
 
 16. [ ] Release preparation. Built: the update check (`UPDATE_CHECK`), the Docker image, the workflows for tests and releases, the Dependabot config and the issue templates. See [History.md](History.md).
-	- Open: the first release (set `VERSION`, tag it, see [Development.md](Development.md#release)). The workflows and the Docker image have not run yet.
-	- Open, on the branch `master` (the PHP version):
-		- Copy `.github/dependabot.yml` and `.github/ISSUE_TEMPLATE` from `ng-golang`; GitHub reads both only from the default branch
-		- Limit the tags in `docker-build.yml` to `v[1-3].*`
-		- Name both versions in `Readme.md`, with links
-		- Security: a filter for local addresses in the proxy, and a flag that turns off the setup of new radios
-		- The update check of the PHP version needs no change (see [History.md](History.md))
+	- Done: the tests and the Docker image run in the CI; `master` has the Dependabot config, the issue templates and the tag filter `v[1-3].*`.
+	- Open: the first release (set `VERSION`, tag it, see [Development.md](Development.md#release)). `release.yml` has not run yet.
+	- Open, on the branch `master` (the PHP version): name both versions in `Readme.md`; security: a filter for local addresses in the proxy, and a flag that turns off the setup of new radios.
 
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server

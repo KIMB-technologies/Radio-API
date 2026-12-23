@@ -1,6 +1,3 @@
-/legacy/php/data/*.log
-/legacy/php/data/cache
-
 # Go build output
 /radio-api
 /radio-api.exe

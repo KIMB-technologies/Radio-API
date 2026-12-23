@@ -44,16 +44,15 @@ services:
       - ./data/:/data/ # database and logo cache
     environment:
       - ALLOWED_DOMAIN= # who may use the server, see Configuration below
-	# - LISTEN_ADDR_TLS=off # disable TLS, if only used with XML radio or reverse proxy handles TLS
-	- TRUST_X_IP_PROTO=false # trust X-Real-IP headers, use with reverse proxy
-	- ADMIN_USER=admin # the initial admin use, remove later, credentials in database
+      # - LISTEN_ADDR_TLS=off # disable TLS, if only used with XML radio or reverse proxy handles TLS
+      - TRUST_X_IP_PROTO=false # trust X-Real-IP headers, use with reverse proxy
+      - ADMIN_USER=admin # the initial admin use, remove later, credentials in database
       - ADMIN_PW=secret # the initial admin use, remove later, credentials in database
-	- ALLOW_REGISTER=true 
-	# - UPDATE_CHECK=false # enable update checks and notifications 
-
+      - ALLOW_REGISTER=true
+      # - UPDATE_CHECK=true # enable update checks and notifications (off in the image)
 ```
 
-The app runs as the user 1000 in the container, so the directory must belong to it: `mkdir data && sudo chown 1000:1000 data`. Instead of the environment, you can use a config file: the Docker image sets environment, the app does not write `/data/radio-api.ini` on the first start (see below) within Docker. The image has a healthcheck.
+The app runs as the user 1000 in the container, so the directory must belong to it: `mkdir data && sudo chown 1000:1000 data`. The image sets `LISTEN_ADDR=:80`, `LISTEN_ADDR_TLS=:443`, `DB_FILE`, `IMAGE_CACHE` and `UPDATE_CHECK=false` in the environment, so the app writes no config file on the first start. You can still put your own `radio-api.ini` into the data directory for the other keys. The image has a healthcheck.
 
 ## Build and run
 
@@ -221,7 +220,7 @@ The content of one radio is exported and imported on its edit page (Manage radio
 
 ## Differences from the PHP version
 
-The routes and responses of the Radio-API follow the PHP version (`legacy/php`), except for these deliberate differences:
+The routes and responses of the Radio-API follow the [PHP version](https://github.com/KIMB-technologies/Radio-API), except for these deliberate differences:
 
 - The paths are new. The XML radios use `/xml/…` (the start page is `/xml`), the JSON radios `/frontiersmart/…` (the airable index is `/`). The old paths `/list?tid=…`, `/recent`, `/index`, `?go=initial`, `/radio-browser?by=…`, the search on `/` and `&play` are removed; a radio that asks for one gets the start page of its protocol (on JSON, a `/` with a search gets the index). Presets and favorites that were stored on the radios with the old paths stop working and must be set up again. The routes are in [docs/Radio-Routes.md](docs/Radio-Routes.md).
 - A category is opened by its ID (`/…/category/{id}`), not by its name.

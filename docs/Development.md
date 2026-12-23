@@ -8,7 +8,7 @@ For people who work on the code. The user-facing information is in [../README.md
 - Git
 - A POSIX shell for `scripts/build.sh`
 - Internet access for the first build (module download) and for `go generate` (fetches `oapi-codegen`)
-- Optional: PHP, only for the legacy reference server in `legacy/`
+- Optional: PHP, only for the legacy reference server
 
 No C compiler is needed. The SQLite driver `modernc.org/sqlite` is pure Go, so builds use `CGO_ENABLED=0`.
 
@@ -124,7 +124,7 @@ The image packs the binaries of `dist/`, so build them first. `VARIANT` is `full
 ```sh
 sh scripts/build.sh
 docker build --build-arg VARIANT=full -t radio-api .
-docker run --rm -p 8080:8080 radio-api
+docker run --rm -p 8080:80 -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=test1234 radio-api
 ```
 
 ## Release
@@ -138,7 +138,7 @@ The Go version uses the tags `v0.y.z` and `v4` or higher, the PHP version (branc
 
 ## Update the dependencies
 
-Dependabot opens pull requests for the Go modules, the actions and the base image of the Dockerfile against `ng-golang`, once its config is on `master` (GitHub reads it only there). Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
+Dependabot opens pull requests for the Go modules, the actions and the base image of the Dockerfile against `ng-golang`. Its config is on `master`, because GitHub reads it only there. Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
 
 ```sh
 # check for vulnerabilities
@@ -177,9 +177,11 @@ The UI is in `internal/web/`: Go templates, `static/app.css` and ES modules in `
 
 ## Legacy PHP reference
 
-The PHP version in `legacy/` is the reference for the Radio-API routes. From the repo root:
+The PHP version is the reference for the Radio-API routes. It was in `legacy/` and is removed from this branch; commit `39bc971` is the last one with it, including its sample data. Check it out next to the repo and run it there:
 
 ```sh
+git worktree add ../Radio-API-legacy 39bc971
+cd ../Radio-API-legacy
 php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php
 ```
 
@@ -220,7 +222,6 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage, JSON export and import
 - `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see the Radio emulator section of Architecture.md)
-- `legacy/`: PHP reference implementation and its API docs
 - `scripts/build.sh`: cross-compilation into `dist/`
 - `Dockerfile`, `.github/workflows/`: the Docker image, the tests and the release
 - `docs/`: documentation

@@ -9,9 +9,11 @@ There are two kinds of check:
 
 ## Setup
 
-1. The PHP app, from the repo root:
+1. The PHP app. `legacy/` is removed from this branch, so check out the last commit that has it; all `legacy/` paths below are in that directory:
 
    ```sh
+   git worktree add ../Radio-API-legacy 39bc971
+   cd ../Radio-API-legacy
    php -S localhost:8080 -t ./legacy/php/ ./legacy/utils/router.php
    ```
 

@@ -91,7 +91,7 @@ jobs:
 
           - Docker: \`$IMAGE:$version\` (full) and \`$IMAGE:$version-minimal\`
           - Radio-API Binaries: \`radio-api-full-…\` or \`radio-api-minimal-…\` (without image processing and Swagger UI) for different platforms; checksums in \`SHA256SUMS\`
-          - Radio Emulators: \`radio-emulator-...`\ for common desktop setups
+          - Radio Emulators: \`radio-emulator-…\` for common desktop setups
           - Setup: [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \

@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -110,15 +109,6 @@ func TestFaviconIsServedFromTheBinary(t *testing.T) {
 		if method == http.MethodHead && rec.Body.Len() != 0 {
 			t.Errorf("HEAD body has %d bytes, want none", rec.Body.Len())
 		}
-	}
-
-	// The embedded copy must match the icon of the legacy app it was taken from.
-	legacy, err := os.ReadFile("../../legacy/php/favicon.ico")
-	if err != nil {
-		t.Skipf("legacy icon not available: %v", err)
-	}
-	if !bytes.Equal(legacy, faviconICO) {
-		t.Error("internal/server/favicon.ico differs from legacy/php/favicon.ico")
 	}
 }
 
