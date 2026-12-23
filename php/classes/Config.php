@@ -105,7 +105,7 @@ class Config {
 	/**
 	 * The system's version.
 	 */
-	const VERSION = 'v3.1.0';
+	const VERSION = 'v3.1.1';
 
 	/**
 	 * The real domain which should be used.

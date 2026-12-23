@@ -18,8 +18,7 @@ return [
 		'php'
 	],
 	'autoload_internal_extension_signatures' => [
-		'redis' => './.phan/redis.phan_php',
-		'curl' => './.phan/curl.phan_php'
+		'redis' => './.phan/redis.phan_php'
 	],
 	'backward_compatibility_checks' => true,
 	'plugins' => [
