@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	buildinfo "kimb-technologies.eu/radio-api"
 )
 
 func ptr[T any](v T) *T {
@@ -19,6 +21,7 @@ const testUUID = "0123456789abcdef0123456789abcdef"
 func newDump() Dump {
 	return Dump{
 		Format:            formatName,
+		AppVersion:        buildinfo.Current().Version,
 		FormatVersion:     formatVersion,
 		SchemaVersion:     currentSchema,
 		Users:             []User{},
@@ -284,5 +287,24 @@ func TestImportRejectsUnknownFields(t *testing.T) {
 	doc := []byte(`{"format":"radio-api-export","format_version":1,"schema_version":1,"unexpected":true}`)
 	if err := s.Import(context.Background(), bytes.NewReader(doc)); err == nil {
 		t.Fatal("document with unknown field was accepted")
+	}
+}
+
+// The version of the app in a file is only for the user: an import takes a file of any version, or without one.
+func TestImportIgnoresAppVersion(t *testing.T) {
+	s, _ := openTemp(t)
+	d := sampleDump()
+	d.AppVersion = "v99.0.0"
+	if err := importDump(t, s, d); err != nil {
+		t.Fatalf("other version: %v", err)
+	}
+	assertDump(t, exportDump(t, s), sampleDump()) // an export has the version of this app
+
+	doc := bytes.Replace(encodeDump(t, d), []byte(`"app_version":"v99.0.0",`), nil, 1)
+	if bytes.Contains(doc, []byte("app_version")) {
+		t.Fatal("app_version is still in the document")
+	}
+	if err := s.Import(context.Background(), bytes.NewReader(doc)); err != nil {
+		t.Fatalf("without version: %v", err)
 	}
 }

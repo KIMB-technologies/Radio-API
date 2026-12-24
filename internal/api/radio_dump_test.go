@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	buildinfo "kimb-technologies.eu/radio-api"
 )
 
 func TestRadioExportImport(t *testing.T) {
@@ -34,6 +36,9 @@ func TestRadioExportImport(t *testing.T) {
 	var doc RadioExport
 	if err := dec.Decode(&doc); err != nil {
 		t.Fatalf("export does not match RadioExport: %v\n%s", err, export)
+	}
+	if doc.AppVersion == nil || *doc.AppVersion != buildinfo.Current().Version {
+		t.Errorf("app_version = %v, want %q", doc.AppVersion, buildinfo.Current().Version)
 	}
 	if len(doc.Stations) != 1 || doc.Stations[0].Name != "Station" || doc.Categories == nil || doc.LastStreams == nil {
 		t.Errorf("export = %+v", doc)

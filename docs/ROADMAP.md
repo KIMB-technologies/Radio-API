@@ -36,6 +36,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16c. [x] The preview shows the logo of the station or episode it plays. See [History.md](History.md).
 16d. [x] Fixed: logos of Wikimedia were refused (403), now every outgoing request names the app. See [History.md](History.md).
 16e. [x] The OpenAPI specs are served with the version of the app. See [History.md](History.md).
+16f. [x] `app_version` in the admin dump and the export of a radio, and the schema of the admin dump in the spec. See [History.md](History.md).
 
 ## Open
 > General: Read the documentation for humans and make is more clean, short and straight.

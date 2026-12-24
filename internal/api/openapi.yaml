@@ -551,7 +551,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/DatabaseExport'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -571,7 +571,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              $ref: '#/components/schemas/DatabaseExport'
       responses:
         '204':
           description: Data replaced
@@ -2140,6 +2140,189 @@ components:
         description:
           type: string
 
+    DatabaseExport:
+      type: object
+      description: All data of the app. Login tokens and the radio tokens are not included
+      required: [format, format_version, schema_version, exported_at, users, radios, radio_merges, categories, items, radio_browser_known, finished_episodes, last_streams]
+      properties:
+        format:
+          type: string
+          enum: [radio-api-export]
+        app_version:
+          type: string
+          description: Version of the app that wrote the file, always set in an export. For information only, an import ignores it
+          example: v4.0.0
+        format_version:
+          type: integer
+          enum: [1]
+        schema_version:
+          type: integer
+          description: Version of the database schema, an import needs the same version as the app
+        exported_at:
+          type: string
+          format: date-time
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseUser'
+        radios:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseRadio'
+        radio_merges:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseRadioMerge'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseCategory'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseItem'
+        radio_browser_known:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseBrowserStation'
+        finished_episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseFinishedEpisode'
+        last_streams:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseLastStream'
+    DatabaseUser:
+      type: object
+      required: [id, username, password_hash, is_admin]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        password_hash:
+          type: string
+        is_admin:
+          type: boolean
+    DatabaseRadio:
+      type: object
+      required: [id, user_id, mac, r_id, code]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+          description: ID of the owner, null without one
+        mac:
+          type: string
+          nullable: true
+        r_id:
+          type: string
+          nullable: true
+        code:
+          type: string
+          description: GUI code
+    DatabaseRadioMerge:
+      type: object
+      description: The radio uses the stations and podcasts of the target radio
+      required: [radio_id, target_radio_id]
+      properties:
+        radio_id:
+          type: integer
+        target_radio_id:
+          type: integer
+    DatabaseCategory:
+      type: object
+      required: [id, radio_id, name, favorite]
+      properties:
+        id:
+          type: integer
+        radio_id:
+          type: integer
+        name:
+          type: string
+        favorite:
+          type: boolean
+    DatabaseItem:
+      type: object
+      description: A station or podcast
+      required: [id, radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id]
+      properties:
+        id:
+          type: integer
+          minimum: 1000
+        radio_id:
+          type: integer
+        kind:
+          type: string
+          enum: [station, podcast]
+        name:
+          type: string
+        description:
+          type: string
+        logo:
+          type: string
+        url:
+          type: string
+        type:
+          type: string
+          enum: [radio, rss, nc]
+          description: radio or nc for a station, rss or nc for a podcast
+        final_url:
+          type: boolean
+        proxy:
+          type: boolean
+        category_id:
+          type: integer
+          nullable: true
+    DatabaseBrowserStation:
+      type: object
+      description: A known Radio-Browser station, last_streams refers to it
+      required: [uuid, name, url, logo, description, fetched_at]
+      properties:
+        uuid:
+          type: string
+          description: Radio-Browser station ID, 32 hex digits without dashes
+        name:
+          type: string
+        url:
+          type: string
+        logo:
+          type: string
+        description:
+          type: string
+        fetched_at:
+          type: integer
+          format: int64
+          description: Unix seconds
+    DatabaseFinishedEpisode:
+      type: object
+      description: An episode already heard
+      required: [radio_id, url]
+      properties:
+        radio_id:
+          type: integer
+        url:
+          type: string
+    DatabaseLastStream:
+      type: object
+      description: A recently played stream, either an item (item_id) or a Radio-Browser station (browser_uuid), the other one is null
+      required: [radio_id, item_id, browser_uuid, played_at]
+      properties:
+        radio_id:
+          type: integer
+        item_id:
+          type: integer
+          nullable: true
+        browser_uuid:
+          type: string
+          nullable: true
+        played_at:
+          type: integer
+          format: int64
+          description: Unix seconds
     RadioExport:
       type: object
       description: The content of one radio. The IDs only link the entries of the file to each other; an import gives new ones
@@ -2148,6 +2331,10 @@ components:
         format:
           type: string
           enum: [radio-api-radio-export]
+        app_version:
+          type: string
+          description: Version of the app that wrote the file, always set in an export. For information only, an import ignores it
+          example: v4.0.0
         format_version:
           type: integer
           enum: [1]

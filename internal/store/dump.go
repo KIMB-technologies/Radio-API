@@ -8,6 +8,8 @@ import (
 	"io"
 	"regexp"
 	"time"
+
+	buildinfo "kimb-technologies.eu/radio-api"
 )
 
 const (
@@ -25,7 +27,10 @@ var (
 
 // Dump is the JSON export/import document. Login tokens are not part of it.
 type Dump struct {
-	Format            string            `json:"format"`
+	Format string `json:"format"`
+	// AppVersion is the version of the app that wrote the file, for the user only: an import ignores it, and files
+	// of v0.0.1 do not have it.
+	AppVersion        string            `json:"app_version"`
 	FormatVersion     int               `json:"format_version"`
 	SchemaVersion     int               `json:"schema_version"`
 	ExportedAt        time.Time         `json:"exported_at"`
@@ -128,6 +133,7 @@ func (s *Store) Export(ctx context.Context, w io.Writer) error {
 
 	d := Dump{
 		Format:        formatName,
+		AppVersion:    buildinfo.Current().Version,
 		FormatVersion: formatVersion,
 		SchemaVersion: currentSchema,
 		ExportedAt:    time.Now().UTC().Truncate(time.Second),

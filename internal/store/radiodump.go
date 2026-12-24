@@ -9,6 +9,8 @@ import (
 	"io"
 	"strconv"
 	"time"
+
+	buildinfo "kimb-technologies.eu/radio-api"
 )
 
 const (
@@ -25,7 +27,9 @@ const (
 // last streams. The radio itself (MAC, R-ID, GUI code, user, radio_token) and its merges are not part of it.
 // The IDs only link the entries of one document; an import gives new ones.
 type RadioDump struct {
-	Format           string           `json:"format"`
+	Format string `json:"format"`
+	// AppVersion is only for the user, as in Dump
+	AppVersion       string           `json:"app_version"`
 	FormatVersion    int              `json:"format_version"`
 	ExportedAt       time.Time        `json:"exported_at"`
 	Categories       []DumpCategory   `json:"categories"`
@@ -114,6 +118,7 @@ func (s *Store) ExportRadio(ctx context.Context, radioID int) (RadioDump, error)
 	}
 	d := RadioDump{
 		Format:        radioFormatName,
+		AppVersion:    buildinfo.Current().Version,
 		FormatVersion: radioFormatVersion,
 		ExportedAt:    time.Now().UTC().Truncate(time.Second),
 		Stations:      []DumpStation{},

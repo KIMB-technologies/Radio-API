@@ -680,3 +680,10 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - The three specs are served with the version of the app as `info.version` (owner's decision). Before, all said `1.0.0`, which nothing used or raised.
 - Why: OpenAPI requires the key, the specs are embedded and describe exactly their build, and the API has no releases of its own. The version changes with every release, so breaking changes of an API belong in the release notes.
 - Test: `TestSpecVersion`.
+
+## App version in the exports (after step 16)
+
+- The admin dump and the export of a radio have `app_version`, the version of the app that wrote the file (owner's request). An import ignores it, and it may be missing, as in the files of `v0.0.1`; `format_version` and `schema_version` stay the only checks. `format_version` stays 1.
+- `v0.0.1` rejects the new files, because an import refuses unknown fields.
+- The spec describes the admin dump as `DatabaseExport`, for the export and the import. Before, it was only `type: object`.
+- Tests: `TestImportIgnoresAppVersion`, and `TestExportImport` checks the dump against `DatabaseExport`.

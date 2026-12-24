@@ -15,6 +15,75 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for DatabaseExportFormat.
+const (
+	RadioApiExport DatabaseExportFormat = "radio-api-export"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseExportFormat enum.
+func (e DatabaseExportFormat) Valid() bool {
+	switch e {
+	case RadioApiExport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseExportFormatVersion.
+const (
+	DatabaseExportFormatVersionN1 DatabaseExportFormatVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the DatabaseExportFormatVersion enum.
+func (e DatabaseExportFormatVersion) Valid() bool {
+	switch e {
+	case DatabaseExportFormatVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseItemKind.
+const (
+	DatabaseItemKindPodcast DatabaseItemKind = "podcast"
+	DatabaseItemKindStation DatabaseItemKind = "station"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseItemKind enum.
+func (e DatabaseItemKind) Valid() bool {
+	switch e {
+	case DatabaseItemKindPodcast:
+		return true
+	case DatabaseItemKindStation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseItemType.
+const (
+	DatabaseItemTypeNc    DatabaseItemType = "nc"
+	DatabaseItemTypeRadio DatabaseItemType = "radio"
+	DatabaseItemTypeRss   DatabaseItemType = "rss"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseItemType enum.
+func (e DatabaseItemType) Valid() bool {
+	switch e {
+	case DatabaseItemTypeNc:
+		return true
+	case DatabaseItemTypeRadio:
+		return true
+	case DatabaseItemTypeRss:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportPodcastType.
 const (
 	ExportPodcastTypeNc  ExportPodcastType = "nc"
@@ -182,13 +251,13 @@ func (e RadioExportFormat) Valid() bool {
 
 // Defines values for RadioExportFormatVersion.
 const (
-	N1 RadioExportFormatVersion = 1
+	RadioExportFormatVersionN1 RadioExportFormatVersion = 1
 )
 
 // Valid indicates whether the value is a known member of the RadioExportFormatVersion enum.
 func (e RadioExportFormatVersion) Valid() bool {
 	switch e {
-	case N1:
+	case RadioExportFormatVersionN1:
 		return true
 	default:
 		return false
@@ -316,6 +385,121 @@ type Claim struct {
 type Credentials struct {
 	Password Password `json:"password"`
 	Username Username `json:"username"`
+}
+
+// DatabaseBrowserStation A known Radio-Browser station, last_streams refers to it
+type DatabaseBrowserStation struct {
+	Description string `json:"description"`
+
+	// FetchedAt Unix seconds
+	FetchedAt int64  `json:"fetched_at"`
+	Logo      string `json:"logo"`
+	Name      string `json:"name"`
+	Url       string `json:"url"`
+
+	// Uuid Radio-Browser station ID, 32 hex digits without dashes
+	Uuid string `json:"uuid"`
+}
+
+// DatabaseCategory defines model for DatabaseCategory.
+type DatabaseCategory struct {
+	Favorite bool   `json:"favorite"`
+	Id       int    `json:"id"`
+	Name     string `json:"name"`
+	RadioId  int    `json:"radio_id"`
+}
+
+// DatabaseExport All data of the app. Login tokens and the radio tokens are not included
+type DatabaseExport struct {
+	// AppVersion Version of the app that wrote the file, always set in an export. For information only, an import ignores it
+	//
+	// Example: v4.0.0
+	AppVersion        *string                     `json:"app_version,omitempty"`
+	Categories        []DatabaseCategory          `json:"categories"`
+	ExportedAt        time.Time                   `json:"exported_at"`
+	FinishedEpisodes  []DatabaseFinishedEpisode   `json:"finished_episodes"`
+	Format            DatabaseExportFormat        `json:"format"`
+	FormatVersion     DatabaseExportFormatVersion `json:"format_version"`
+	Items             []DatabaseItem              `json:"items"`
+	LastStreams       []DatabaseLastStream        `json:"last_streams"`
+	RadioBrowserKnown []DatabaseBrowserStation    `json:"radio_browser_known"`
+	RadioMerges       []DatabaseRadioMerge        `json:"radio_merges"`
+	Radios            []DatabaseRadio             `json:"radios"`
+
+	// SchemaVersion Version of the database schema, an import needs the same version as the app
+	SchemaVersion int            `json:"schema_version"`
+	Users         []DatabaseUser `json:"users"`
+}
+
+// DatabaseExportFormat defines model for DatabaseExport.Format.
+type DatabaseExportFormat string
+
+// DatabaseExportFormatVersion defines model for DatabaseExport.FormatVersion.
+type DatabaseExportFormatVersion int
+
+// DatabaseFinishedEpisode An episode already heard
+type DatabaseFinishedEpisode struct {
+	RadioId int    `json:"radio_id"`
+	Url     string `json:"url"`
+}
+
+// DatabaseItem A station or podcast
+type DatabaseItem struct {
+	CategoryId  *int             `json:"category_id"`
+	Description string           `json:"description"`
+	FinalUrl    bool             `json:"final_url"`
+	Id          int              `json:"id"`
+	Kind        DatabaseItemKind `json:"kind"`
+	Logo        string           `json:"logo"`
+	Name        string           `json:"name"`
+	Proxy       bool             `json:"proxy"`
+	RadioId     int              `json:"radio_id"`
+
+	// Type radio or nc for a station, rss or nc for a podcast
+	Type DatabaseItemType `json:"type"`
+	Url  string           `json:"url"`
+}
+
+// DatabaseItemKind defines model for DatabaseItem.Kind.
+type DatabaseItemKind string
+
+// DatabaseItemType radio or nc for a station, rss or nc for a podcast
+type DatabaseItemType string
+
+// DatabaseLastStream A recently played stream, either an item (item_id) or a Radio-Browser station (browser_uuid), the other one is null
+type DatabaseLastStream struct {
+	BrowserUuid *string `json:"browser_uuid"`
+	ItemId      *int    `json:"item_id"`
+
+	// PlayedAt Unix seconds
+	PlayedAt int64 `json:"played_at"`
+	RadioId  int   `json:"radio_id"`
+}
+
+// DatabaseRadio defines model for DatabaseRadio.
+type DatabaseRadio struct {
+	// Code GUI code
+	Code string  `json:"code"`
+	Id   int     `json:"id"`
+	Mac  *string `json:"mac"`
+	RId  *string `json:"r_id"`
+
+	// UserId ID of the owner, null without one
+	UserId *int `json:"user_id"`
+}
+
+// DatabaseRadioMerge The radio uses the stations and podcasts of the target radio
+type DatabaseRadioMerge struct {
+	RadioId       int `json:"radio_id"`
+	TargetRadioId int `json:"target_radio_id"`
+}
+
+// DatabaseUser defines model for DatabaseUser.
+type DatabaseUser struct {
+	Id           int    `json:"id"`
+	IsAdmin      bool   `json:"is_admin"`
+	PasswordHash string `json:"password_hash"`
+	Username     string `json:"username"`
 }
 
 // EpisodeFinished defines model for EpisodeFinished.
@@ -586,6 +770,10 @@ type RadioEpisodeType string
 
 // RadioExport The content of one radio. The IDs only link the entries of the file to each other; an import gives new ones
 type RadioExport struct {
+	// AppVersion Version of the app that wrote the file, always set in an export. For information only, an import ignores it
+	//
+	// Example: v4.0.0
+	AppVersion *string          `json:"app_version,omitempty"`
 	Categories []ExportCategory `json:"categories"`
 	ExportedAt time.Time        `json:"exported_at"`
 
@@ -779,9 +967,6 @@ type TooLarge = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
-// AdminImportJSONBody defines body for AdminImport for application/json ContentType.
-type AdminImportJSONBody = map[string]any
-
 // AdminImportLegacyJSONBody defines body for AdminImportLegacy for application/json ContentType.
 type AdminImportLegacyJSONBody = map[string]any
 
@@ -865,7 +1050,7 @@ type StreamItemParams struct {
 }
 
 // AdminImportJSONRequestBody defines body for AdminImport for application/json ContentType.
-type AdminImportJSONRequestBody = AdminImportJSONBody
+type AdminImportJSONRequestBody = DatabaseExport
 
 // AdminImportLegacyJSONRequestBody defines body for AdminImportLegacy for application/json ContentType.
 type AdminImportLegacyJSONRequestBody = AdminImportLegacyJSONBody

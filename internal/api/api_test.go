@@ -430,6 +430,17 @@ func TestExportImport(t *testing.T) {
 		t.Errorf("Content-Disposition = %q", cd)
 	}
 	export := rec.Body.Bytes()
+
+	// the export has the form of DatabaseExport in the spec
+	dec := json.NewDecoder(bytes.NewReader(export))
+	dec.DisallowUnknownFields()
+	var doc DatabaseExport
+	if err := dec.Decode(&doc); err != nil {
+		t.Fatalf("export does not match DatabaseExport: %v\n%s", err, export)
+	}
+	if doc.AppVersion == nil || *doc.AppVersion != buildinfo.Current().Version {
+		t.Errorf("app_version = %v, want %q", doc.AppVersion, buildinfo.Current().Version)
+	}
 	if !strings.Contains(string(export), mac1) {
 		t.Fatalf("export does not contain the radio: %s", export)
 	}
