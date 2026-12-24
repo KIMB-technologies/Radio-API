@@ -687,3 +687,9 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - `v0.0.1` rejects the new files, because an import refuses unknown fields.
 - The spec describes the admin dump as `DatabaseExport`, for the export and the import. Before, it was only `type: object`.
 - Tests: `TestImportIgnoresAppVersion`, and `TestExportImport` checks the dump against `DatabaseExport`.
+
+## Empty logos and descriptions in the legacy import (after step 16)
+
+- The legacy app saves an empty or invalid URL as the text `invalid`, so the import skipped every station without a logo. The logo `invalid` is now imported as no logo (reported by the owner). A `url` of `invalid` is still skipped, since the item cannot be played.
+- An empty description is saved as `empty` there, and is now imported as no description (owner's decision). Names and categories called `empty` stay as they are.
+- Test: `TestImportLegacy` (station B).

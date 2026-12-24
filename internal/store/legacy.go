@@ -32,6 +32,14 @@ var legacyListKey = regexp.MustCompile(`^(radio|podcast)s_([0-9]{1,4})\.json$`)
 // legacyOldUnread is the prefix "<podcast id>-" of old unread keys, which the legacy app removes on load.
 var legacyOldUnread = regexp.MustCompile(`^\d+-`)
 
+// legacyNoURL is what the legacy app saves for an empty or invalid URL (Inner::filterURL), so every station saved
+// without a logo has it as logo.
+const legacyNoURL = "invalid"
+
+// legacyNoText is what the legacy app saves for an empty text (Inner::filterName), so every station saved without
+// a description has it as desc.
+const legacyNoText = "empty"
+
 // legacyItem is an entry of radios_<id>.json or podcasts_<id>.json.
 type legacyItem struct {
 	Name     string `json:"name"`
@@ -179,6 +187,12 @@ func (lr legacyRadio) content() radioContent {
 	addItems := func(list []legacyItem, kind string) {
 		for _, it := range list {
 			ref++
+			if it.Logo == legacyNoURL {
+				it.Logo = ""
+			}
+			if it.Desc == legacyNoText {
+				it.Desc = ""
+			}
 			ci := contentItem{ref: ref, in: ItemInput{Kind: kind, Name: it.Name, Description: it.Desc, Logo: it.Logo,
 				URL: it.URL, Type: it.Type, FinalURL: it.FinalURL, Proxy: it.Proxy}}
 			if name := strings.TrimSpace(it.Category); name != "" {

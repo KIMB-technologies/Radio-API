@@ -20,7 +20,7 @@ const (
 // legacyExport is an export of the legacy app as its "Import & Export" page writes it (see ImExport.php):
 // radio 1 has stations, podcasts, finished episodes (one in the old "<id>-url" form, one twice) and Radio-Browser
 // stations; radio 2 is empty but has a finished episode; radio 3 has an invalid podcast; radio 7 is not in the
-// table. PHP writes the empty objects as [].
+// table. Station B has no logo and no description, which the legacy app saves as "invalid" and "empty". PHP writes the empty objects as [].
 const legacyExport = `{
 	"__version__": "v3.0.2",
 	"__date__": "22.12.2026 13:29:25",
@@ -44,7 +44,7 @@ const legacyExport = `{
 	},
 	"radios_1.json": [
 		{"name": "Station A", "url": "http://stream.example.org/a", "logo": "http://img.example.org/a.png", "desc": "Text A", "proxy": false, "type": "radio", "category": "News"},
-		{"name": "Station B", "url": "https://cloud.example.org/s/xyz", "logo": "", "desc": "", "proxy": true, "type": "nc", "category": "World"}
+		{"name": "Station B", "url": "https://cloud.example.org/s/xyz", "logo": "invalid", "desc": "empty", "proxy": true, "type": "nc", "category": "World"}
 	],
 	"radios_2.json": [],
 	"radios_3.json": [],
@@ -167,6 +167,10 @@ func TestImportLegacy(t *testing.T) {
 	}
 	if st := d.Stations[0]; st.Description != "Text A" || st.Logo != "http://img.example.org/a.png" {
 		t.Errorf("station A = %+v", st)
+	}
+	// "invalid" and "empty" are how the legacy app saves an empty logo and description
+	if st := d.Stations[1]; st.Logo != "" || st.Description != "" {
+		t.Errorf("station B = %+v, want no logo and no description", st)
 	}
 	if !slices.Equal(d.FinishedEpisodes, []string{"https://media.example.org/ep1.mp3", "https://media.example.org/ep2.mp3"}) {
 		t.Errorf("finished = %v", d.FinishedEpisodes)
