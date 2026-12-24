@@ -87,7 +87,13 @@ jobs:
             flags=(--prerelease --latest=false)
           fi
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          Release of the **Go version** of Radio-API. The PHP version has the releases v1 to v3.
+
+          > [!IMPORTANT]
+          > This is a **very early** version of a full rewrite of a rather complex API. Use the PHP version for anything that should *just work*.
+          > There is currently no plan to drop the PHP version!
+          > [PHP version](https://github.com/KIMB-technologies/Radio-API/tree/master#readme), [Go version](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang#readme)
+
+          Release of the **Go version** of Radio-API. The [PHP version](https://github.com/KIMB-technologies/Radio-API/releases?q=v3) has the releases v1 to v3.
 
           - Docker: \`$IMAGE:$version\` (full) and \`$IMAGE:$version-minimal\`
           - Radio-API Binaries: \`radio-api-full-…\` or \`radio-api-minimal-…\` (without image processing and Swagger UI) for different platforms; checksums in \`SHA256SUMS\`

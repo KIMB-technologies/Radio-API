@@ -4,7 +4,7 @@ package store
 // to version i+1; the database stores the reached version in PRAGMA user_version.
 // Never edit a migration that has been released, add a new entry instead.
 var migrations = []string{
-	// 1: initial schema 
+	// 1: initial schema
 	`
 CREATE TABLE users (
 	id            INTEGER PRIMARY KEY,
