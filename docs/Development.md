@@ -159,7 +159,7 @@ go test -count=1 ./...
 
 ## Change the APIs
 
-Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand. The specs are embedded and served by the app.
+Each API is spec-first. After editing a spec, regenerate its Go types and server interface, and commit the spec and the generated file together. Do not edit an `api.gen.go` by hand. The specs are embedded and served by the app. Do not change `info.version` in them: it is a placeholder, and the app serves the specs with its own version from `VERSION`. A release that breaks clients of an API says so in its release notes.
 
 | Spec | Generate |
 | --- | --- |

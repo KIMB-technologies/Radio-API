@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Radio-API JSON API
-  version: 1.0.0
+  version: 0.0.0-dev # placeholder, the app serves this file with its own version
   description: |
     JSON API for users and admins of the Radio-API. Log in with username and password to get a token,
     and send it as `Authorization: Bearer <token>`. A token expires after the configured `TOKEN_EXPIRE` (or the `expire` the login asks for)

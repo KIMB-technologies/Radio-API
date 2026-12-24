@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Radio-API JSON radio protocol
-  version: 1.0.0
+  version: 0.0.0-dev # placeholder, the app serves this file with its own version
   description: |
     The JSON radio protocol of the Radio-API for radios and apps. A client sends
     GET requests to the paths below. The radio is identified by its RID, sent in

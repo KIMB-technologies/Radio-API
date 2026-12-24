@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Radio-API XML radio protocol
-  version: 1.0.0
+  version: 0.0.0-dev # placeholder, the app serves this file with its own version
   description: |
     The XML radio protocol of the Radio-API for WiFi radios. A radio sends GET
     requests to the paths below, with the query parameters of each path. The

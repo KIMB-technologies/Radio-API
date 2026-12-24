@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	buildinfo "kimb-technologies.eu/radio-api"
+	"kimb-technologies.eu/radio-api/internal/radioapi/jsonapi"
+	"kimb-technologies.eu/radio-api/internal/radioapi/xmlapi"
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
@@ -470,6 +473,26 @@ func TestRadioSpecsServed(t *testing.T) {
 	for _, spec := range []string{"/api/radio-xml.yaml", "/api/radio-json.yaml"} { // Swagger UI and the plain page of the minimal build
 		if !strings.Contains(rec.Body.String(), spec) {
 			t.Errorf("docs page does not offer %s", spec)
+		}
+	}
+}
+
+// TestSpecVersion checks that the three specs are served with the version of the build, not with the placeholder.
+func TestSpecVersion(t *testing.T) {
+	f := newFixture(t)
+	h := newTestServer(f.st, testOptions{RadioSpecs: map[string][]byte{
+		"radio-xml.yaml":  xmlapi.Spec,
+		"radio-json.yaml": jsonapi.Spec,
+	}}, func() time.Time { return f.now })
+
+	want := "\n  version: " + strconv.Quote(buildinfo.Current().Version) + "\n"
+	for _, name := range []string{"openapi.yaml", "radio-xml.yaml", "radio-json.yaml"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/"+name, nil))
+		f.expect(rec, http.StatusOK)
+		info, _, _ := strings.Cut(rec.Body.String(), "\npaths:")
+		if !strings.Contains(info, want) || strings.Contains(info, "0.0.0-dev") {
+			t.Errorf("%s is not served with the version of the build", name)
 		}
 	}
 }

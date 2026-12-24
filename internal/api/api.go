@@ -5,11 +5,14 @@ package api
 //go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -package api -generate types,std-http-server -o api.gen.go openapi.yaml
 
 import (
+	"bytes"
 	_ "embed"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
+	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
@@ -21,6 +24,9 @@ import (
 //
 //go:embed openapi.yaml
 var openapiSpec []byte
+
+// specVersion is the version line in the three spec files; withVersion replaces it.
+const specVersion = "  version: 0.0.0-dev # placeholder, the app serves this file with its own version\n"
 
 // Options configures the JSON API.
 type Options struct {
@@ -70,9 +76,9 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	mux := http.NewServeMux()
 
 	addDocs(mux)
-	mux.HandleFunc("GET /api/openapi.yaml", serveStatic(openapiSpec, "application/yaml"))
+	mux.HandleFunc("GET /api/openapi.yaml", serveStatic(withVersion(openapiSpec), "application/yaml"))
 	for name, spec := range opts.RadioSpecs {
-		mux.HandleFunc("GET /api/"+name, serveStatic(spec, "application/yaml"))
+		mux.HandleFunc("GET /api/"+name, serveStatic(withVersion(spec), "application/yaml"))
 	}
 	HandlerWithOptions(s, StdHTTPServerOptions{ // adds the routes of api.gen.go
 		BaseRouter: mux,
@@ -92,6 +98,13 @@ func noSniff(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// withVersion returns the spec with the version of this build, the one of /api/version, as its info.version.
+// It is quoted, so YAML always reads it as a string.
+func withVersion(spec []byte) []byte {
+	line := "  version: " + strconv.Quote(buildinfo.Current().Version) + "\n"
+	return bytes.Replace(spec, []byte(specVersion), []byte(line), 1)
 }
 
 // serveStatic answers an embedded file.

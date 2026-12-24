@@ -674,3 +674,9 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Logos from `upload.wikimedia.org` failed with 403: the logo cache sent `Go-http-client`, which Wikimedia refuses. `curl` and browsers got the logos, so the links looked fine.
 - `outbound.Fetch` now sends `KIMB-technologies/Radio-API/Go` with every request (logos, feeds, proxied streams, Nextcloud, own streams). Before, only Radio-Browser and the update check sent it, each with its own copy.
 - Test: `TestFetchSendsUserAgent`.
+
+## Version of the OpenAPI specs (after step 16)
+
+- The three specs are served with the version of the app as `info.version` (owner's decision). Before, all said `1.0.0`, which nothing used or raised.
+- Why: OpenAPI requires the key, the specs are embedded and describe exactly their build, and the API has no releases of its own. The version changes with every release, so breaking changes of an API belong in the release notes.
+- Test: `TestSpecVersion`.
