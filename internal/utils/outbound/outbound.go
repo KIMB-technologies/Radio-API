@@ -17,6 +17,10 @@ import (
 // ErrLocalAddress is returned when a request would connect to a local address and PROXY_LOCAL_RANGE is false.
 var ErrLocalAddress = errors.New("connection to a local address is not allowed (PROXY_LOCAL_RANGE)")
 
+// UserAgent names this app in every outbound request. Some hosts refuse the default one of Go (upload.wikimedia.org
+// answers 403) or none at all (GitHub). The version is not sent.
+const UserAgent = "KIMB-technologies/Radio-API/Go"
+
 // maxRedirects bounds the redirects one request may follow.
 const maxRedirects = 10
 
@@ -103,7 +107,7 @@ func IsHTTPURL(raw string) bool {
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
-// Fetch sends one request to rawURL with the given extra headers. It returns the response without
+// Fetch sends one request to rawURL with the given extra headers and the User-Agent of the app. It returns the response without
 // checking its status; the caller closes the body. Only http and https URLs are accepted.
 func Fetch(ctx context.Context, client *http.Client, method, rawURL string, header http.Header) (*http.Response, error) {
 	u, err := url.Parse(rawURL)
@@ -117,6 +121,7 @@ func Fetch(ctx context.Context, client *http.Client, method, rawURL string, head
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", UserAgent)
 	for k, vs := range header {
 		req.Header[k] = vs
 	}

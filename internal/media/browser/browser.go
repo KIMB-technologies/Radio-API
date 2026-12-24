@@ -31,10 +31,9 @@ const (
 	MaxDescLength = 1000
 	MaxURLLength  = 1000
 
-	attempts  = 3
-	timeout   = 10 * time.Second
-	maxBody   = 5 << 20
-	userAgent = "KIMB-technologies/Radio-API/Go"
+	attempts = 3
+	timeout  = 10 * time.Second
+	maxBody  = 5 << 20
 )
 
 var stationIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
@@ -113,8 +112,7 @@ func (c *Client) try(ctx context.Context, rawURL string, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	header := http.Header{"User-Agent": {userAgent}}
-	resp, err := outbound.Fetch(ctx, c.http, http.MethodGet, rawURL, header)
+	resp, err := outbound.Fetch(ctx, c.http, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return err
 	}

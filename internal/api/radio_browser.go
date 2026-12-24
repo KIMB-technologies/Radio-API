@@ -19,9 +19,9 @@ func (s *Server) SearchBrowserStations(w http.ResponseWriter, r *http.Request, p
 	writeJSON(w, http.StatusOK, browserStationsJSON(found))
 }
 
-// ListRadioBrowserLatest returns the Radio-Browser stations a radio played recently, newest first, for the
+// ListRadioBrowserRecent returns the Radio-Browser stations a radio played recently, newest first, for the
 // GUI. The last streams belong to the content radio, so a merged radio shows the list of its target.
-func (s *Server) ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request, id Id) {
+func (s *Server) ListRadioBrowserRecent(w http.ResponseWriter, r *http.Request, id Id) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
 		return

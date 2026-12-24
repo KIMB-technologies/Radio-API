@@ -188,6 +188,25 @@ func TestPreviewPage(t *testing.T) {
 	}
 }
 
+// TestImagePolicy checks that only the preview without the logo cache may load images from other hosts.
+func TestImagePolicy(t *testing.T) {
+	for _, cache := range []bool{true, false} {
+		h, err := New(Options{ImageCache: cache})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, preview := range map[string]bool{"/app/": false, "/app/admin": false, "/app/login": false, "/app/radios/1/edit": false, "/app/radios/1/preview": true} {
+			want := "img-src 'self'"
+			if preview && !cache {
+				want += " https: http:"
+			}
+			if got := get(t, h, path, nil).Header().Get("Content-Security-Policy"); !strings.HasSuffix(got, "; "+want) {
+				t.Errorf("cache %v, %s: policy %q, want it to end with %q", cache, path, got, want)
+			}
+		}
+	}
+}
+
 // sources returns the text of all templates and scripts of the Web UI by file name.
 func sources(t *testing.T) map[string]string {
 	t.Helper()

@@ -532,6 +532,9 @@ type Radio struct {
 	Code string `json:"code"`
 	Id   int    `json:"id"`
 
+	// LastSeen When the radio last called the Radio-API, renewed at most once an hour. Before the first call, when the radio was created or imported
+	LastSeen time.Time `json:"last_seen"`
+
 	// Mac 28 to 40 lowercase hex digits
 	Mac *string `json:"mac"`
 
@@ -1146,9 +1149,9 @@ type ServerInterface interface {
 	// RadioRoot The start page of the radio, in the order of the legacy app; the GUI code is an entry too
 	// (GET /api/radios/{id}/radio)
 	RadioRoot(w http.ResponseWriter, r *http.Request, id Id)
-	// ListRadioBrowserLatest List the Radio-Browser stations the radio played recently, newest first; for the GUI
-	// (GET /api/radios/{id}/radio-browser-latest)
-	ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request, id Id)
+	// ListRadioBrowserRecent List the Radio-Browser stations the radio played recently, newest first; for the GUI
+	// (GET /api/radios/{id}/radio-browser-recent)
+	ListRadioBrowserRecent(w http.ResponseWriter, r *http.Request, id Id)
 	// RadioCategory The stations and podcasts of a category; with type only the items of that kind
 	// (GET /api/radios/{id}/radio/category/{categoryId})
 	RadioCategory(w http.ResponseWriter, r *http.Request, id Id, categoryId CategoryId, params RadioCategoryParams)
@@ -2091,8 +2094,8 @@ func (siw *ServerInterfaceWrapper) RadioRoot(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// ListRadioBrowserLatest operation middleware
-func (siw *ServerInterfaceWrapper) ListRadioBrowserLatest(w http.ResponseWriter, r *http.Request) {
+// ListRadioBrowserRecent operation middleware
+func (siw *ServerInterfaceWrapper) ListRadioBrowserRecent(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2107,7 +2110,7 @@ func (siw *ServerInterfaceWrapper) ListRadioBrowserLatest(w http.ResponseWriter,
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListRadioBrowserLatest(w, r, id)
+		siw.Handler.ListRadioBrowserRecent(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2919,7 +2922,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/search", wrapper.SearchBrowserStations)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio-browser-latest", wrapper.ListRadioBrowserLatest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio-browser-recent", wrapper.ListRadioBrowserRecent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio", wrapper.RadioRoot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/own-streams", wrapper.RadioOwnStreams)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio/stations", wrapper.RadioStations)

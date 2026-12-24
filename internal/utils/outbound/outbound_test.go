@@ -84,3 +84,27 @@ func TestFetchRejectsOtherSchemes(t *testing.T) {
 		}
 	}
 }
+
+// TestFetchSendsUserAgent checks that a request names the app, also after a redirect: some hosts refuse the default
+// User-Agent of Go.
+func TestFetchSendsUserAgent(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("User-Agent"))
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/logo.png", http.StatusFound)
+		}
+	}))
+	defer srv.Close()
+	for _, header := range []http.Header{nil, {"Accept": {"image/*"}}} {
+		got = nil
+		resp, err := Fetch(context.Background(), NewClient(true), http.MethodGet, srv.URL+"/", header)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if len(got) != 2 || got[0] != UserAgent || got[1] != UserAgent {
+			t.Errorf("header %v: User-Agents = %q, want %q twice", header, got, UserAgent)
+		}
+	}
+}

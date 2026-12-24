@@ -122,7 +122,7 @@ The full view of an episode:
 
 - `unread` is `true` when the episode is not finished, the same flag the legacy `*` shows. Only podcast episodes have it. The client shows the mark; the name carries no `*`. In the episode view the value is the state after the call, which marks the episode read, so it is normally `false`.
 - Links are absolute paths on the same host, built the same way the Radio-API builds its URLs.
-- `logo` is never empty. It is the image route of the radio, `/api/radios/{id}/utils/image/{imageId}` (with `IMAGE_CACHE` on, or for an entry without a logo), `/logo-default.png`, or the logo outside; see [Architecture.md](Architecture.md#logos-and-the-image-cache). Logos are not shown in the web UI.
+- `logo` is never empty. It is the image route of the radio, `/api/radios/{id}/utils/image/{imageId}` (with `IMAGE_CACHE` on, or for an entry without a logo), `/logo-default.png`, or the logo outside; see [Architecture.md](Architecture.md#logos-and-the-image-cache). The preview of the web UI shows the logo of what it plays.
 
 ## Stream links
 

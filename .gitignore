@@ -3,4 +3,8 @@
 /radio-api.exe
 /dist/
 
+# Go run files
+/radio-api.db
+/radio-api.ini
+
 .DS_Store

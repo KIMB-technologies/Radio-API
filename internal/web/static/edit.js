@@ -195,9 +195,9 @@ function browserRow(station) {
 }
 
 async function openBrowser() {
-	const latest = await api('GET', `/radios/${radioId}/radio-browser-latest`);
-	$('#last-streams').replaceChildren(...latest.map(browserRow));
-	$('#last-empty').hidden = latest.length > 0;
+	const recent = await api('GET', `/radios/${radioId}/radio-browser-recent`);
+	$('#last-streams').replaceChildren(...recent.map(browserRow));
+	$('#last-empty').hidden = recent.length > 0;
 	openDialog($('#browser-dialog'));
 }
 

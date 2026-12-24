@@ -1,5 +1,5 @@
 // Start page of a user: the radios and the account.
-import { $, api, ask, button, el, loadTokens, onSubmit, show, t } from './common.js';
+import { $, api, ask, button, el, formatTime, loadTokens, onSubmit, show, t } from './common.js';
 
 // mask shows the first characters of a MAC or RID and hides the rest, so the list can be shown on screen.
 const mask = (value) => (value ? value.slice(0, 4) + '***' : '');
@@ -18,11 +18,13 @@ async function loadRadios() {
 		el('td', {}, el('strong', { text: r.code })),
 		el('td', { text: mask(r.mac) }),
 		el('td', { text: mask(r.r_id) }),
+		el('td', { text: formatTime(r.last_seen) }),
 		el('td', {}, el('div', { class: 'buttons' },
 			el('a', { class: 'button', href: `/app/radios/${r.id}/edit`, text: t('button.edit') }),
 			el('a', { class: 'button', href: `/app/radios/${r.id}/preview`, text: t('button.preview') }),
 			button(t('button.unclaim'), () => unclaimRadio(r)))))));
 	$('#radios').hidden = radios.length === 0;
+	$('#radios-hint').hidden = radios.length === 0;
 	$('#radios-empty').hidden = radios.length > 0;
 }
 

@@ -650,3 +650,27 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - The first CI runs showed that the Docker image works. The image listens on 80 and 443 and sets its defaults in the environment, so no config file is written in Docker; its update check is off, because Docker users update in other ways (owner's decisions).
 - `legacy/` was removed from the branch (owner's decision); the last commit with it is `39bc971`. The test that compared the favicon with the legacy file went with it.
 - First release: `v0.0.1`, a prerelease with the binaries, `SHA256SUMS` and the four Docker tags. `releases/latest` was checked after it and is still the PHP release `v3.0.0`. `master` has the Dependabot config, the issue templates and the tag filter `v[1-3].*`.
+
+## Route `radio-browser-recent` (after step 16)
+
+- `GET /api/radios/{id}/radio-browser-latest` renamed to `GET /api/radios/{id}/radio-browser-recent` and moved from the tag `app_radios` to `app_radios_items` (owner's decision). The old path is gone, which breaks clients of `v0.0.1` that used it.
+- Why: "latest" sounded like the newest stations of Radio-Browser. The route has the data of `/api/radios/{id}/radio/recent`, but only the Radio-Browser stations, with the values the form of a new station needs.
+- `radio_browser_latest` in the result of a radio import stays: it counts the stations added to the category "Radio-Browser latest".
+
+## Last seen of a radio (after step 16)
+
+- `Radio` in the JSON API has `last_seen` (owner's request), so every route that returns a radio has it. The radio lists of the user page and the admin page show it.
+- The stored time is not changed: it is renewed at most once an hour, and a radio that was created or imported has that time until its first call. The spec and a hint below the lists say so.
+
+## Logo in the preview (after step 16)
+
+- The player of the preview shows the `logo` of the station or episode (owner's request). The lists stay without logos, since their entries carry none.
+- With `IMAGE_CACHE` on, every logo comes from this server and the Content-Security-Policy stays strict. With it off (the default) and in the minimal build, `img-src` of the preview page allows any http or https host. Hiding the logos there was the other choice; it was not taken, because this page already allows audio from any host and most logos would be missing with the default config.
+- The browser then loads the logo from its host, which sees the address of the user, as it does for the audio. No referrer is sent.
+- Test: `TestImagePolicy`.
+
+## User-Agent of outgoing requests (after step 16)
+
+- Logos from `upload.wikimedia.org` failed with 403: the logo cache sent `Go-http-client`, which Wikimedia refuses. `curl` and browsers got the logos, so the links looked fine.
+- `outbound.Fetch` now sends `KIMB-technologies/Radio-API/Go` with every request (logos, feeds, proxied streams, Nextcloud, own streams). Before, only Radio-Browser and the update check sent it, each with its own copy.
+- Test: `TestFetchSendsUserAgent`.

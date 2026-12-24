@@ -31,6 +31,10 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 15. [x] Web interface polish: tabs, dialogs, a new edit page, the help texts of the PHP app, forms for all API routes of step 13 and 14, a footer with `FOOTER_HTML`, and the update message (view and API field only). See [History.md](History.md).
 15a. [x] Build type (`full` or `minimal`) in `/api/version`, the footer and the admin page. See [History.md](History.md).
 16. [x] Release preparation: the update check (`UPDATE_CHECK`), the Docker image, the workflows for tests and releases, and the first release `v0.0.1`. The work left on the PHP version is done on `master`. See [History.md](History.md).
+16a. [x] Renamed `radio-browser-latest` of the JSON API to `radio-browser-recent`. See [History.md](History.md).
+16b. [x] `last_seen` of a radio in the JSON API and in the radio lists of `/app/`. See [History.md](History.md).
+16c. [x] The preview shows the logo of the station or episode it plays. See [History.md](History.md).
+16d. [x] Fixed: logos of Wikimedia were refused (403), now every outgoing request names the app. See [History.md](History.md).
 
 ## Open
 > General: Read the documentation for humans and make is more clean, short and straight.

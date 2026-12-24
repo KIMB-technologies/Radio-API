@@ -365,6 +365,20 @@ audio {
 	max-width: 100%;
 }
 
+#player {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+#now-logo {
+	border-radius: 0.35rem;
+	height: 6rem;
+	object-fit: contain;
+	width: 6rem;
+}
+
 /* Dialogs */
 
 dialog {

@@ -22,7 +22,16 @@ var staticFiles embed.FS
 
 // contentSecurityPolicy allows only scripts and styles from this server; the pages have no inline script.
 // Audio may come from any http or https host, because the play routes redirect to the stream address.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' https: http:; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' https: http:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; img-src 'self'"
+
+// policy returns the Content-Security-Policy of the page name. The preview shows the logo of what it plays.
+// Without the logo cache that is an address outside, so only then, and only there, images may come from any host.
+func (h *handler) policy(name string) string {
+	if name == "preview" && !h.imageCache {
+		return contentSecurityPolicy + " https: http:"
+	}
+	return contentSecurityPolicy
+}
 
 const langCookie = "lang"
 
@@ -30,7 +39,8 @@ const langCookie = "lang"
 type Options struct {
 	// AllowRegister shows the registration form on the login page.
 	AllowRegister bool
-	// ImageCache shows the logo cache section of the admin page (IMAGE_CACHE is a directory).
+	// ImageCache tells that all logos come from this server (IMAGE_CACHE is a directory). It shows the logo cache
+	// section of the admin page, and without it the preview may load images from other hosts.
 	ImageCache bool
 	// FooterHTML is put into the footer of every page as it is (FOOTER_HTML). It comes from the config of the
 	// server, never from a user; the Content-Security-Policy still blocks scripts and inline styles in it.
@@ -128,7 +138,7 @@ func (h *handler) page(name string) http.HandlerFunc {
 		}
 		header := w.Header()
 		header.Set("Content-Type", "text/html; charset=utf-8")
-		header.Set("Content-Security-Policy", contentSecurityPolicy)
+		header.Set("Content-Security-Policy", h.policy(name))
 		header.Set("X-Content-Type-Options", "nosniff")
 		w.Write(buf.Bytes())
 	}

@@ -306,6 +306,15 @@ func TestClaimRadio(t *testing.T) {
 	if len(list) != 1 || list[0].Code != radio.Code {
 		t.Errorf("alice radios = %+v", list)
 	}
+	stored, err := f.st.GetRadio(context.Background(), radio.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admins := decode[[]Radio](t, f.do("GET", "/api/admin/radios", adminToken, nil))
+	if stored.LastSeen.Unix() == 0 || len(list) != 1 || !list[0].LastSeen.Equal(stored.LastSeen) ||
+		len(admins) != 1 || !admins[0].LastSeen.Equal(stored.LastSeen) {
+		t.Errorf("last seen: user list %+v, admin list %+v, want %v", list, admins, stored.LastSeen)
+	}
 	if list := decode[[]Radio](t, f.do("GET", "/api/radios", bobToken, nil)); len(list) != 0 {
 		t.Errorf("bob radios = %+v, want none", list)
 	}

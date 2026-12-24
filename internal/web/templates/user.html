@@ -10,11 +10,12 @@
 		<div class="scroll">
 			<table id="radios" hidden>
 				<thead>
-					<tr><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.actions"}}</th></tr>
+					<tr><th>{{.Tr "label.code"}}</th><th>{{.Tr "label.mac"}}</th><th>{{.Tr "label.rid"}}</th><th>{{.Tr "label.last_seen"}}</th><th>{{.Tr "label.actions"}}</th></tr>
 				</thead>
 				<tbody></tbody>
 			</table>
 		</div>
+		<p id="radios-hint" class="hint" hidden>{{.Tr "radio.last_seen_hint"}}</p>
 	</section>
 	<section>
 		<h2>{{.Tr "user.claim_heading"}}</h2>

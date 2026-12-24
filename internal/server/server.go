@@ -147,8 +147,11 @@ func requestLog(logger *log.Logger, next http.Handler) http.Handler {
 		c.RawQuery = q.Encode()
 
 		next.ServeHTTP(sw, r)
-		logger.Printf("%s %s %s %s %d %s",
-			start.Format(time.RFC3339), clientAddr(r), r.Method, &c,
-			sw.status, time.Since(start).Round(time.Microsecond))
+
+		if r.URL.Path != localHealthPath { // do not log healthz
+			logger.Printf("%s %s %s %s %d %s",
+				start.Format(time.RFC3339), clientAddr(r), r.Method, &c,
+				sw.status, time.Since(start).Round(time.Microsecond))
+		}
 	})
 }

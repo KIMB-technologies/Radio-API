@@ -27,13 +27,13 @@ The version of the build comes from the `VERSION` file of the repo, which is emb
 On the first start without a config file, the app writes `radio-api.ini` (or the `-config` path) with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in the file (it is written as `all`), or copy and adjust a `config.ini` yourself. The keys are listed in [../README.md](../README.md).
 
 ```sh
-./radio-api -config config.ini
+./radio-api 
 ```
 
 Or without building a binary:
 
 ```sh
-go run ./cmd/radio-api -config config.ini
+go run ./cmd/radio-api
 ```
 
 The request log goes to `LOG_FILE`: a file path, `stdout` or `stderr`. The SQLite database is at `DB_FILE` (default `radio-api.db`).

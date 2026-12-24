@@ -4,8 +4,11 @@
 	<h2>{{.Tr "preview.heading"}}</h2>
 	<p class="hint">{{.Tr "preview.hint"}}</p>
 	<div id="player" class="banner" hidden>
-		<p><strong id="now-name"></strong></p>
-		<audio id="audio" controls></audio>
+		<img id="now-logo" alt="" referrerpolicy="no-referrer" hidden>
+		<div>
+			<p><strong id="now-name"></strong></p>
+			<audio id="audio" controls></audio>
+		</div>
 	</div>
 	<p><button type="button" id="up" hidden>&larr; {{.Tr "preview.up"}}</button></p>
 	<p id="entries-empty" class="hint" hidden>{{.Tr "preview.empty"}}</p>

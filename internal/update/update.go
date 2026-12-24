@@ -97,10 +97,8 @@ func (c *Checker) Run(ctx context.Context) {
 func (c *Checker) Check(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
-	// GitHub refuses requests without a User-Agent. The version is not sent.
 	resp, err := outbound.Fetch(ctx, c.client, http.MethodGet, c.url, http.Header{
-		"Accept":     {"application/vnd.github+json"},
-		"User-Agent": {"KIMB-technologies/Radio-API/Go"},
+		"Accept": {"application/vnd.github+json"},
 	})
 	if err != nil {
 		return err

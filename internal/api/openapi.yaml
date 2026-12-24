@@ -18,7 +18,7 @@ tags:
   - name: app_radios
     description: Claiming, merging and listing the radios of a user
   - name: app_radios_items
-    description: Stations, podcasts, categories and the finished state of episodes of a radio
+    description: Stations, podcasts, categories and the finished state of episodes of a radio, and its recently played Radio-Browser stations
   - name: app_admin
     description: Users, radios, export and import (admins only)
   - name: radio
@@ -1075,11 +1075,11 @@ paths:
         '502':
           $ref: '#/components/responses/BadGateway'
 
-  /api/radios/{id}/radio-browser-latest:
+  /api/radios/{id}/radio-browser-recent:
     get:
-      operationId: listRadioBrowserLatest
+      operationId: listRadioBrowserRecent
       tags:
-        - app_radios
+        - app_radios_items
       summary: List the Radio-Browser stations the radio played recently, newest first; for the GUI
       security:
         - bearerAuth: []
@@ -1845,7 +1845,7 @@ components:
 
     Radio:
       type: object
-      required: [id, code]
+      required: [id, code, last_seen]
       properties:
         id:
           type: integer
@@ -1864,6 +1864,10 @@ components:
         code:
           type: string
           description: GUI code, a letter followed by 7 letters or digits (codes of the legacy app have 4)
+        last_seen:
+          type: string
+          format: date-time
+          description: When the radio last called the Radio-API, renewed at most once an hour. Before the first call, when the radio was created or imported
 
     RadioInput:
       type: object

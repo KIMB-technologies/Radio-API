@@ -15,6 +15,9 @@ async function playView(url) {
 	const view = await getView(url);
 	const audio = $('#audio');
 	$('#now-name').textContent = view.name ?? view.episode_name;
+	// The logo shows once it is loaded, so neither a broken one nor the one of the last play is seen.
+	$('#now-logo').hidden = true;
+	$('#now-logo').src = view.logo;
 	$('#player').hidden = false;
 	audio.src = view.stream;
 	audio.play().catch(fail);
@@ -70,6 +73,7 @@ async function showView(url) {
 }
 
 export function init() {
+	$('#now-logo').addEventListener('load', () => { $('#now-logo').hidden = false; });
 	$('#up').addEventListener('click', run(() => previous && showView(previous)));
 	return showView(`/api/radios/${radioId}/radio`);
 }

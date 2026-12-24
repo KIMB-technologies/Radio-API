@@ -152,7 +152,7 @@ func TestRadioBrowserAPI(t *testing.T) {
 	}
 
 	// Nothing played yet.
-	if list := expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-latest", aliceToken, nil), http.StatusOK); len(list) != 0 {
+	if list := expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-recent", aliceToken, nil), http.StatusOK); len(list) != 0 {
 		t.Errorf("last streams = %+v, want none", list)
 	}
 
@@ -181,7 +181,7 @@ func TestRadioBrowserAPI(t *testing.T) {
 	lastIDs := func() []string {
 		t.Helper()
 		var ids []string
-		for _, s := range expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-latest", aliceToken, nil), http.StatusOK) {
+		for _, s := range expectJSON[[]BrowserStation](f, f.do("GET", base+"/radio-browser-recent", aliceToken, nil), http.StatusOK) {
 			ids = append(ids, s.Id)
 		}
 		return ids
@@ -200,7 +200,7 @@ func TestRadioBrowserAPI(t *testing.T) {
 	f.expect(f.do("GET", stationPath("not-a-station"), aliceToken, nil), http.StatusBadRequest)
 	f.expect(f.do("GET", stationPath(missingStation), aliceToken, nil), http.StatusNotFound)
 	f.expect(f.do("GET", stationPath(jazzStationID), bobToken, nil), http.StatusNotFound)
-	f.expect(f.do("GET", base+"/radio-browser-latest", bobToken, nil), http.StatusNotFound)
+	f.expect(f.do("GET", base+"/radio-browser-recent", bobToken, nil), http.StatusNotFound)
 }
 
 func TestRadioBrowserUnreachable(t *testing.T) {

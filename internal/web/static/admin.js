@@ -73,6 +73,7 @@ function radioRow(r) {
 		el('td', { class: 'long', text: r.mac ?? '' }),
 		el('td', { class: 'long', text: r.r_id ?? '' }),
 		el('td', { text: r.code }),
+		el('td', { text: formatTime(r.last_seen) }),
 		el('td', {}, el('div', { class: 'buttons' },
 			button(t('button.edit'), () => openRadio(r)),
 			el('a', { class: 'button', href: `/app/radios/${r.id}/edit`, text: t('admin.radio.items') }),

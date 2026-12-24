@@ -144,11 +144,12 @@ func userJSON(u store.User) User {
 // radioJSON converts a stored radio to the API type.
 func radioJSON(rd store.Radio) Radio {
 	return Radio{
-		Id:     rd.ID,
-		UserId: rd.UserID,
-		Mac:    rd.MAC,
-		RId:    rd.RID,
-		Code:   rd.Code,
+		Id:       rd.ID,
+		UserId:   rd.UserID,
+		Mac:      rd.MAC,
+		RId:      rd.RID,
+		Code:     rd.Code,
+		LastSeen: rd.LastSeen.UTC(),
 	}
 }
 
