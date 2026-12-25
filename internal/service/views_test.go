@@ -2,6 +2,9 @@ package service
 
 import (
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"kimb-technologies.eu/radio-api/internal/media/browser"
@@ -287,4 +290,27 @@ func equal(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// TestRadioBrowserStationOfAPlaylist: a Radio-Browser station whose address is a playlist is played at the
+// address Radio-Browser found in it, when the radio opens it and through the stream route.
+func TestRadioBrowserStationOfAPlaylist(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `[{"stationuuid":"`+jazzUUID+`","name":"Jazz FM","url":"http://stream.test/jazz.m3u","url_resolved":"http://stream.test/jazz.mp3"}]`)
+	}))
+	defer srv.Close()
+	browser.DefaultURL = srv.URL // newFixture restores it
+	f.svc.browser = browser.New(srv.Client())
+
+	const want = "http://stream.test/jazz.mp3"
+	d, err := f.svc.RadioBrowserStation(f.ctx, rd, jazzUUID)
+	if err != nil || d.Entry.Stream.URL != want {
+		t.Errorf("detail: stream %q, err %v; want %q", d.Entry.Stream.URL, err, want)
+	}
+	s, err := f.svc.StreamOf(f.ctx, rd, StreamID{Kind: StreamBrowser, UUID: jazzID})
+	if err != nil || s.URL != want {
+		t.Errorf("stream route: %q, err %v; want %q", s.URL, err, want)
+	}
 }

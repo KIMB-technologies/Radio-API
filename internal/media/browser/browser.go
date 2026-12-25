@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"kimb-technologies.eu/radio-api/internal/media/proxy"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
@@ -44,7 +45,8 @@ var stationIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
 type Station struct {
 	StationUUID string `json:"stationuuid"`
 	Name        string `json:"name"`
-	URL         string `json:"url"`
+	URL         string `json:"url"`          // as Stations returns it, the address to play (see streamURL)
+	URLResolved string `json:"url_resolved"` // the audio behind URL, after playlists and redirects
 	Favicon     string `json:"favicon"`
 	Language    string `json:"language"`
 	Country     string `json:"country"`
@@ -69,10 +71,14 @@ func New(client *http.Client) *Client {
 	return &Client{http: client, base: DefaultURL}
 }
 
-// Stations calls a station list path such as stations/search and returns the stations.
+// Stations calls a station list path such as stations/search and returns the stations. The URL of each is the
+// address to play (see streamURL).
 func (c *Client) Stations(ctx context.Context, path string, query url.Values) ([]Station, error) {
 	var list []Station
 	err := c.get(ctx, path, query, &list)
+	for i := range list {
+		list[i].URL = streamURL(list[i])
+	}
 	return list, err
 }
 
@@ -182,6 +188,17 @@ func CacheStation(u Station, now int64) (store.BrowserStation, bool) {
 		Description: Clip(strings.Join(parts, ", "), MaxDescLength),
 		FetchedAt:   now,
 	}, true
+}
+
+// streamURL returns the address that a radio plays for u. This is URL, but for a playlist the address that
+// Radio-Browser found in it, since the newer radios play no playlists. It is not used for other stations: it has
+// followed the redirects too, which may end at an address that expires or at https.
+func streamURL(u Station) string {
+	p, err := url.Parse(u.URL)
+	if err == nil && proxy.IsPlaylistPath(p.Path) && IsHTTPURL(u.URLResolved) && len(u.URLResolved) <= MaxURLLength {
+		return u.URLResolved
+	}
+	return u.URL
 }
 
 // Clip shortens s to at most n runes.

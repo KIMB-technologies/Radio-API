@@ -39,6 +39,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16f. [x] `app_version` in the admin dump and the export of a radio, and the schema of the admin dump in the spec. See [History.md](History.md).
 16g. [x] Limits for memory and outbound connections: cache sizes, streams per radio, fetches per user, items per radio. See [Architecture.md](Architecture.md#limits) and [History.md](History.md).
 16h. [x] Test with many radios at the same time on one server, also in the CI with the race detector. Fixed: a radio that hung up could hide the own streams from all radios. See [History.md](History.md).
+16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 
 ## Open
 17. [ ] DNS integration
@@ -56,5 +57,8 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
 	- Open: the XML radio shows no logos since the `Content-Length` header was added in step 9; it fetches one logo and does not show it. The JSON radio shows them. A large logo converted by both apps looks the same (256x256 PNG, about 100 KB each), so size alone does not explain it. Not yet checked on the radio; see [History.md](History.md), section "Logos on the XML radio".
 		- Open: should the database logo of a podcast be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
+	- Idea: HLS (`.m3u8`) through the proxy, as one endless stream for the radios that play no HLS. The proxy reloads the playlist, fetches the new segments and joins them, without encoding. Start with AAC and MP3 segments and with MPEG-TS (needs a small demuxer); MP4 fragments and AES-128 later, DRM is not possible
+		- First check that the JSON radio plays an endless AAC (ADTS) stream, since the audio of HLS is mostly AAC
+		- 11 % of the 5000 most clicked stations of Radio-Browser are HLS, but only 11 of the 520 German ones (December 2026)
 	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
-	- Update the `r_id` parsing and the docs at https://github.com/kimbtech/WiFi-RadioAPI
+		- Update the `r_id` parsing docs at https://github.com/kimbtech/WiFi-RadioAPI

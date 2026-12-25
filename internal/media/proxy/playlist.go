@@ -1,0 +1,204 @@
+package proxy
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"time"
+
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
+)
+
+// The newer radios play no playlists, and an address in a playlist may be https, which the older ones do not
+// play. So the proxy opens a playlist (M3U or PLS) and streams the first address in it that works. HLS is
+// another thing, although it has the same types: its playlist lists short parts of the audio and changes all the
+// time. It is passed on as it is.
+
+const (
+	// maxPlaylist is how much of a playlist is read. The playlist of a station has a few lines.
+	maxPlaylist = 64 << 10
+	// maxPlaylistDepth is how many playlists may follow each other, each named by the one before.
+	maxPlaylistDepth = 3
+	// maxPlaylistFetches bounds the requests of one stream, over all its playlists.
+	maxPlaylistFetches = 8
+	// playlistTimeout is how long reading one playlist may take, after its headers.
+	playlistTimeout = 10 * time.Second
+)
+
+// errPlaylist means that a playlist has no address that could be tried.
+var errPlaylist = errors.New("the playlist has no address of a stream")
+
+// playlistTypes are the types of M3U and PLS playlists.
+var playlistTypes = map[string]bool{
+	"audio/x-mpegurl":               true,
+	"audio/mpegurl":                 true,
+	"application/x-mpegurl":         true,
+	"application/mpegurl":           true,
+	"application/vnd.apple.mpegurl": true,
+	"audio/x-scpls":                 true,
+	"audio/scpls":                   true,
+	"application/pls+xml":           true,
+}
+
+// hasPlaylistName reports whether the path of u ends as a playlist does.
+func hasPlaylistName(u *url.URL) bool {
+	return u != nil && IsPlaylistPath(u.Path)
+}
+
+// IsPlaylistPath reports whether the path p has the extension of an M3U or PLS playlist. The extension of HLS
+// (.m3u8) is not one of them.
+func IsPlaylistPath(p string) bool {
+	switch strings.ToLower(path.Ext(p)) {
+	case ".m3u", ".pls":
+		return true
+	}
+	return false
+}
+
+// isPlaylist reports whether resp is a playlist: by its type, or by its name if the type says nothing.
+func isPlaylist(resp *http.Response) bool {
+	typ, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	switch {
+	case playlistTypes[typ]:
+		return true
+	case typ == "", typ == "text/plain", typ == "application/octet-stream", typ == "binary/octet-stream":
+		return hasPlaylistName(resp.Request.URL)
+	}
+	return false
+}
+
+// opener opens the audio of one stream. fetches counts its requests.
+type opener struct {
+	client  *http.Client
+	header  http.Header // the headers of the radio, for the audio and not for the playlists
+	fetches int
+}
+
+// open requests rawURL and returns the answer with the audio, whose body the caller closes. A playlist is opened
+// and its addresses are tried in order. An answer that is not the audio (an error status, or a type that is not
+// media, see checkMedia) is an error. depth is the number of playlists that led to rawURL.
+func (o *opener) open(ctx context.Context, rawURL string, depth int) (*http.Response, error) {
+	header := o.header
+	if u, err := url.Parse(rawURL); err == nil && hasPlaylistName(u) {
+		header = nil // a range of the audio is not one of the playlist
+	}
+	resp, err := o.fetch(ctx, rawURL, header)
+	if err != nil {
+		return nil, err
+	}
+	if len(header) > 0 && resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotModified && isPlaylist(resp) {
+		// a playlist without the name of one: again, without the range
+		resp.Body.Close()
+		if resp, err = o.fetch(ctx, rawURL, nil); err != nil {
+			return nil, err
+		}
+	}
+	if resp.StatusCode != http.StatusOK || !isPlaylist(resp) {
+		if err := checkMedia(resp); err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+		return resp, nil
+	}
+
+	text, err := readPlaylist(resp)
+	if err != nil {
+		resp.Body.Close()
+		return nil, fmt.Errorf("read playlist: %w", err)
+	}
+	if isHLS(text) {
+		if err := checkMedia(resp); err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+		resp.Body = &prefixed{Reader: io.MultiReader(bytes.NewReader(text), resp.Body), Closer: resp.Body}
+		return resp, nil
+	}
+	resp.Body.Close()
+	if depth == maxPlaylistDepth {
+		return nil, errors.New("too many playlists that name each other")
+	}
+
+	err = errPlaylist
+	for _, next := range playlistURLs(text, resp.Request.URL) {
+		var audio *http.Response
+		if audio, err = o.open(ctx, next, depth+1); err == nil {
+			return audio, nil
+		}
+		if ctx.Err() != nil || o.fetches >= maxPlaylistFetches {
+			break
+		}
+	}
+	return nil, err
+}
+
+// fetch sends one request, if the stream may send another one.
+func (o *opener) fetch(ctx context.Context, rawURL string, header http.Header) (*http.Response, error) {
+	if o.fetches >= maxPlaylistFetches {
+		return nil, errors.New("too many addresses of the playlist do not work")
+	}
+	o.fetches++
+	return outbound.Fetch(ctx, o.client, http.MethodGet, rawURL, header)
+}
+
+// prefixed is a body of which the first part was read already.
+type prefixed struct {
+	io.Reader
+	io.Closer
+}
+
+// readPlaylist reads the body of resp, up to maxPlaylist bytes and for up to playlistTimeout. The body stays open.
+func readPlaylist(resp *http.Response) ([]byte, error) {
+	timer := time.AfterFunc(playlistTimeout, func() { resp.Body.Close() }) // ends the read
+	text, err := io.ReadAll(io.LimitReader(resp.Body, maxPlaylist))
+	if !timer.Stop() && err == nil {
+		err = context.DeadlineExceeded // closed after the read, so the rest is gone
+	}
+	return text, err
+}
+
+// isHLS reports whether the playlist text is one of HLS: only these have tags that start with EXT-X.
+func isHLS(text []byte) bool {
+	return bytes.HasPrefix(text, []byte("#EXT-X-")) || bytes.Contains(text, []byte("\n#EXT-X-"))
+}
+
+// playlistURLs returns the http and https addresses of an M3U or PLS playlist, in its order. An address may be
+// relative to base, the address of the playlist.
+func playlistURLs(text []byte, base *url.URL) []string {
+	text = bytes.TrimPrefix(text, []byte("\xef\xbb\xbf")) // the byte order mark
+	pls := false
+	var out []string
+	lines := bufio.NewScanner(bytes.NewReader(text))
+	lines.Buffer(nil, maxPlaylist+1)
+	for lines.Scan() {
+		line := strings.TrimSpace(lines.Text())
+		if strings.EqualFold(line, "[playlist]") {
+			pls = true
+			continue
+		}
+		if pls {
+			key, value, ok := strings.Cut(line, "=") // File1=http://...
+			if !ok || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(key)), "file") {
+				continue
+			}
+			line = strings.TrimSpace(value)
+		}
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		u, err := base.Parse(line)
+		if err != nil || !outbound.IsHTTPURL(u.String()) {
+			continue
+		}
+		out = append(out, u.String())
+	}
+	return out
+}

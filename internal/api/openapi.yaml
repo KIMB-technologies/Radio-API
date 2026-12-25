@@ -1384,6 +1384,7 @@ paths:
         elements send by themselves). A radio_token must belong to the radio `{id}`, otherwise the answer is 404; with
         a radio_token no other token is read. Other query parameters, such as the `mac` an XML radio adds, are ignored.
         Errors of this route are JSON, as on the rest of /api/.
+        If the address of a proxied item is an M3U or PLS playlist, the answer is the audio of the first address in it that works. An HLS playlist is passed on as it is.
         A radio plays at most 3 streams through the server at once, proxied and Nextcloud ones together. One more stops the oldest.
       security:
         - radioTokenAuth: []

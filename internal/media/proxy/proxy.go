@@ -59,7 +59,27 @@ func isMedia(contentType string) bool {
 	return mediaTypes[typ]
 }
 
+// checkMedia reports whether resp is an answer to pass on: one with a good status and a media type (see isMedia).
+// An answer without a type gets application/octet-stream.
+func checkMedia(resp *http.Response) error {
+	switch resp.StatusCode {
+	case http.StatusNotModified:
+		return nil
+	case http.StatusOK, http.StatusPartialContent:
+	default:
+		return fmt.Errorf("upstream answered %s", resp.Status)
+	}
+	switch ct := resp.Header.Get("Content-Type"); {
+	case ct == "":
+		resp.Header.Set("Content-Type", "application/octet-stream")
+	case !isMedia(ct):
+		return fmt.Errorf("%w: %q", ErrNotMedia, ct)
+	}
+	return nil
+}
+
 // Stream copies the audio at rawURL to w, passing on range and conditional request headers, so seeking works.
+// If rawURL is a playlist (M3U or PLS), the audio is that of the first address in it that works (see opener).
 // Only media is passed on (see isMedia): an answer without a type is sent as application/octet-stream, any
 // other type is ErrNotMedia. The answer is sent with nosniff and a sandbox policy, so a browser never runs it
 // as a page. It returns an error only if the upstream request fails before anything was written to w. The
@@ -72,23 +92,12 @@ func Stream(w http.ResponseWriter, r *http.Request, client *http.Client, rawURL 
 		}
 	}
 
-	resp, err := outbound.Fetch(r.Context(), client, http.MethodGet, rawURL, header)
+	o := opener{client: client, header: header}
+	resp, err := o.open(r.Context(), rawURL, 0)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusNotModified {
-		return fmt.Errorf("upstream answered %s", resp.Status)
-	}
-
-	if resp.StatusCode != http.StatusNotModified {
-		switch ct := resp.Header.Get("Content-Type"); {
-		case ct == "":
-			resp.Header.Set("Content-Type", "application/octet-stream")
-		case !isMedia(ct):
-			return fmt.Errorf("%w: %q", ErrNotMedia, ct)
-		}
-	}
 
 	for _, name := range forwardedResponseHeaders {
 		if v := resp.Header.Get(name); v != "" {

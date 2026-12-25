@@ -134,7 +134,7 @@ func TestStreamPassesMediaWithNosniff(t *testing.T) {
 	} {
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header()["Content-Type"] = []string{ct}
-			_, _ = w.Write([]byte("abc"))
+			_, _ = w.Write([]byte("#EXTM3U\n#EXT-X-VERSION:3\n")) // for the HLS type; any other body is not read
 		}))
 		req := httptest.NewRequest(http.MethodGet, "/stream", nil)
 		rec := httptest.NewRecorder()
