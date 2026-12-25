@@ -23,6 +23,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
@@ -50,7 +51,8 @@ type Stream = media.Stream
 // Options are the shared dependencies of a Service. The caller creates them once.
 type Options struct {
 	Store    *store.Store
-	Client   *http.Client    // outbound client: final URLs and played streams; nil is outbound.NewClient(false)
+	Client   *http.Client    // outbound client of the played streams; nil is outbound.NewClient(false)
+	Fetch    *http.Client    // outbound client of the final URLs, with the limit of fetches (see limit.Fetches); nil is Client
 	Podcasts *podcast.Loader // loads podcast feeds
 	Browser  *browser.Client // Radio-Browser client
 	Tracker  *Tracker        // listening state, shared with all adapters
@@ -68,6 +70,7 @@ type Options struct {
 type Service struct {
 	store    *store.Store
 	client   *http.Client
+	fetch    *http.Client
 	podcasts *podcast.Loader
 	browser  *browser.Client
 	tracker  *Tracker
@@ -77,7 +80,8 @@ type Service struct {
 	sessions *music.Cache                    // the streams of Nextcloud stations, see nextcloud.go
 	stations *cache.Cache[[]browser.Station] // Radio-Browser station lists, by path and query
 	entries  *cache.Cache[[]browser.Entry]   // Radio-Browser lists of names, by path and query
-	browses  browseMemory                    // the last Radio-Browser page of each radio, see SetLastBrowse
+	browses  *cache.Cache[Place]             // the last Radio-Browser page of each radio, see SetLastBrowse
+	playing  *limit.Streams                  // the running streams of each radio, see StartStream
 }
 
 // New returns a Service with the given dependencies.
@@ -90,9 +94,14 @@ func New(o Options) *Service {
 	if client == nil {
 		client = outbound.NewClient(false)
 	}
+	fetch := o.Fetch
+	if fetch == nil {
+		fetch = client
+	}
 	return &Service{
 		store:    o.Store,
 		client:   client,
+		fetch:    fetch,
 		podcasts: o.Podcasts,
 		browser:  o.Browser,
 		tracker:  o.Tracker,
@@ -100,13 +109,16 @@ func New(o Options) *Service {
 		streams:  o.Streams,
 		now:      now,
 		sessions: music.NewCache(),
-		stations: cache.New[[]browser.Station](o.CacheExpire),
-		entries:  cache.New[[]browser.Entry](o.CacheExpire),
+		stations: cache.NewLimited[[]browser.Station](o.CacheExpire, maxBrowserAnswers, nil),
+		entries:  cache.NewLimited[[]browser.Entry](o.CacheExpire, maxBrowserAnswers, nil),
+		browses:  cache.NewLimited(browseLifetime, maxBrowses, placeSize),
+		playing:  limit.NewStreams(maxStreams),
 	}
 }
 
 // HTTPClient returns the outbound client of the service. The stream route plays with it (media.Play), so a
-// played stream follows the same network rules (PROXY_LOCAL_RANGE) as the feeds and final URLs.
+// played stream follows the same network rules (PROXY_LOCAL_RANGE) as the feeds and final URLs. It has no limit of
+// fetches: streams are limited by StartStream.
 func (s *Service) HTTPClient() *http.Client {
 	return s.client
 }

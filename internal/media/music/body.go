@@ -245,7 +245,9 @@ func (g *segment) fill() {
 			if err != io.EOF && err != io.ErrUnexpectedEOF {
 				log.Printf("music: file %s: %v; sending zeros for the rest", g.name, err)
 			}
-			rest := g.size - g.have
+			// without a source the rest is zeros, made part by part: the rest may be as large as the stream
+			g.Close()
+			rest := n - int64(read)
 			g.buf = append(g.buf, make([]byte, rest)...)
 			g.have += rest
 		}

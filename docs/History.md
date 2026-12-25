@@ -693,3 +693,13 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - The legacy app saves an empty or invalid URL as the text `invalid`, so the import skipped every station without a logo. The logo `invalid` is now imported as no logo (reported by the owner). A `url` of `invalid` is still skipped, since the item cannot be played.
 - An empty description is saved as `empty` there, and is now imported as no description (owner's decision). Names and categories called `empty` stay as they are.
 - Test: `TestImportLegacy` (station B).
+
+## Limits for memory and connections (after step 16)
+
+- Why: every cache had a lifetime but no size, and a user could start any number of fetches and proxied streams (the owner's question about many users). The limits are in [Architecture.md](Architecture.md#limits).
+- Fixed: a file of a Nextcloud share that ended before its claimed size was padded with zeros in one allocation, up to 2 GiB. A share made for this could stop the server. The zeros are now made part by part.
+- Fixed: every request with an unknown `restart` marker makes a new Nextcloud session that lives 6 hours. The cache of the sessions now has a limit.
+- Decided: separate limits instead of one of 5 connections per user, because running streams would block logos and feeds. A stream above the limit stops the oldest instead of being refused, since a radio that reconnects would be locked out.
+- Decided: at most 5000 stations and podcasts per radio. This replaces the earlier rule of no limit (`TestNoItemLimitPerKind`). A radio that has more keeps them.
+- The lists of the radios were already cut to 200 entries (step 8), as in the legacy app. This now has a test for both protocols, `TestLongListsAreCut`.
+- Tests: `TestStreamLimitStopsTheOldest`, `TestFetches`, `TestStreamsStopTheOldest`, `TestLimitedRemovesOldest`, `TestCacheIsLimited`, `TestShortFileIsPaddedInParts`, `TestBusyIsNotAFailure`, `TestItemLimit`, `TestImportItemLimit`.

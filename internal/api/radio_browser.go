@@ -8,10 +8,11 @@ import (
 
 // SearchBrowserStations finds Radio-Browser stations by name, most clicked first, and caches them.
 func (s *Server) SearchBrowserStations(w http.ResponseWriter, r *http.Request, params SearchBrowserStationsParams) {
-	if _, _, ok := s.authenticate(w, r); !ok {
+	user, _, ok := s.authenticate(w, r)
+	if !ok {
 		return
 	}
-	found, err := s.svc.SearchStations(r.Context(), params.Name)
+	found, err := s.svc.SearchStations(r.Context(), user, params.Name)
 	if err != nil {
 		writeStoreError(w, err)
 		return

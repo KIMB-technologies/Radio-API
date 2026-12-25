@@ -33,6 +33,7 @@ func episodeAt(feed podcast.Feed, n int) (podcast.Episode, bool) {
 // list of the radio shows it: a started episode of this podcast is reverted to unread (see
 // service.Tracker.Listed). A station is ErrInvalid; a feed that cannot be loaded is ErrUpstream.
 func (s *Service) Podcast(ctx context.Context, rd store.Radio, id int) (Podcast, error) {
+	ctx = forRadio(ctx, rd)
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return Podcast{}, err
@@ -73,6 +74,7 @@ func (s *Service) Finished(ctx context.Context, rd store.Radio) (map[string]bool
 // PlayEpisode starts the episode n of the podcast id of rd and returns it. The episode becomes
 // the started one of its podcast in the listening state (see service.Tracker.Start).
 func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (Playing, error) {
+	ctx = forRadio(ctx, rd)
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return Playing{}, err
@@ -100,6 +102,7 @@ func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (P
 // SetFinished marks the episode n of the podcast id of rd as finished or unread. A manual change keeps
 // its state: the started episode is forgotten, not reverted.
 func (s *Service) SetFinished(ctx context.Context, rd store.Radio, id, n int, finished bool) error {
+	ctx = forRadio(ctx, rd)
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return err

@@ -22,6 +22,8 @@ import (
 	"sync"
 	"time"
 
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
@@ -36,6 +38,8 @@ const (
 	MaxDownload = 5 << 20
 	// downloadTimeout limits one download, whatever the request that started it did.
 	downloadTimeout = 20 * time.Second
+	// maxFailed is the size of the remembered failed downloads, in bytes.
+	maxFailed = 4 << 20
 )
 
 var (
@@ -50,11 +54,11 @@ var (
 type Cache struct {
 	dir    string
 	client *http.Client
-	ttl    time.Duration // how long a failed download is not tried again
+
+	failed *cache.Cache[struct{}] // the URLs whose download failed
 
 	mu       sync.Mutex
-	failed   map[string]time.Time // URL -> time of the failure
-	inFlight map[string]*keyLock  // file name -> lock of its download
+	inFlight map[string]*keyLock // file name -> lock of its download
 }
 
 type keyLock struct {
@@ -77,8 +81,7 @@ func New(dir string, client *http.Client, ttl time.Duration) (*Cache, error) {
 	return &Cache{
 		dir:      dir,
 		client:   client,
-		ttl:      ttl,
-		failed:   map[string]time.Time{},
+		failed:   cache.NewLimited(ttl, maxFailed, func(url string, _ struct{}) int { return 100 + len(url) }),
 		inFlight: map[string]*keyLock{},
 	}, nil
 }
@@ -115,7 +118,7 @@ func (c *Cache) Get(ctx context.Context, url string) (png []byte, ok bool) {
 	if data, err := os.ReadFile(path); err == nil {
 		return data, true
 	}
-	if c.recentlyFailed(url) {
+	if _, failed := c.failed.Get(url); failed {
 		return nil, false
 	}
 
@@ -138,7 +141,10 @@ func (c *Cache) Get(ctx context.Context, url string) (png []byte, ok bool) {
 	}
 	if err != nil {
 		log.Printf("images: logo %s: %v", url, err)
-		c.setFailed(url)
+		// a full limit of fetches says nothing about the logo, so it is tried again
+		if !errors.Is(err, limit.ErrBusy) {
+			c.failed.Set(url, struct{}{})
+		}
 		return nil, false
 	}
 	return data, true
@@ -206,29 +212,8 @@ func (c *Cache) Clear() (int, error) {
 			os.Remove(filepath.Join(c.dir, e.Name()))
 		}
 	}
-	c.mu.Lock()
-	c.failed = map[string]time.Time{}
-	c.mu.Unlock()
+	c.failed.Clear()
 	return removed, nil
-}
-
-func (c *Cache) recentlyFailed(url string) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	at, ok := c.failed[url]
-	return ok && time.Since(at) < c.ttl
-}
-
-func (c *Cache) setFailed(url string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := time.Now()
-	for u, at := range c.failed { // forget expired failures, so the map stays small
-		if now.Sub(at) >= c.ttl {
-			delete(c.failed, u)
-		}
-	}
-	c.failed[url] = now
 }
 
 // lock locks the download of one file name and returns the unlock function. Locks are dropped when unused.

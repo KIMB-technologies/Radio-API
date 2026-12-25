@@ -73,6 +73,7 @@ func (s *Service) ImageOf(ctx context.Context, radioID int, text string) (ImageR
 	if err != nil {
 		return ImageResult{}, err
 	}
+	ctx = forRadio(ctx, rd)
 	source, err := s.imageSource(ctx, rd, id)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {

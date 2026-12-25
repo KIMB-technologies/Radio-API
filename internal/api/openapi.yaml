@@ -769,6 +769,7 @@ paths:
       tags:
         - app_radios_items
       summary: Add a station or podcast
+      description: A radio can have at most 5000 stations and podcasts together. One more is 400.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -933,7 +934,8 @@ paths:
         same kind, name, URL and category as one the radio has already is not added again. Finished episodes are
         added. Last streams of stations and podcasts are kept; the Radio-Browser stations of the last streams become
         stations in the category `Radio-Browser latest`, as in the import of the legacy app, so that no Radio-Browser
-        requests are needed. Entries that are not valid are skipped and listed in `warnings`. A radio that uses the
+        requests are needed. Entries that are not valid, and stations and podcasts above the limit of 5000 of the
+        radio, are skipped and listed in `warnings`. A radio that uses the
         stations and podcasts of another radio (a merge) cannot import (409).
       security:
         - bearerAuth: []
@@ -1382,6 +1384,7 @@ paths:
         elements send by themselves). A radio_token must belong to the radio `{id}`, otherwise the answer is 404; with
         a radio_token no other token is read. Other query parameters, such as the `mac` an XML radio adds, are ignored.
         Errors of this route are JSON, as on the rest of /api/.
+        A radio plays at most 3 streams through the server at once, proxied and Nextcloud ones together. One more stops the oldest.
       security:
         - radioTokenAuth: []
         - bearerAuth: []
@@ -1424,6 +1427,7 @@ paths:
         A request for the first bytes (no Range header, or `bytes=0-`) starts the stream again: a stream younger than 3 hours keeps its order, an older one is shuffled again. A request with a Range (`bytes=N-` or `bytes=N-M`) continues the stream at byte N, as a radio does after a broken connection. If there is no stream to continue, the answer is a 302 to the same URL with a `restart` parameter, and the radio gets the stream from byte 0.
         The files are not decoded. The ID3 tags and the Xing header frame of each file are sent as zeros, so every byte offset of the stream is exact. A file that cannot be read is sent as zeros for its whole length.
         Only the ID of a station is valid: an episode or a Radio-Browser UUID is 400. Other stations answer 404.
+        The stream counts for the limit of 3 streams of the radio, as on the stream route.
         Who may call it: as for the stream route, the radio_token of the radio in the query, or a token of its owner or of an admin.
       security:
         - radioTokenAuth: []

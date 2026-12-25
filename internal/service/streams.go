@@ -91,6 +91,7 @@ func (id StreamID) String() string {
 // Nextcloud station (it is played through its own route, see NextcloudStream), ErrUpstream when a podcast
 // feed cannot be loaded.
 func (s *Service) StreamOf(ctx context.Context, rd store.Radio, id StreamID) (media.Stream, error) {
+	ctx = forRadio(ctx, rd)
 	if id.Kind == StreamBrowser {
 		return s.browserStream(ctx, id.UUID)
 	}

@@ -30,6 +30,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/update"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 	"kimb-technologies.eu/radio-api/internal/web"
 )
@@ -37,6 +38,14 @@ import (
 // shutdownTimeout is how long running requests may take after SIGINT or SIGTERM. Proxied streams
 // never end by themselves, so they are cut off after it.
 const shutdownTimeout = 10 * time.Second
+
+// The fetches of feeds, logos, Radio-Browser and final URLs that run at once: of one user (or of one radio without
+// user) and in all. More of them wait up to fetchWait for a free slot, then they fail.
+const (
+	maxFetchesPerOwner = 5
+	maxFetches         = 30
+	fetchWait          = 5 * time.Second
+)
 
 // unusedRadioAge is how long an unclaimed radio without content is kept after its last call; cleanupInterval
 // is how often such radios are looked for.
@@ -107,10 +116,12 @@ func run(cfgPath string) error {
 
 	// The shared dependencies are created once here, so all adapters share their caches and listening state.
 	client := outbound.NewClient(cfg.ProxyLocalRange)
+	// feeds, logos, Radio-Browser and final URLs; the played streams use client, see service.StartStream
+	fetch := limit.NewFetches(maxFetchesPerOwner, maxFetches, fetchWait).Client(client)
 
 	var imageCache *images.Cache
 	if cfg.ImageCache != config.ImageCacheOff && cfg.ImageCache != "" {
-		imageCache, err = images.New(cfg.ImageCache, client, cfg.CacheExpire)
+		imageCache, err = images.New(cfg.ImageCache, fetch, cfg.CacheExpire)
 		if err != nil {
 			return err
 		}
@@ -135,8 +146,9 @@ func run(cfgPath string) error {
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
-		Podcasts:    podcast.NewLoader(client, cfg.CacheExpire),
-		Browser:     browser.New(client),
+		Fetch:       fetch,
+		Podcasts:    podcast.NewLoader(fetch, cfg.CacheExpire),
+		Browser:     browser.New(fetch),
 		Tracker:     service.NewTracker(st, time.Now),
 		Images:      imageCache,
 		Streams:     streams,

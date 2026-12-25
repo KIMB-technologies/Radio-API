@@ -44,6 +44,7 @@ func (s *Service) Station(ctx context.Context, rd store.Radio, id int, record bo
 // started one of its podcast, is read from now on, and the podcast is recorded in Recent (see PlayEpisode).
 // The previous page is the podcast. The stream is resolved, as it is for playing.
 func (s *Service) Episode(ctx context.Context, rd store.Radio, id, n int) (Detail, error) {
+	ctx = forRadio(ctx, rd)
 	prev := Place{Kind: PlacePodcast, ID: id}
 	playing, err := s.PlayEpisode(ctx, rd, id, n)
 	if errors.Is(err, ErrInvalid) {

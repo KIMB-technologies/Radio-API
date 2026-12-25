@@ -55,14 +55,14 @@ func SearchQuery(name string) url.Values {
 	}
 }
 
-// SearchStations finds Radio-Browser stations by name, most clicked first, and keeps them in the
+// SearchStations finds Radio-Browser stations by name for user, most clicked first, and keeps them in the
 // station cache of the store. The name is required.
-func (s *Service) SearchStations(ctx context.Context, name string) ([]store.BrowserStation, error) {
+func (s *Service) SearchStations(ctx context.Context, user store.User, name string) ([]store.BrowserStation, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fail(ErrInvalid, "name is required", nil)
 	}
-	found, err := s.BrowserStations(ctx, "stations/search", SearchQuery(name))
+	found, err := s.BrowserStations(forUser(ctx, user.ID), "stations/search", SearchQuery(name))
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +102,7 @@ func (s *Service) BrowserLastStreams(ctx context.Context, rd store.Radio) ([]sto
 // remembered as last stream of the content radio, and its click is counted at Radio-Browser. It returns
 // the station, whose URL is the stream. An unknown station is ErrNotFound.
 func (s *Service) PlayBrowserStation(ctx context.Context, rd store.Radio, uuid string) (browser.Station, error) {
+	ctx = forRadio(ctx, rd)
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return browser.Station{}, err

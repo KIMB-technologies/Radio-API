@@ -34,7 +34,7 @@ type Tracker struct {
 
 // FinalURL follows the redirects of rawURL and returns the address they end at. A failure is ErrUpstream.
 func (s *Service) FinalURL(ctx context.Context, rawURL string) (string, error) {
-	final, err := proxy.FinalURL(ctx, s.client, rawURL)
+	final, err := proxy.FinalURL(ctx, s.fetch, rawURL)
 	if err != nil {
 		return "", fail(ErrUpstream, "stream could not be resolved", fmt.Errorf("final url %q: %w", rawURL, err))
 	}

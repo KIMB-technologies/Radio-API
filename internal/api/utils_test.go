@@ -343,3 +343,65 @@ func TestStreamRefusesProxiedPage(t *testing.T) {
 		t.Errorf("proxied audio headers: %v", h)
 	}
 }
+
+// A radio plays three proxied streams at once. The fourth stops the oldest, also when the client of that one
+// does not read any more, as after a lost connection.
+func TestStreamLimitStopsTheOldest(t *testing.T) {
+	f := newStreamFixture(t)
+	upstreamDone := make(chan struct{}, 4)
+	live := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() { upstreamDone <- struct{}{} }()
+		w.Header().Set("Content-Type", "audio/mpeg")
+		for buf := make([]byte, 32<<10); ; {
+			if _, err := w.Write(buf); err != nil {
+				return
+			}
+		}
+	}))
+	defer live.Close()
+	st, err := f.st.CreateItem(context.Background(), f.radio.ID, store.ItemInput{
+		Kind: store.KindStation, Type: "radio", Name: "Live", URL: live.URL, Proxy: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(f.h)
+	defer srv.Close()
+
+	var bodies []io.ReadCloser
+	defer func() {
+		for _, b := range bodies {
+			b.Close()
+		}
+	}()
+	play := func() {
+		t.Helper()
+		resp, err := http.Get(srv.URL + f.base + strconv.Itoa(st.ID) + "?radio_token=" + f.radio.RadioToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies = append(bodies, resp.Body)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", resp.StatusCode)
+		}
+	}
+	for range 3 {
+		play()
+	}
+	select {
+	case <-upstreamDone:
+		t.Fatal("a stream was stopped below the limit")
+	case <-time.After(200 * time.Millisecond):
+	}
+	play()
+	select {
+	case <-upstreamDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the oldest stream was not stopped")
+	}
+	if _, err := io.Copy(io.Discard, bodies[0]); err == nil {
+		t.Error("the stopped stream ended like a complete one")
+	}
+	if _, err := io.ReadFull(bodies[3], make([]byte, 1<<10)); err != nil {
+		t.Errorf("the new stream does not play: %v", err)
+	}
+}

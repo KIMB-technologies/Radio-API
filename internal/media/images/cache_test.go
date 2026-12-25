@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
@@ -248,5 +249,30 @@ func TestCheckWritable(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(ro, 0o755) })
 	if err := c.Check(); err == nil {
 		t.Error("read-only directory: Check gave no error")
+	}
+}
+
+// A logo that got no fetch slot is not remembered as failed.
+func TestBusyIsNotAFailure(t *testing.T) {
+	if !Available {
+		t.Skip("the minimal build has no image cache")
+	}
+	var hits atomic.Int32
+	srv := logoServer(t, &hits, 0)
+	client := limit.NewFetches(1, 1, time.Millisecond).Client(outbound.NewClient(true))
+	c, err := New(t.TempDir(), client, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Get(srv.URL + "/logo.png") // holds the only slot
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.Get(context.Background(), srv.URL+"/logo.png"); ok {
+		t.Fatal("logo loaded without a slot")
+	}
+	resp.Body.Close()
+	if _, ok := c.Get(context.Background(), srv.URL+"/logo.png"); !ok {
+		t.Error("logo not loaded once the slot is free")
 	}
 }

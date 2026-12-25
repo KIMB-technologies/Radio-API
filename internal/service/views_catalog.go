@@ -208,6 +208,7 @@ func categoryListing(cg catalog, name, kind string) Listing {
 // item, is ErrNotFound; a feed that cannot be loaded is ErrUpstream. Both errors come with the listing's
 // previous page, so the adapters can show the page as they need.
 func (s *Service) PodcastView(ctx context.Context, rd store.Radio, id int) (Listing, error) {
+	ctx = forRadio(ctx, rd)
 	cg, err := s.loadCatalog(ctx, rd)
 	if err != nil {
 		return Listing{}, err

@@ -18,7 +18,7 @@ internal/service      all radio tasks: views, items, categories, podcasts, liste
 internal/links        the paths of the view places, stream and image links, shared by api and radioapi
         |
 internal/media        podcast feeds, browser (Radio-Browser), images, music (Nextcloud), ownstreams, proxy, play
-internal/utils        auth, cache, natural, outbound, phpurl
+internal/utils        auth, cache, limit, natural, outbound, phpurl
         |
 internal/store, access, config, i18n
 ```
@@ -78,7 +78,7 @@ The Radio-API core (`internal/radioapi`) turns the views into pages: the paths o
 - Authentication: as for the stream route (the `radio_token` of the radio, or the token of its owner or an admin). `streamId` is the station ID. An episode or a Radio-Browser UUID is 400, another station 404.
 - Files: the share is listed through the podcast loader (`KindNextcloud`), which uses the download links of Nextcloud 31 and later. `LEGACY_NEXTCLOUD` is not read. Only `.mp3` and `.aac` files with a known size are played. A stream has one format, the one of most of the files (MP3 on a tie); the other files are left out.
 - Layout (`internal/media/music`): the files are shuffled and laid out at their own sizes, one pass after another. The pass is repeated as often as fits under 2^31-2 bytes, the length some radio firmware can read, so the stream does not end after one pass. Files past that length are left out.
-- Bytes: nothing is decoded or encoded. The payload of an ID3v2 tag, the Xing/Info header frame and an ID3v1 tag are sent as zeros, so the offsets of the stream are the offsets in the files, and `Content-Length` and `Content-Range` are exact. The ID3v2 header stays, so the first bytes still show a tag. A file that cannot be read, or is no MP3 or AAC, is sent as zeros for its whole length, so the offsets after it do not move. A file that ends early is padded with zeros.
+- Bytes: nothing is decoded or encoded. The payload of an ID3v2 tag, the Xing/Info header frame and an ID3v1 tag are sent as zeros, so the offsets of the stream are the offsets in the files, and `Content-Length` and `Content-Range` are exact. The ID3v2 header stays, so the first bytes still show a tag. A file that cannot be read, or is no MP3 or AAC, is sent as zeros for its whole length, so the offsets after it do not move. A file that ends early is padded with zeros, made part by part, so a wrong size in the listing takes no memory.
 - Sessions: one per radio and station, so two radios on one station have their own order. They are kept in memory (`music.Cache`) and are not in the JSON dump. A session lives 6 hours from its creation.
   - First bytes (no `Range`, or `bytes=0-`): a session younger than 3 hours keeps its order and starts again at its first file. An older one is replaced by a new shuffle.
   - Later bytes (`Range: bytes=N-` or `bytes=N-M`), as a radio asks after a broken connection: the current session continues at byte N (206). Past the end is 416.
@@ -184,8 +184,29 @@ A podcast without a feed logo shows the default image, whatever its database log
 ## Radio-Browser and caches
 
 - `internal/media/browser` is the Radio-Browser client. Its answers are cached in memory for `CACHE_EXPIRE`, so opening the same view again does not call Radio-Browser again. The cache is not in the dump.
-- The last Radio-Browser page of each radio (for the `previous` link of a station) is kept in memory in the Radio-API core.
-- `internal/utils/cache` is the general cache with expiry. It is used for resolved domain IPs and for the other caches. No Redis, no external cache.
+- The last Radio-Browser page of each radio (for the `previous` link of a station) is kept in memory in the service, for 24 hours.
+- `internal/utils/cache` is the general cache with expiry. It is used for feeds, Radio-Browser answers, own streams and failed logos. With `NewLimited` it has a maximum size and removes the oldest entries above it (see [Limits](#limits)). No Redis, no external cache.
+
+## Limits
+
+The limits are constants, not config. They keep one user, or many, from taking all memory or connections.
+
+| What | Limit | Above it | Where |
+| --- | --- | --- | --- |
+| Streams through the server (proxied and Nextcloud) | 3 per radio | the oldest is stopped | `internal/service/limits.go` |
+| Fetches at once: feeds, share listings, logos, Radio-Browser, final URLs | 5 per user (per radio without a user), 30 in all | waits up to 5 s, then fails | `cmd/radio-api/main.go` |
+| Cached feeds and share listings | 64 MiB | the oldest is removed | `internal/media/podcast` |
+| Cached Radio-Browser answers | 1000 lists of stations, 1000 of names | the oldest is removed | `internal/service/limits.go` |
+| Last Radio-Browser pages | 4 MiB, 24 hours | the oldest is removed | `internal/service/limits.go` |
+| Nextcloud sessions | 50,000 files in all (about 10 MB), 6 hours | the oldest is removed; its radio starts again with a 302 | `internal/media/music/session.go` |
+| Remembered failed logos | 4 MiB | the oldest is removed | `internal/media/images` |
+| Stations and podcasts | 5000 per radio | 400; an import skips them with a warning | `internal/store/items.go` |
+| Entries of one list on a radio | 200 | the entries after them are left out | `MaxItems` in `internal/radioapi/model.go` |
+
+- Fetches (`limit.Fetches`): the outbound client of these fetches takes a slot per request, from before the connection until the body is closed; for a logo that includes its conversion. An answer from a cache takes none. The service names the user in the context (`forRadio`, `forUser`). A load that several requests share counts for the first one. A fetch that got no slot (`limit.ErrBusy`) acts like a source that cannot be reached: 502, or the default logo. It is not remembered as a failed logo.
+- Streams (`limit.Streams`, `Service.StartStream`) use the client without slots, since they run for hours. A new stream is never refused, because a radio reconnects before the server notices that its old connection is dead. Stopping one ends its context and sets a write deadline, which also ends a write that is blocked by a dead client. Streams that are only redirected do not count.
+- Lists on a radio: longer ones crash the radios, so `Page.finish` cuts every page to 200 entries after sorting and before the XML or JSON writer, as the legacy app does. Each category is its own list, so a radio reaches all its items when they are sorted into categories. The JSON views and the preview are not cut.
+- Not limited: the size of the logo directory (`IMAGE_CACHE`), the number of radios of a user, and the import of a whole database, which restores a backup in full.
 
 ## Authentication
 

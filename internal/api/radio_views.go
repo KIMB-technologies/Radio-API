@@ -255,10 +255,11 @@ func (s *Server) RadioRecent(w http.ResponseWriter, r *http.Request, id Id) {
 
 // RadioBrowserOverview answers the Radio-Browser overview.
 func (s *Server) RadioBrowserOverview(w http.ResponseWriter, r *http.Request, id Id) {
-	if _, ok := s.ownRadio(w, r, id); !ok {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
 		return
 	}
-	l, err := s.svc.Browse(r.Context(), "", "", 0)
+	l, err := s.svc.Browse(r.Context(), rd, "", "", 0)
 	s.writeListing(w, r, id, l, err)
 }
 
@@ -274,7 +275,8 @@ func (s *Server) RadioBrowserList(w http.ResponseWriter, r *http.Request, id Id,
 
 // browse answers a Radio-Browser list of the radio id; offset is optional.
 func (s *Server) browse(w http.ResponseWriter, r *http.Request, id int, by, term string, offset *int) {
-	if _, ok := s.ownRadio(w, r, id); !ok {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
 		return
 	}
 	page := 0
@@ -285,6 +287,6 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request, id int, by, term
 		writeError(w, http.StatusBadRequest, "offset must not be negative")
 		return
 	}
-	l, err := s.svc.Browse(r.Context(), by, term, page)
+	l, err := s.svc.Browse(r.Context(), rd, by, term, page)
 	s.writeListing(w, r, id, l, err)
 }

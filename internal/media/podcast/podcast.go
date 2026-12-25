@@ -31,7 +31,10 @@ const (
 )
 
 // maxBody limits the size of a feed or a WebDAV listing.
-const maxBody = 10 << 20
+const maxBody = 10 << 20 // 10 MiB
+
+// maxCache limits the size of all cached feeds, in bytes as feedSize counts them.
+const maxCache = 64 << 20 // 64 MiB
 
 // loadTimeout limits one load from a remote host.
 const loadTimeout = 20 * time.Second
@@ -50,6 +53,22 @@ type Feed struct {
 	Title    string
 	Logo     string
 	Episodes []Episode
+}
+
+// feedSize is about the memory a cached feed takes, in bytes: its texts and, per episode, the Episode value.
+func feedSize(key string, f Feed) int {
+	const episode = 64
+	n := len(key) + len(f.Title) + len(f.Logo) + episode*(1+cap(f.Episodes))
+	for _, e := range f.Episodes {
+		n += len(e.Title) + len(e.Description) + len(e.URL)
+	}
+	return n
+}
+
+// trim returns s without the space around it, as a copy: a substring would keep all of s in memory, which
+// feedSize does not see.
+func trim(s string) string {
+	return strings.Clone(strings.TrimSpace(s))
 }
 
 // Loader loads podcast sources and caches the results. Concurrent loads of the same source share one
@@ -71,7 +90,7 @@ type loadCall struct {
 
 // NewLoader creates a loader that uses client for requests and keeps results for ttl.
 func NewLoader(client *http.Client, ttl time.Duration) *Loader {
-	return &Loader{client: client, cache: cache.New[Feed](ttl), loading: map[string]*loadCall{}}
+	return &Loader{client: client, cache: cache.NewLimited(ttl, maxCache, feedSize), loading: map[string]*loadCall{}}
 }
 
 // Load returns the feed for rawURL of the given kind (KindFeed or KindNextcloud). Failed loads are not cached.
@@ -209,8 +228,8 @@ func parseFeed(body []byte) (Feed, error) {
 		if err := dec.DecodeElement(&doc, &start); err != nil {
 			return Feed{}, fmt.Errorf("invalid RSS: %w", err)
 		}
-		feed.Title = strings.TrimSpace(doc.Channel.Title)
-		if logo := strings.TrimSpace(doc.Channel.Image.URL); outbound.IsHTTPURL(logo) {
+		feed.Title = trim(doc.Channel.Title)
+		if logo := trim(doc.Channel.Image.URL); outbound.IsHTTPURL(logo) {
 			feed.Logo = logo
 		}
 		for _, item := range doc.Channel.Items {
@@ -220,7 +239,7 @@ func parseFeed(body []byte) (Feed, error) {
 			}
 			feed.Episodes = append(feed.Episodes, Episode{
 				Title:       titleOr(item.Title),
-				Description: strings.TrimSpace(item.Description),
+				Description: trim(item.Description),
 				URL:         enc,
 			})
 		}
@@ -229,7 +248,7 @@ func parseFeed(body []byte) (Feed, error) {
 		if err := dec.DecodeElement(&doc, &start); err != nil {
 			return Feed{}, fmt.Errorf("invalid Atom: %w", err)
 		}
-		feed.Title = strings.TrimSpace(doc.Title)
+		feed.Title = trim(doc.Title)
 		for _, entry := range doc.Entries {
 			var encs []enclosure
 			for _, link := range entry.Links {
@@ -243,7 +262,7 @@ func parseFeed(body []byte) (Feed, error) {
 			}
 			feed.Episodes = append(feed.Episodes, Episode{
 				Title:       titleOr(entry.Title),
-				Description: strings.TrimSpace(entry.Summary),
+				Description: trim(entry.Summary),
 				URL:         enc,
 			})
 		}
@@ -283,7 +302,7 @@ func pickEnclosure(encs []enclosure) (string, bool) {
 }
 
 func titleOr(title string) string {
-	if t := strings.TrimSpace(title); t != "" {
+	if t := trim(title); t != "" {
 		return t
 	}
 	return "Unnamed"
@@ -362,5 +381,5 @@ func fileName(href string) string {
 	if unescaped, err := url.PathUnescape(href); err == nil {
 		href = unescaped
 	}
-	return path.Base(href)
+	return strings.Clone(path.Base(href)) // a copy, see trim
 }

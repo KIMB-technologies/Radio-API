@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -222,4 +223,28 @@ func TestSessionLocate(t *testing.T) {
 		t.Errorf("second pass maps to file %d/%d, want %d/%d", i2, o2, i1, o1)
 	}
 	_ = expected
+}
+
+// A share may claim a large file and send little of it. The rest is sent as zeros, but never held in memory.
+func TestShortFileIsPaddedInParts(t *testing.T) {
+	const size = 100 << 20
+	s := NewSession(Key{Radio: 1, Station: 2}, KindMP3, []File{{Name: "a.mp3", URL: "u", Size: size}}, time.Unix(0, 0), noShuffle)
+	src := func(context.Context, string, int64) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(testMP3Frame())), nil
+	}
+	body := Body(context.Background(), src, s, 0, size)
+	defer body.Close()
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := io.ReadFull(body, make([]byte, 64<<10)); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if got := after.TotalAlloc - before.TotalAlloc; got > 5<<20 {
+		t.Errorf("%d bytes allocated for the first 64 KiB", got)
+	}
+	if n, err := io.Copy(io.Discard, body); err != nil || n != size-64<<10 {
+		t.Errorf("rest of the stream: %d bytes, %v; want %d", n, err, size-64<<10)
+	}
 }

@@ -38,3 +38,39 @@ func TestSetSweepsExpiredEntries(t *testing.T) {
 		t.Fatalf("Get(c) = %q, %v; want \"3\", true", v, ok)
 	}
 }
+
+func TestLimitedRemovesOldest(t *testing.T) {
+	c := NewLimited(time.Minute, 10, func(_ string, v string) int { return len(v) })
+	c.Set("a", "1234")
+	c.Set("b", "1234")
+	c.Set("a", "123") // set again: now the newest, and its old size does not count
+	c.Set("c", "12345")
+	if _, ok := c.Get("b"); ok {
+		t.Error("the oldest entry is still there")
+	}
+	for _, key := range []string{"a", "c"} {
+		if _, ok := c.Get(key); !ok {
+			t.Errorf("%s was removed", key)
+		}
+	}
+	// an entry above the maximum is not stored and pushes nothing out
+	c.Set("d", "12345678901")
+	if _, ok := c.Get("d"); ok || c.Len() != 2 {
+		t.Errorf("too large entry stored = %v, Len() = %d; want false, 2", ok, c.Len())
+	}
+	c.Clear()
+	c.Set("e", "1234567890")
+	if _, ok := c.Get("e"); !ok || c.Len() != 1 {
+		t.Errorf("after Clear: e found = %v, Len() = %d; want true, 1", ok, c.Len())
+	}
+}
+
+func TestLimitedCountsEntries(t *testing.T) {
+	c := NewLimited[int](time.Minute, 2, nil)
+	for i, key := range []string{"a", "b", "c"} {
+		c.Set(key, i)
+	}
+	if _, ok := c.Get("a"); ok || c.Len() != 2 {
+		t.Errorf("a found = %v, Len() = %d; want false, 2", ok, c.Len())
+	}
+}

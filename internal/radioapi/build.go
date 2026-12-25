@@ -137,7 +137,7 @@ func (b *Builder) Browse(by, term string, offset int) (Page, error) {
 	if by != "" || term != "" {
 		svc.SetLastBrowse(b.rd.ID, service.Place{Kind: service.PlaceBrowse, By: by, Term: term, Offset: offset})
 	}
-	l, err := svc.Browse(b.ctx, by, term, offset)
+	l, err := svc.Browse(b.ctx, b.rd, by, term, offset)
 	p := b.page()
 	p.Self, p.Title, p.Prev = b.place(l.Self), l.Title, b.place(l.Prev)
 	switch {

@@ -3,6 +3,7 @@ package music
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -100,12 +101,20 @@ func (s *Session) Expired(now time.Time) bool {
 	return now.Sub(s.Created) >= Lifetime
 }
 
-// Cache keeps the sessions in memory. A session that is older than Lifetime is dropped. The cache is
+// maxCachedFiles is how many files (name, url, size) all cached sessions hold together, at some 200
+// bytes each. A session counts as one file more, so that small ones are limited too. A variable, so
+// tests can lower it.
+var maxCachedFiles = 50_000
+
+// Cache keeps the sessions in memory. A session that is older than Lifetime is dropped, and so are the oldest
+// ones when all sessions hold more than maxCachedFiles; a stream that is running keeps its session. The cache is
 // not part of the JSON dump, as it is only a cache of the shares.
 type Cache struct {
 	mu    sync.Mutex
 	byKey map[Key]*Session
 	byID  map[string]*Session
+	order []*Session // the sessions of byID, oldest first
+	files int        // the files of all sessions, see maxCachedFiles
 }
 
 // NewCache returns an empty cache.
@@ -136,19 +145,28 @@ func (c *Cache) Put(s *Session, now time.Time) {
 	c.sweep(now)
 	c.byKey[s.Key] = s
 	c.byID[s.ID] = s
+	c.order = append(c.order, s)
+	c.files += len(s.files) + 1
+	for c.files > maxCachedFiles && len(c.order) > 1 {
+		c.dropOldest()
+	}
+}
+
+// dropOldest removes the oldest session. c.mu must be held.
+func (c *Cache) dropOldest() {
+	s := c.order[0]
+	c.order = slices.Delete(c.order, 0, 1)
+	c.files -= len(s.files) + 1
+	delete(c.byID, s.ID)
+	if c.byKey[s.Key] == s {
+		delete(c.byKey, s.Key)
+	}
 }
 
 // sweep drops the expired sessions. c.mu must be held.
 func (c *Cache) sweep(now time.Time) {
-	for id, s := range c.byID {
-		if s.Expired(now) {
-			delete(c.byID, id)
-		}
-	}
-	for key, s := range c.byKey {
-		if s.Expired(now) {
-			delete(c.byKey, key)
-		}
+	for len(c.order) > 0 && c.order[0].Expired(now) {
+		c.dropOldest()
 	}
 }
 

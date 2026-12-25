@@ -364,7 +364,7 @@ func TestPlayingOwnStationRecordsLastStream(t *testing.T) {
 
 func TestSearchStationsNeedsName(t *testing.T) {
 	f := newFixture(t)
-	if _, err := f.svc.SearchStations(f.ctx, "   "); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.SearchStations(f.ctx, f.owner, "   "); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("empty name: err = %v, want ErrInvalid", err)
 	}
 }

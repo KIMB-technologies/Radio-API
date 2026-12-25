@@ -1,8 +1,11 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -151,22 +154,65 @@ func TestItemsValidationAndOwnership(t *testing.T) {
 	}
 }
 
-// There is no limit of stations or podcasts per radio, so more than 999 of each are accepted.
-func TestNoItemLimitPerKind(t *testing.T) {
+// A radio has at most MaxItems stations and podcasts together; another radio has its own limit.
+func TestItemLimit(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTemp(t)
 	rd := newRadio(t, s)
 
-	for i := 0; i < 1000; i++ {
+	var last Item
+	for i := 0; i < MaxItems/2; i++ {
 		if _, err := s.CreateItem(ctx, rd.ID, station("s")); err != nil {
 			t.Fatalf("station %d: %v", i, err)
 		}
-		if _, err := s.CreateItem(ctx, rd.ID, podcast("p")); err != nil {
+		var err error
+		if last, err = s.CreateItem(ctx, rd.ID, podcast("p")); err != nil {
 			t.Fatalf("podcast %d: %v", i, err)
 		}
 	}
-	if list, err := s.ListItems(ctx, rd.ID, KindStation); err != nil || len(list) != 1000 {
-		t.Fatalf("ListItems stations = %d, %v", len(list), err)
+	if _, err := s.CreateItem(ctx, rd.ID, station("over")); !isInvalid(err) {
+		t.Fatalf("item above the limit: err = %v, want ErrInvalid", err)
+	}
+	// an item of a full radio can be changed, and a deleted one makes room
+	if _, err := s.UpdateItem(ctx, rd.ID, last.ID, podcast("new name")); err != nil {
+		t.Errorf("update in a full radio: %v", err)
+	}
+	if err := s.DeleteItem(ctx, rd.ID, last.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateItem(ctx, rd.ID, station("again")); err != nil {
+		t.Errorf("item after a delete: %v", err)
+	}
+}
+
+// An import fills a radio up to MaxItems and lists the items it left out. An item the radio has already is no
+// new one, so it is not left out.
+func TestImportItemLimit(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	if _, err := s.CreateItem(ctx, rd.ID, station("known")); err != nil {
+		t.Fatal(err)
+	}
+
+	d := RadioDump{Format: radioFormatName, FormatVersion: radioFormatVersion}
+	for i := range MaxItems + 1 {
+		in := station(fmt.Sprint("s", i))
+		if i == MaxItems {
+			in.Name = "known"
+		}
+		d.Stations = append(d.Stations, DumpStation{ID: i + 1, Name: in.Name, URL: in.URL, Type: in.Type})
+	}
+	doc, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.ImportRadio(ctx, rd.ID, bytes.NewReader(doc), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Stations != MaxItems-1 || len(res.Warnings) != 1 {
+		t.Errorf("imported %d stations with %d warnings, want %d and 1", res.Stations, len(res.Warnings), MaxItems-1)
 	}
 }
 

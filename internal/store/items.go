@@ -18,6 +18,13 @@ const (
 	maxURLLength  = 1000
 )
 
+// MaxItems is how many stations and podcasts a radio can have together. A radio that has more already keeps
+// them, and the import of a whole database is not limited, so that a backup is restored in full.
+const MaxItems = 5000
+
+// errItemLimit is an ErrInvalid: the radio has MaxItems items.
+var errItemLimit = invalidf("a radio can have at most %d stations and podcasts", MaxItems)
+
 // ItemInput holds the editable fields of a station or podcast.
 type ItemInput struct {
 	Kind        string
@@ -125,7 +132,7 @@ func (s *Store) GetItem(ctx context.Context, radioID, id int) (Item, error) {
 	return queryItem(ctx, s.db, itemColumns+` WHERE id = ? AND radio_id = ?`, id, radioID)
 }
 
-// CreateItem adds a station or podcast to a radio.
+// CreateItem adds a station or podcast to a radio. A radio with MaxItems items answers ErrInvalid.
 func (s *Store) CreateItem(ctx context.Context, radioID int, in ItemInput) (Item, error) {
 	if err := validateItem(&in); err != nil {
 		return Item{}, err
@@ -141,6 +148,13 @@ func (s *Store) CreateItem(ctx context.Context, radioID int, in ItemInput) (Item
 	}
 	if err := checkCategory(ctx, tx, radioID, in.CategoryID); err != nil {
 		return Item{}, err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM items WHERE radio_id = ?`, radioID).Scan(&n); err != nil {
+		return Item{}, err
+	}
+	if n >= MaxItems {
+		return Item{}, errItemLimit
 	}
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO items (radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id)

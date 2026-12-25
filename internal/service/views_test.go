@@ -218,7 +218,7 @@ func TestRadioBrowserStationDetailAndRecent(t *testing.T) {
 func TestBrowseOverviewMenusAndPages(t *testing.T) {
 	f := newFixture(t)
 
-	over, err := f.svc.Browse(f.ctx, "", "", 0)
+	over, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestBrowseOverviewMenusAndPages(t *testing.T) {
 		t.Errorf("countries menu place = %+v", over.Entries[0].Place)
 	}
 
-	countries, err := f.svc.Browse(f.ctx, "countries", "", 0)
+	countries, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "countries", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestBrowseOverviewMenusAndPages(t *testing.T) {
 		t.Errorf("country place = %+v", countries.Entries[0].Place)
 	}
 
-	states, err := f.svc.Browse(f.ctx, "countries", "Germany", 0)
+	states, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "countries", "Germany", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestBrowseOverviewMenusAndPages(t *testing.T) {
 		t.Errorf("states prev = %+v", states.Prev)
 	}
 
-	tags, err := f.svc.Browse(f.ctx, "tags", "jazz", 50)
+	tags, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "tags", "jazz", 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,10 +268,10 @@ func TestBrowseOverviewMenusAndPages(t *testing.T) {
 		t.Errorf("station place = %+v", tags.Entries[0].Place)
 	}
 
-	if _, err := f.svc.Browse(f.ctx, "foo", "", 0); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "foo", "", 0); !errors.Is(err, ErrInvalid) {
 		t.Errorf("unknown list: err = %v, want ErrInvalid", err)
 	}
-	if _, err := f.svc.Browse(f.ctx, "", "x", 0); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.Browse(f.ctx, store.Radio{ID: 1}, "", "x", 0); !errors.Is(err, ErrInvalid) {
 		t.Errorf("term without list: err = %v, want ErrInvalid", err)
 	}
 }

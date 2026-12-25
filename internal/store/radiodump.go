@@ -314,7 +314,7 @@ func itemKey(kind, name, url string, categoryID *int) string {
 
 // addContent adds c to radioID in tx. Categories are matched by name with those the radio has. An item with
 // the same kind, name, URL and category as one the radio has (or one added before) is not added again; its
-// references go to that item. Entries that are not valid are skipped with a warning.
+// references go to that item. Entries that are not valid, and items above MaxItems, are skipped with a warning.
 func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (ImportResult, error) {
 	res := ImportResult{Warnings: []string{}}
 
@@ -368,7 +368,8 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 	for _, it := range items {
 		itemByKey[itemKey(it.Kind, it.Name, it.URL, it.CategoryID)] = it.ID
 	}
-	// add inserts in, unless it is not valid or a duplicate; it returns the ID of the item, 0 if skipped
+	count := len(items)
+	// add inserts in, unless it is not valid, a duplicate, or above MaxItems; it returns the ID of the item, 0 if skipped
 	add := func(in ItemInput) (id int, added bool, err error) {
 		if err := validateItem(&in); err != nil {
 			return 0, false, err
@@ -376,6 +377,9 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 		key := itemKey(in.Kind, in.Name, in.URL, in.CategoryID)
 		if id, ok := itemByKey[key]; ok {
 			return id, false, nil
+		}
+		if count >= MaxItems {
+			return 0, false, errItemLimit
 		}
 		r, err := tx.ExecContext(ctx,
 			`INSERT INTO items (radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id)
@@ -389,6 +393,7 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 			return 0, false, err
 		}
 		itemByKey[key] = int(newID)
+		count++
 		return int(newID), true, nil
 	}
 	itemByRef := map[int]int{}

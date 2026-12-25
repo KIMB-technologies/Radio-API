@@ -5,6 +5,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
@@ -92,7 +94,8 @@ func (c *Client) Click(uuid string) {
 }
 
 // get calls a Radio-Browser path and decodes the JSON answer into out.
-// It tries up to attempts times, so a failing server can be replaced by another one.
+// It tries up to attempts times, so a failing server can be replaced by another one. A full limit of
+// fetches (limit.ErrBusy) is not tried again: the request has waited for its slot already.
 func (c *Client) get(ctx context.Context, path string, query url.Values, out any) error {
 	rawURL := c.base + "/json/" + path
 	if len(query) > 0 {
@@ -100,7 +103,7 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, out any
 	}
 	var err error
 	for range attempts {
-		if err = c.try(ctx, rawURL, out); err == nil || ctx.Err() != nil {
+		if err = c.try(ctx, rawURL, out); err == nil || ctx.Err() != nil || errors.Is(err, limit.ErrBusy) {
 			return err
 		}
 	}

@@ -65,6 +65,8 @@ func (s *Server) NextcloudItem(w http.ResponseWriter, r *http.Request, id Id, st
 		return
 	}
 
+	r, done := s.startStream(w, r, rd)
+	defer done()
 	body := s.svc.NextcloudBody(r.Context(), plan)
 	defer body.Close()
 	// the radio gets each part as it is read, not when the buffer is full

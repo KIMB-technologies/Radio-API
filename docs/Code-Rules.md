@@ -38,6 +38,9 @@ Rules for changing the Go code, learned in the steps so far (mostly step 13, see
 
 - Outgoing requests use the outbound client, which refuses local and reserved addresses (unless `PROXY_LOCAL_RANGE`). Only `http` and `https` URLs are fetched.
 - Every body that is read whole is capped with `io.LimitReader` (feeds 10 MiB, logos 5 MiB, Radio-Browser 5 MiB, own streams list). Streams are not read whole.
+- Every cache in memory has a maximum size (`cache.NewLimited`). A size in bytes only holds if the texts are copies, not parts of a larger one (`strings.Clone`).
+- Never allocate a size that an outside source claims; read or fill in parts.
+- A new kind of fetch uses the client with slots (`limit.Fetches`) and names its user in the context (`forRadio`, `forUser`). Only streams use the client without slots, after `StartStream`.
 - A proxied answer passes only media types (`proxy.isMedia`) and carries `nosniff` and the sandbox policy. Nothing that may be HTML or a script is served from this origin.
 - Images: the size is read from the header and checked before decoding (with `int64`, so 32-bit builds do not overflow), conversions are limited in number, and a panic in a decoder is recovered. The image libraries are imported by the full build only (`//go:build !minimal`).
 - Pages use `html/template`; scripts set text, never HTML from data.

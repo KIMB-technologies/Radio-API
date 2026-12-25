@@ -3,9 +3,10 @@ package service
 import (
 	"context"
 	"net/url"
-	"sync"
+	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/phpurl"
 )
 
@@ -43,12 +44,13 @@ func browseQuery(offset int, order string) url.Values {
 	return q
 }
 
-// Browse returns a page of the Radio-Browser views: the overview (by and term empty), a menu (term empty:
+// Browse returns a page of the Radio-Browser views for the radio rd: the overview (by and term empty), a menu (term empty:
 // languages, tags, countries, topclick or topvote), the states of a country (by "countries"), or the stations
 // of a language, tag, state or all stations of a country (by "languages", "tags", "states" or "country-all").
 // Pages are selected with offset. A request that matches none of these is ErrInvalid, and an unanswered
 // Radio-Browser is ErrUpstream; both come with the previous page.
-func (s *Service) Browse(ctx context.Context, by, term string, offset int) (Listing, error) {
+func (s *Service) Browse(ctx context.Context, rd store.Radio, by, term string, offset int) (Listing, error) {
+	ctx = forRadio(ctx, rd)
 	l := Listing{Title: "Radio-Browser", Self: Place{Kind: PlaceBrowse, By: by, Term: term, Offset: offset}}
 	if by == "" && term == "" {
 		l.Prev = Place{Kind: PlaceRoot}
@@ -160,25 +162,11 @@ func paginate(l *Listing, by, term string, offset int) {
 // SetLastBrowse remembers the last Radio-Browser page of the radio radioID. The Radio-API links a station that
 // was played from a Radio-Browser page back to that page (see LastBrowse).
 func (s *Service) SetLastBrowse(radioID int, p Place) {
-	s.browses.mu.Lock()
-	defer s.browses.mu.Unlock()
-	if s.browses.byRadio == nil {
-		s.browses.byRadio = map[int]Place{}
-	}
-	s.browses.byRadio[radioID] = p
+	s.browses.Set(strconv.Itoa(radioID), p)
 }
 
-// LastBrowse returns the last Radio-Browser page of the radio radioID, if it has browsed one. It is not kept
-// after a restart.
+// LastBrowse returns the last Radio-Browser page of the radio radioID, if it has browsed one. It is kept for
+// browseLifetime, and not after a restart.
 func (s *Service) LastBrowse(radioID int) (Place, bool) {
-	s.browses.mu.Lock()
-	defer s.browses.mu.Unlock()
-	p, ok := s.browses.byRadio[radioID]
-	return p, ok
-}
-
-// browseMemory holds the last Radio-Browser page of each radio.
-type browseMemory struct {
-	mu      sync.Mutex
-	byRadio map[int]Place
+	return s.browses.Get(strconv.Itoa(radioID))
 }

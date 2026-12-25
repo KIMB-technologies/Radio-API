@@ -206,3 +206,13 @@ func TestLoadWaiterGivesUpWithItsContext(t *testing.T) {
 		t.Errorf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
+
+// The limit of the cache is in bytes, so the size of a feed follows its texts.
+func TestFeedSize(t *testing.T) {
+	small := Feed{Title: "T", Episodes: make([]Episode, 1)}
+	large := small
+	large.Episodes = []Episode{{Title: "E", Description: strings.Repeat("d", 5000), URL: "http://x"}}
+	if d := feedSize("k", large) - feedSize("k", small); d < 5000 {
+		t.Errorf("a description of 5000 bytes adds %d to the size", d)
+	}
+}

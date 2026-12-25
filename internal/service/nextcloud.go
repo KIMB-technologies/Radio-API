@@ -49,6 +49,7 @@ type NextcloudPlan struct {
 // Errors: ErrNotFound for an unknown station, one that is not a Nextcloud station, or a share without
 // playable files; ErrRange for bytes past the end; ErrUpstream when the share cannot be listed.
 func (s *Service) NextcloudStream(ctx context.Context, rd store.Radio, id int, req NextcloudRequest, restart string) (NextcloudPlan, error) {
+	ctx = forRadio(ctx, rd)
 	key, err := s.contentKey(ctx, rd)
 	if err != nil {
 		return NextcloudPlan{}, err

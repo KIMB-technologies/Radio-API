@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/service"
@@ -37,10 +39,30 @@ func (s *Server) StreamItem(w http.ResponseWriter, r *http.Request, id Id, strea
 		writeStoreError(w, err)
 		return
 	}
+	if st.Proxy {
+		var done func()
+		r, done = s.startStream(w, r, rd)
+		defer done()
+	}
 	if err := media.Play(w, r, s.svc.HTTPClient(), st); err != nil {
 		// Play writes nothing when it fails, so the error can still be answered
 		log.Printf("api: stream %s of radio %d: %v", streamId, id, err)
 		writeError(w, http.StatusBadGateway, "stream could not be loaded")
+	}
+}
+
+// startStream registers the stream that answers r, which passes through the server, for the limit of streams of
+// rd. The returned request ends when a newer stream of rd takes its place. The caller calls done at the end.
+func (s *Server) startStream(w http.ResponseWriter, r *http.Request, rd store.Radio) (streamReq *http.Request, done func()) {
+	ctx, end := s.svc.StartStream(r.Context(), rd)
+	// A write to a client that is gone blocks for minutes, and the end of the context does not wake it up: the
+	// deadline does.
+	keep := context.AfterFunc(ctx, func() {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now())
+	})
+	return r.WithContext(ctx), func() {
+		keep() // first, since end cancels ctx and the connection may serve another request
+		end()
 	}
 }
 

@@ -111,3 +111,35 @@ func TestDominant(t *testing.T) {
 		t.Errorf("no files: %v, want MP3", got)
 	}
 }
+
+func TestCacheIsLimited(t *testing.T) {
+	old := maxCachedFiles
+	maxCachedFiles = 6 // two sessions of two files, each counted as one more
+	defer func() { maxCachedFiles = old }()
+
+	c := NewCache()
+	t0 := time.Unix(0, 0)
+	put := func(station, files int) *Session {
+		var list []File
+		for range files {
+			list = append(list, File{Name: "a.mp3", Size: 9})
+		}
+		s := NewSession(Key{Radio: 1, Station: station}, KindMP3, list, t0, noShuffle)
+		c.Put(s, t0)
+		return s
+	}
+	first := put(1, 2)
+	again := put(1, 2) // replaces the first as the current session
+	third := put(2, 2)
+	if c.ByID(first.ID, t0) != nil {
+		t.Error("the oldest session is still there")
+	}
+	if c.Current(again.Key, t0) != again || c.Current(third.Key, t0) != third {
+		t.Error("a newer session was dropped")
+	}
+	// a session above the limit is kept alone, so that its station can be played
+	big := put(3, 10)
+	if c.Current(big.Key, t0) != big || len(c.byID) != 1 || len(c.byKey) != 1 {
+		t.Errorf("large session: %d by ID, %d by key; want it alone", len(c.byID), len(c.byKey))
+	}
+}
