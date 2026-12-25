@@ -1,5 +1,6 @@
 # GitHub reads this file from the default branch (master) only, so it must be there; target-branch sends the pull
 # requests to the Go branch, where .github/workflows/test.yml checks them.
+# The entry without target-branch is for the workflows of the PHP version (branch master).
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -25,3 +26,11 @@ updates:
     target-branch: ng-golang
     schedule:
       interval: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

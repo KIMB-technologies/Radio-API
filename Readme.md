@@ -1,17 +1,20 @@
-# Radio-API
+> [!TIP]
+> There are two versions of Radio-API. The PHP version and a *new* Go version:
+> - PHP version: Classic and well-tested version, Docker image [`kimbtechnologies/radio_api`](https://hub.docker.com/r/kimbtechnologies/radio_api). It uses the tags `v1.*` to `v3.*` and lives in the [`master`](https://github.com/KIMB-technologies/Radio-API/tree/master) branch.
+> - Go version: New version, in *early alpha*, Docker image [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go), [binary releases](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22). It uses the tags `v0.*` (later `v4.*`) and lives in the [`ng-golang`](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang) branch.
+
+
+# Radio-API PHP
 
 > Silicon Frontier, Frontier Silicon, or Frontier Nuvola (Smart) Internet Radio alternative API
 
 see https://github.com/kimbtech/WiFi-RadioAPI for information about the (XML) API used by the radios  
 see https://hub.docker.com/r/kimbtechnologies/radio_api for the Docker Image
 
-## Versions
-- **PHP** (`v1` to `v3`): The classic and well-tested version, Docker Image [`kimbtechnologies/radio_api`](https://hub.docker.com/r/kimbtechnologies/radio_api). This is the version described here.
-- **Go** (`v0`, later `v4` and higher): A new version, currently **very early alpha**, see the [branch `ng-golang`](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang), Docker Image [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go).
-
 ## About
 This is an alternative API for Frontier Nuvola (Frontier Silicon) internet radios, it can be placed on a server and will host the list of internet radio stations, podcasts etc. which then can be found in the radio's menu.
 
+## How does *Radio-API* work?
 The main idea is to redirect the HTTP requests of the radio to another server, where own stations and podcasts can be added.
 This redirect is possible by manipulating the DNS queries.
 

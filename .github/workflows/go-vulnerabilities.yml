@@ -1,0 +1,31 @@
+name: Vulnerability Check (Go)
+
+# Checks the Go version (branch ng-golang), but must be on master: GitHub runs schedules from the default branch only.
+# Dependabot's security alerts also cover only the default branch. A failed run means that a vulnerability was found.
+on:
+  schedule:
+    - cron: "35 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ng-golang
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod # as in a release, so the standard library of that version is checked
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: Check the full build
+        run: govulncheck ./...
+      - name: Check the minimal build
+        if: ${{ !cancelled() }}
+        run: govulncheck -tags minimal ./...

@@ -10,7 +10,7 @@ assignees: kimbtech
 
 > [!TIP]
 > PHP version: please also see [Troubleshooting](https://github.com/KIMB-technologies/Radio-API/blob/master/Setup.md#troubleshooting).
-> Go version: please also see the [README](https://github.com/KIMB-technologies/Radio-API/blob/ng-golang/README.md).
+> Go version: please also see [Troubleshooting](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang#troubleshooting).
 
 **Radio-API Installation**
 - PHP version (v1 to v3) or Go version (v0, v4 and higher):
@@ -25,6 +25,9 @@ assignees: kimbtech
 **Describe the Issue**  
 - A clear and concise description of the issue.
 - Unsuccessful attempts to fix the problem (i.e., troubleshooting)
+
+**Radio Emulator**  
+Does the [Radio-Emulator](https://github.com/KIMB-technologies/Radio-API/blob/ng-golang/docs/Emulator.md) work in your setup?
 
 **Error Message or Log Files**  
 Please add error message and/ or related messages from the log files (make sure to redact your mac, RID, domain, GUI-Code, and any `radio_token`).

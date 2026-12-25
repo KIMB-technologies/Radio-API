@@ -146,7 +146,8 @@ location @nofile {
 ## General Information
 
 ### Known Issues with newer JSON-based Radios
-- Creating a radio station by streaming files from Nextcloud shares does not work (see [#78](https://github.com/KIMB-technologies/Radio-API/issues/78))
+- [x] Creating a radio station by streaming files from Nextcloud shares does not work 
+	- This works with the [Go version](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang)
 - Own Stream does not always play items correctly (radio requests wrong ID)
 	- Own Streams combine radio stations (live) and podcast episodes (not live)
 	- This combination seems to be a problem, only having one of *live* or *not live* in Own Streams at a time works
@@ -162,15 +163,11 @@ location @nofile {
 - Erase the data folder/ volume of redis and restart Radio-API. Clear the `CONF_CACHE_DIR` (defaults to `data/cache/`) folder.
 - Check the outputs from the Docker Container `docker-compose logs`
 	- Make sure that your radio sends the requests to Radio-API (i.e., the DNS setup works)
-- Test the Radio-API with the *Radio Emulator* (older and newer radios)
-	- The emulator acts like a radio: It opens the menus of your server, checks the answers, and prints the results.
-	- Download `radio-emulator-*` for your system from a [release of the Go version](https://github.com/KIMB-technologies/Radio-API/releases) (`v0.y.z`) and run it in a terminal:
-		- `./radio-emulator-linux-amd64 http://radio.example.com -run-test` (older radios, XML)
-		- `./radio-emulator-linux-amd64 https://radio.example.com -run-test` (newer radios, JSON)
-		- `./radio-emulator-linux-amd64 192.168.0.10 -run-test` (use the IP of your DNS server to test the DNS setup, too; add `-radio json` for newer radios)
-	- Add `-v` to see all requests, omit `-run-test` to browse the menus interactively.
-	- The emulator is made for the Go version, so a warning might not be a problem when using the PHP version.
-	- The emulator is set up as a new radio, so this does not work with `CONF_ALLOW_NEW_RADIOS=false`.
+- Test the Radio-API with the *Radio Emulator* 
+	- See [`docs/Emulator.md`](https://github.com/KIMB-technologies/Radio-API/blob/ng-golang/docs/Emulator.md)
+
+<details><summary>Manual, without *Radio Emulator* </summary>
+
 - Test the Radio-API with your browser (older radios, XML)
 	1. `http://radio.example.com/setupapp/iden/asp/BrowseXML/loginXML.asp?token=0` (returns `<EncryptedToken>3a3f5ac48a1dab4e</EncryptedToken>`)
 	2. `http://radio.example.com/setupapp/iden/asp/BrowseXML/loginXML.asp?gofile=&mac=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&dlang=eng&fver=4&ven=iden00` (returns `<?xml version="1.0" encoding="UTF-8" standalone="yes"?> <ListOfItems> ... </ListOfItems>`) 
@@ -228,6 +225,8 @@ location @nofile {
 			}
 			```
 		- look for the GUI code and try to log in with it in web interface
+
+</details>
 
 ### Im- & Export
 There is an Im- & Export web interface at `./gui/im-export.php`.
