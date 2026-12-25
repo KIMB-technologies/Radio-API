@@ -274,7 +274,7 @@ The docs page at `/api/` depends on the build: `docs_full.go` embeds Swagger UI,
 
 ## Radio emulator
 
-`cmd/radio-emulator` and `internal/emulator` act as a radio against a server, for setup checks and for tests of the Radio-API.
+`cmd/radio-emulator` and `internal/emulator` act as a radio against a server, for setup checks and for tests of the Radio-API. How to use it is in [Emulator.md](Emulator.md).
 
 - The emulator does not import the server packages (`internal/service`, `store`, `radioapi`). It parses the wire format itself, so it is an independent check of the server. The MAC and R-ID patterns are copies.
 - `target.go` reads the argument: a URL names the server (a host name is sent as `Host`; an IP address gets the radio's own names as `Host` and every radio name is connected to that address), a bare IP is a DNS server for the radio names.

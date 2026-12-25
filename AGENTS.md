@@ -22,7 +22,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - `AGENTS.md`
 - `LICENSE`: Keep GPLv3
 - `README.md`: For users. Update incrementally to match the new version, but keep the top note about the rewrite and the link to the main version
-- `docs/`: All other documentation. `docs/Development.md` is for humans; the other files are for AI agents:
+- `docs/`: All other documentation. `docs/Development.md` (contributors) and `docs/Emulator.md` (users of the radio emulator; the PHP version links to it, so keep its name and path) are for humans; the other files are for AI agents:
 	- `ROADMAP.md`: the plan, one short status line per finished step, open steps and open questions
 	- `History.md`: what each finished step built, and the decisions and checks behind it
 	- `Architecture.md`: how the code is built now (layers, IDs, identity, storage, auth)

@@ -323,7 +323,7 @@ The list of deliberate differences from the PHP app is in [../README.md](../READ
 
 ## Radio emulator, scripts (step 12, phase 3)
 
-- Built: scripts, plain text, one command per line, read by `internal/emulator/script.go` and run on the session. `-script file` runs a file, `-run-test` runs the embedded default script (`scripts/default.emu`, the built-in `walk`). The commands are in [Development.md](Development.md#emulator-scripts): `start`, `walk`, `open` (a title, a position, or `first` and a kind), `back`, `refresh`, and `expect` (no errors, no warnings, listing, detail, title, item, items, previous, no previous, stream).
+- Built: scripts, plain text, one command per line, read by `internal/emulator/script.go` and run on the session. `-script file` runs a file, `-run-test` runs the embedded default script (`scripts/default.emu`, the built-in `walk`). The commands are in [Emulator.md](Emulator.md#scripts): `start`, `walk`, `open` (a title, a position, or `first` and a kind), `back`, `refresh`, and `expect` (no errors, no warnings, listing, detail, title, item, items, previous, no previous, stream).
   - The walk is still a built-in command (`runtest.go`), not script lines: its steps depend on what the radio lists (which directories exist, which hold stations), so a script cannot name them in advance.
   - `runtest.go` has the reporter and the walk; the walk's limits are unchanged.
 - Decisions:
@@ -707,3 +707,9 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Decided: at most 5000 stations and podcasts per radio. This replaces the earlier rule of no limit (`TestNoItemLimitPerKind`). A radio that has more keeps them.
 - The lists of the radios were already cut to 200 entries (step 8), as in the legacy app. This now has a test for both protocols, `TestLongListsAreCut`.
 - Tests: `TestStreamLimitStopsTheOldest`, `TestFetches`, `TestStreamsStopTheOldest`, `TestLimitedRemovesOldest`, `TestCacheIsLimited`, `TestShortFileIsPaddedInParts`, `TestBusyIsNotAFailure`, `TestItemLimit`, `TestImportItemLimit`.
+
+## Docs for users (2026-12-25)
+
+- The owner rewrote the README for users. Build and run moved to [Development.md](Development.md), and the README lists only the differences from the PHP version that matter to users. The full list is now in [Legacy-Comparison.md](Legacy-Comparison.md#expected-differences).
+- [Emulator.md](Emulator.md) is new: the guide to the radio emulator, for users of both versions (the PHP version links to it). Its section on the PHP version comes from runs against the PHP app of `39bc971`, as XML and as JSON radio: the menus work, with warnings about the host and the scheme of the links, and on JSON an error for each station, whose `url` is not the path of its `id`.
+- The nginx example in the README has no slash at the end of `proxy_pass`. With one, nginx decodes the path, so a `%2F` in a Radio-Browser term would become a path separator.

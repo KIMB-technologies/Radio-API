@@ -1,6 +1,6 @@
 # Legacy comparison
 
-How to check the Go app against the PHP app in `legacy/php/`, which is the source of truth for the Radio-API. Use it after a change to the Radio-API, the Radio views or the stream code. The expected differences are listed at the end and in [../README.md](../README.md#differences-from-the-php-version).
+How to check the Go app against the PHP app in `legacy/php/`, which is the source of truth for the Radio-API. Use it after a change to the Radio-API, the Radio views or the stream code. The expected differences are listed [at the end](#expected-differences).
 
 There are two kinds of check:
 
@@ -102,5 +102,12 @@ These are deliberate and are not to be "fixed" to match the legacy output:
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.
 - Own streams: the Go app reads `STREAM_JSON` and takes only `http` and `https` URLs (an entry with another scheme, such as `ftp://`, is `(url invalid!)`); the legacy app accepts any URL that PHP's `FILTER_VALIDATE_URL` accepts. A failed list fetch is kept for `CACHE_EXPIRE` in the Go app and retried in the legacy app on the next request.
+- A category is opened by its ID (`/…/category/{id}`), not by its name. Category names may contain any characters (up to 200).
+- An entry without a logo gets the default image (`/logo-default.png`, or the image route `/api/radios/{id}/utils/image/{imageId}`), not `media/default.png`. With `IMAGE_CACHE` on, every logo links to the image route.
+- Not served: `stream.php`, `m3u.php`, `image.php` and `proxy.php`. Their jobs are done by `/api/radios/{id}/utils/` (streams, Nextcloud stations, images).
+- The unread state is per radio, not per user.
+- Atom feeds are read as well as RSS.
+- Radio-Browser answers are cached in memory for `CACHE_EXPIRE`, and the last Radio-Browser page of a radio is kept in memory, not in the database. Neither is part of the JSON export.
+- There is no separate log of unknown requests; the request log covers them.
 
-The full list of differences is in [../README.md](../README.md#differences-from-the-php-version).
+This is the full list. [../README.md](../README.md#differences-from-the-php-version) names only the differences that matter to users.

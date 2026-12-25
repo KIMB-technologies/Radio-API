@@ -76,7 +76,7 @@ jobs:
 
       # Last, because the update check of the running apps finds the release.
       # A v0 release must never become the "latest" release of the repository: the PHP version reads
-      # releases/latest for its own update check. From v4 on it shall, so PHP users are told to move.
+      # releases/latest for its own update check.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,14 +91,12 @@ jobs:
           > [!IMPORTANT]
           > This is a **very early** version of a full rewrite of a rather complex API. Use the PHP version for anything that should *just work*.
           > There is currently no plan to drop the PHP version!
-          > [PHP version](https://github.com/KIMB-technologies/Radio-API/tree/master#readme), [Go version](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang#readme)
+          > [PHP version](https://github.com/KIMB-technologies/Radio-API/tree/master#readme) ([latest \`v3.*\`](https://github.com/KIMB-technologies/Radio-API/releases/latest)), [Go version](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang#readme) ([releases \`v0.*\`](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22))
 
-          Release of the **Go version** of Radio-API. The [PHP version](https://github.com/KIMB-technologies/Radio-API/releases?q=v3) has the releases v1 to v3.
-
-          - Docker: \`$IMAGE:$version\` (full) and \`$IMAGE:$version-minimal\`
-          - Radio-API Binaries: \`radio-api-full-…\` or \`radio-api-minimal-…\` (without image processing and Swagger UI) for different platforms; checksums in \`SHA256SUMS\`
-          - Radio Emulators: \`radio-emulator-…\` for common desktop setups
-          - Setup: [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)
+          - Docker image: \`$IMAGE:$version\` (full) and \`$IMAGE:$version-minimal\` &rarr; [Docker Hub](https://hub.docker.com/r/kimbtechnologies/radio_api_go)
+          - Binaries: \`radio-api-full-…\` or \`radio-api-minimal-…\` (without image processing and Swagger UI) for different platforms
+          - Radio emulators: \`radio-emulator-…\` for common desktop setups, to test your installation &rarr; [Guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/Emulator.md)
+          - Setup & more: [Readme](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Radio-API Go $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"

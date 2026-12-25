@@ -20,14 +20,20 @@ From the repo root:
 go build -o radio-api ./cmd/radio-api
 ```
 
+This is the full build, which converts logos and can cache them (`IMAGE_CACHE`). For the minimal build, without image processing and Swagger UI, add the tag `minimal`:
+
+```sh
+go build -tags minimal -o radio-api ./cmd/radio-api
+```
+
+The minimal build does not convert or cache logos: its image route answers 501, and every logo links to the logo outside (or to the default image). `/api/` links to the OpenAPI specs instead of showing Swagger UI. For linux/amd64 it is about 16 MB, against about 25 MB for the full build.
+
 The version of the build comes from the `VERSION` file of the repo, which is embedded in every build (the first line that is not empty and not a `#` comment). See [Architecture.md](Architecture.md#version-and-health).
 
 ## Run
 
-On the first start without a config file, the app writes `radio-api.ini` (or the `-config` path) with all keys at their defaults, the admin user `gopher` and a random `ADMIN_PW`. Nothing is written if a setting is given in the environment. Set `ALLOWED_DOMAIN` in the file (it is written as `all`), or copy and adjust a `config.ini` yourself. The keys are listed in [../README.md](../README.md).
-
 ```sh
-./radio-api 
+./radio-api
 ```
 
 Or without building a binary:
@@ -36,51 +42,26 @@ Or without building a binary:
 go run ./cmd/radio-api
 ```
 
+Without `-config`, the app uses `radio-api.ini` in the current directory. If the config file does not exist, the app writes it with every key at its default, `ALLOWED_DOMAIN = all`, the admin user `gopher` and a random `ADMIN_PW`, and starts with it. The file is readable by its owner only.
+
+Every key can also be set as an environment variable with the same name, which wins over the file. If any key is set in the environment, no file is written, since the environment is then the config. The keys are listed in [../README.md](../README.md#configuration).
+
 The request log goes to `LOG_FILE`: a file path, `stdout` or `stderr`. The SQLite database is at `DB_FILE` (default `radio-api.db`).
+
+HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and use `curl -k https://localhost:8443/`: the self-signed certificate is new on each start, so `-k` is needed.
 
 ## Radio emulator
 
-`cmd/radio-emulator` acts as a radio against a running server, to test a setup or the API itself:
+The emulator acts as a radio against a running server. How to use it, and its scripts, are described in [Emulator.md](Emulator.md). Run it from the source with:
 
 ```sh
-go run ./cmd/radio-emulator http://127.0.0.1:8080 -run-test -v
-go run ./cmd/radio-emulator https://127.0.0.1:8443 -run-test   # the JSON radio, certificates are not checked
-go run ./cmd/radio-emulator 192.168.1.1 -run-test
+go run ./cmd/radio-emulator http://127.0.0.1:8080            # XML radio, interactive view
+go run ./cmd/radio-emulator https://127.0.0.1:8443 -run-test # JSON radio, automatic test
 ```
 
-The first argument is the server: `http://` for the XML radio, `https://` for the JSON radio, or a bare IP for a DNS server (with `-radio xml|json`, XML by default). The flags can come before or after it (`-h` lists them). In a terminal the interactive view opens; `-run-test` prints the walk as text instead. The identity of the emulator is kept in the user config directory. See [History.md](History.md) for the checks and [Architecture.md](Architecture.md#radio-emulator) for its layers.
+Or build it with `go build -o radio-emulator ./cmd/radio-emulator`.
 
-Before anything is sent, the emulator checks whether the radio's names reach the real Silicon Frontier servers. For the radio's own names (`wifiradiofrontier.com`), it asks the target's resolver (your DNS server, the URL's IP, or the system) and 8.8.8.8. Any other name, such as a server of your own domain, is never the real server and is not checked. If the address is public and the same, it asks `Do you really want to run against the real server? [y/N]`. Without a terminal it stops, and `-allow-real` runs it anyway. A DNS server on your own network (such as a router) usually gives the real addresses, so `192.168.1.1` in the example above is the case the check is for. Only DNS queries are sent for the check. If 8.8.8.8 cannot be asked, the emulator says so and goes on.
-
-### Emulator scripts
-
-A script is a text file with one command per line. It drives the emulator the way a user does and checks what the radio shows. `-run-test` runs the built-in default script (`internal/emulator/scripts/default.emu`, a `walk`); `-script file` runs your own:
-
-```sh
-go run ./cmd/radio-emulator https://127.0.0.1:8443 -script my-test.emu
-```
-
-```
-# comments start with #
-start                       the start page (walk starts by itself)
-walk                        the default walk
-open "Radio"                the item with this title in the current view
-open 3                      the third item (from 1)
-open first station          the first dir, station, episode or play (station or episode)
-back                        from a station to its list (no request), else to the previous list
-refresh                     the current list again
-expect no errors            no error in the view, its stream or its logo
-expect no warnings         no error and no warning
-expect listing | detail
-expect title "Start"
-expect item "Radio"
-expect item 2 "Jazz"        the second item (from 1) has this title
-expect items 3
-expect previous | expect no previous
-expect stream "audio/mpeg"
-```
-
-The script names items by title or position, never by URL, so the same script runs for the XML and the JSON radio. Titles of unread episodes start with `*` (`open "*Episode A"`). A script with a wrong line does not run: the error names the lines. A failed step skips the checks after it until the next step. Examples are in `internal/emulator/testdata` (fake radios) and `internal/radioserver/testdata/emulator` (the Radio-API as a whole, run by `go test`).
+`-run-test` runs the embedded script `internal/emulator/scripts/default.emu`. `go test` runs the scripts in `internal/emulator/testdata` (against fake radio servers) and in `internal/radioserver/testdata/emulator` (against the Radio-API as a whole); they are also good examples. The layers of the emulator are in [Architecture.md](Architecture.md#radio-emulator).
 
 ## Test, vet and format
 
@@ -90,7 +71,7 @@ go vet ./...
 gofmt -l .
 ```
 
-`gofmt -l .` must print nothing. The minimal build (tag `minimal`, see [../README.md](../README.md)) has its own tests, which run the image code only when it is part of the build. Run them too:
+`gofmt -l .` must print nothing. The minimal build (tag `minimal`, see [Build](#build)) has its own tests, which run the image code only when it is part of the build. Run them too:
 
 ```sh
 go test -count=1 -tags minimal ./...
@@ -111,7 +92,7 @@ To compare the Go app with the PHP app request by request, see [Legacy-Compariso
 sh scripts/build.sh
 ```
 
-This writes two variants for linux/amd64, linux/arm64, linux/arm/7, linux/arm/6, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing and Swagger UI) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without them). The builds are static (`CGO_ENABLED=0`). Edit the `targets` list in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
+This writes two variants for linux/amd64, linux/arm64, linux/arm/7, linux/arm/6, darwin/arm64 and windows/amd64 to `dist/`: `radio-api-full-<os>-<arch>` (with image processing and Swagger UI) and `radio-api-minimal-<os>-<arch>` (tag `minimal`, without them). It also builds the emulator as `radio-emulator-<os>-<arch>` for linux/amd64, darwin/arm64 and windows/amd64. The builds are static (`CGO_ENABLED=0`). Edit the lists `targets` and `emulator_targets` in `scripts/build.sh` to add platforms; `OUT_DIR` sets another output directory. For a single target:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
@@ -141,20 +122,20 @@ The Go version uses the tags `v0.y.z` and `v4` or higher, the PHP version (branc
 Dependabot opens pull requests for the Go modules, the actions and the base image of the Dockerfile against `ng-golang`. Its config is on `master`, because GitHub reads it only there. Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
 
 ```sh
-# check for vulnerabilities
-govulncheck ./... 
+# check for vulnerabilities (go install golang.org/x/vuln/cmd/govulncheck@latest)
+govulncheck ./...
 
 # list all packages that have updates
 go list -m -u all
 
 # get all the updates
-go get -u all 
-# 	clean the dependencies up
+go get -u all
+#	clean the dependencies up
 go mod tidy
 
 # test
 go test -count=1 ./...
-#	.. see all tests above; vet, gofmt, ... (emulator is run by test)
+#	and all other checks above: vet, gofmt, the minimal build (the emulator scripts are part of the tests)
 ```
 
 ## Change the APIs
@@ -189,8 +170,6 @@ It stores its data in `legacy/php/data/`, which changes when you use it, so git 
 
 The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to another port, e.g. `:8081`.
 
-HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and use `curl -k https://localhost:8443/`: the self-signed certificate is new on each start, so `-k` is needed.
-
 ## Layout
 
 - `cmd/radio-api/`: entry point, config loading, and the creation of the shared dependencies
@@ -215,13 +194,14 @@ HTTPS is off by default. To try it, set `LISTEN_ADDR_TLS` to e.g. `:8443` and us
   - `internal/utils/auth/`: password hashing (PBKDF2) and tokens
   - `internal/utils/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
   - `internal/utils/cache/`: internal cache with expiry
+  - `internal/utils/limit/`: limits for outgoing fetches and streams
   - `internal/utils/natural/`: natural (case-insensitive) sort order
   - `internal/utils/phpurl/`: PHP's `rawurlencode`, for the legacy paths
 - `internal/update/`: the update check, which reads the releases on GitHub
 - `internal/config/`: INI and environment config, and writing the default `radio-api.ini`
 - `internal/server/`: HTTP routing and request logging
 - `internal/store/`: SQLite storage, JSON export and import
-- `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see the Radio emulator section of Architecture.md)
+- `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see [Emulator.md](Emulator.md))
 - `scripts/build.sh`: cross-compilation into `dist/`
 - `Dockerfile`, `.github/workflows/`: the Docker image, the tests and the release
 - `docs/`: documentation
