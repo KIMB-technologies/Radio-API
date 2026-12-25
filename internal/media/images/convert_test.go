@@ -259,7 +259,8 @@ func TestConvertLimitsMemory(t *testing.T) {
 	for name, raw := range map[string][]byte{
 		"thin png":   thinPNG(maxPixels),
 		"svg dashes": []byte(`<svg viewBox="0 0 100 100"><path d="M0 0 L100000000 0" stroke="black" stroke-dasharray="0.001 0.001"/></svg>`),
-		"svg circle": []byte(`<svg viewBox="0 0 100 100"><circle r="1e15" stroke="red" stroke-width="3" fill="none"/></svg>`),
+		// not larger: from about 1e15 on, the library counts the points as +Inf, which is no points at all on amd64
+		"svg circle": []byte(`<svg viewBox="0 0 100 100"><circle r="1e13" stroke="red" stroke-width="3" fill="none"/></svg>`),
 		"svg nested": []byte(`<svg viewBox="0 0 100 100">` + strings.Repeat("<g>", 1_600_000) + `</svg>`),
 	} {
 		_, err := Convert(raw)
