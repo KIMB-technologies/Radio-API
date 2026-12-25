@@ -288,6 +288,10 @@ func TestConvertLimitsTime(t *testing.T) {
 
 // The largest images that are accepted stay below the memory limit.
 func TestConvertLargestImages(t *testing.T) {
+	// The race detector makes the conversion some 30 times slower, which is too long for the usual limit in the CI.
+	old := processTimeout
+	processTimeout = time.Minute
+	defer func() { processTimeout = old }()
 	const side = 3162 // squared, it is just below maxPixels
 	convertedPNG(t, encode(t, image.NewNRGBA64(image.Rect(0, 0, side, side)), func(b *bytes.Buffer, i image.Image) error {
 		return (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(b, i)
