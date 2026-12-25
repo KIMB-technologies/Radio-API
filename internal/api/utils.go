@@ -57,12 +57,22 @@ func (s *Server) startStream(w http.ResponseWriter, r *http.Request, rd store.Ra
 	ctx, end := s.svc.StartStream(r.Context(), rd)
 	// A write to a client that is gone blocks for minutes, and the end of the context does not wake it up: the
 	// deadline does.
+	stop := func() { _ = http.NewResponseController(w).SetWriteDeadline(time.Now()) }
+	stopped := make(chan struct{})
 	keep := context.AfterFunc(ctx, func() {
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now())
+		defer close(stopped)
+		stop()
 	})
 	return r.WithContext(ctx), func() {
-		keep() // first, since end cancels ctx and the connection may serve another request
-		end()
+		// The deadline of a stopped stream must be set before the handler returns: the server then sends the end of
+		// the answer, and the client would take the stream as complete. After that w must not be used any more
+		// (with HTTP/2 it is a nil pointer, which ends the app).
+		if !keep() {
+			<-stopped
+		} else if ctx.Err() != nil { // ctx ended just now, and keep was faster than the function above
+			stop()
+		}
+		end() // last, since it cancels ctx, and the connection of a complete stream may serve another request
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -345,8 +346,14 @@ func TestStreamRefusesProxiedPage(t *testing.T) {
 }
 
 // A radio plays three proxied streams at once. The fourth stops the oldest, also when the client of that one
-// does not read any more, as after a lost connection.
+// does not read any more, as after a lost connection. Its client sees that the stream was cut.
 func TestStreamLimitStopsTheOldest(t *testing.T) {
+	// the server is stopped while it writes, or while it waits because the client got enough for now
+	t.Run("client does not read", func(t *testing.T) { testStreamLimit(t, false) })
+	t.Run("client reads", func(t *testing.T) { testStreamLimit(t, true) })
+}
+
+func testStreamLimit(t *testing.T, reads bool) {
 	f := newStreamFixture(t)
 	upstreamDone := make(chan struct{}, 4)
 	live := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -387,6 +394,14 @@ func TestStreamLimitStopsTheOldest(t *testing.T) {
 	for range 3 {
 		play()
 	}
+	ended := make(chan error, 1) // how the oldest stream ends for its client
+	readOldest := func() {
+		_, err := io.Copy(io.Discard, bodies[0])
+		ended <- err
+	}
+	if reads {
+		go readOldest()
+	}
 	select {
 	case <-upstreamDone:
 		t.Fatal("a stream was stopped below the limit")
@@ -398,10 +413,44 @@ func TestStreamLimitStopsTheOldest(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the oldest stream was not stopped")
 	}
-	if _, err := io.Copy(io.Discard, bodies[0]); err == nil {
+	if !reads {
+		go readOldest()
+	}
+	if err := <-ended; err == nil {
 		t.Error("the stopped stream ended like a complete one")
 	}
 	if _, err := io.ReadFull(bodies[3], make([]byte, 1<<10)); err != nil {
 		t.Errorf("the new stream does not play: %v", err)
+	}
+}
+
+// lateDeadline is a ResponseWriter that takes a moment to set its deadline.
+type lateDeadline struct {
+	http.ResponseWriter
+	set atomic.Bool
+}
+
+func (w *lateDeadline) SetWriteDeadline(time.Time) error {
+	time.Sleep(20 * time.Millisecond)
+	w.set.Store(true)
+	return nil
+}
+
+// The deadline of a stopped stream is set before its handler returns. Later, the end of the answer may be sent
+// already, and with HTTP/2 the writer is gone, so that using it ends the app.
+func TestStoppedStreamHasItsDeadline(t *testing.T) {
+	s := &Server{svc: service.New(service.Options{})}
+	for _, stopped := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(context.Background())
+		w := &lateDeadline{ResponseWriter: httptest.NewRecorder()}
+		_, done := s.startStream(w, httptest.NewRequestWithContext(ctx, "GET", "/", nil), store.Radio{ID: 1})
+		if stopped {
+			cancel()
+		}
+		done()
+		cancel()
+		if w.set.Load() != stopped {
+			t.Errorf("stopped = %v: deadline set = %v when the handler returns", stopped, !stopped)
+		}
 	}
 }
