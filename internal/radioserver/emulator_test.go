@@ -28,6 +28,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/server"
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
@@ -123,13 +124,15 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 	}
 	t.Cleanup(func() { _ = st.Close() })
 
-	client := outbound.NewClient(true) // the host is on localhost
+	client := outbound.NewClient(true)                             // the host is on localhost
+	fetch := limit.NewFetches(5, 30, 5*time.Second).Client(client) // the limits of cmd/radio-api
 	now := func() time.Time { return time.Unix(1_700_000_000, 0) }
 	svc := service.New(service.Options{
 		Store:       st,
 		Client:      client,
-		Podcasts:    podcast.NewLoader(client, time.Minute),
-		Browser:     browser.New(client),
+		Fetch:       fetch,
+		Podcasts:    podcast.NewLoader(fetch, time.Minute),
+		Browser:     browser.New(fetch),
 		Tracker:     service.NewTracker(st, now),
 		Streams:     ownstreams.NewLoader(host.URL+"/streams.json", client, time.Minute),
 		CacheExpire: time.Minute,
@@ -218,11 +221,17 @@ func emulatorServers(t *testing.T) (xmlURL, jsonURL string) {
 // emulatorSession is the emulator against the server at url, with the identity of the test radios.
 func emulatorSession(t *testing.T, url string) *emulator.Session {
 	t.Helper()
+	return emulatorSessionAs(t, url, emulator.Identity{MAC: testMAC, RID: testRID})
+}
+
+// emulatorSessionAs is the emulator against the server at url, with the identity id.
+func emulatorSessionAs(t *testing.T, url string, id emulator.Identity) *emulator.Session {
+	t.Helper()
 	tg, err := emulator.ParseTarget(url, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := emulator.NewSession(tg, emulator.Identity{MAC: testMAC, RID: testRID}, "en")
+	s, err := emulator.NewSession(tg, id, "en")
 	if err != nil {
 		t.Fatal(err)
 	}

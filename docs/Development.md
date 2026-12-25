@@ -136,6 +136,8 @@ go mod tidy
 # test
 go test -count=1 ./...
 #	and all other checks above: vet, gofmt, the minimal build (the emulator scripts are part of the tests)
+# the tests that work in parallel (many radios at the same time), with the race detector; also run by the CI
+go test -race -count=1 ./internal/radioserver ./internal/media/...
 ```
 
 ## Change the APIs

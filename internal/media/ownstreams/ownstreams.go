@@ -127,7 +127,9 @@ func (l *Loader) List(ctx context.Context) ([]Stream, error) {
 	if s, ok := l.cache.Get(listKey); ok {
 		return s, nil
 	}
-	streams, err := l.fetch(ctx)
+	// not bound to the caller: the result is kept for all radios, so a radio that hangs up must not make the
+	// fetch fail. fetchTimeout still ends it.
+	streams, err := l.fetch(context.WithoutCancel(ctx))
 	if err == nil {
 		l.last = streams
 	}

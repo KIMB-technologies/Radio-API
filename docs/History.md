@@ -713,3 +713,14 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - The owner rewrote the README for users. Build and run moved to [Development.md](Development.md), and the README lists only the differences from the PHP version that matter to users. The full list is now in [Legacy-Comparison.md](Legacy-Comparison.md#expected-differences).
 - [Emulator.md](Emulator.md) is new: the guide to the radio emulator, for users of both versions (the PHP version links to it). Its section on the PHP version comes from runs against the PHP app of `39bc971`, as XML and as JSON radio: the menus work, with warnings about the host and the scheme of the links, and on JSON an error for each station, whose `url` is not the path of its `id`.
 - The nginx example in the README has no slash at the end of `proxy_pass`. With one, nginx decodes the path, so a `%2F` in a Radio-Browser term would become a path separator.
+
+## Many radios at the same time (step 16h)
+
+- Built: `internal/radioserver/parallel_test.go`, which runs many emulators against one Radio-API at the same time, started 3 ms apart. Before, the parallel requests were only judged by reading the code (see the note on concurrency in "Logos on the XML radio").
+	- `TestEmulatorsInParallel`: 57 radios of both kinds, each with its own identity: every script of `testdata/emulator`, the default walk, a station only this radio has, and new radios that register themselves. Each must see what it would see alone.
+	- `TestNewRadioRegistersOnce`: ten first requests of one new radio at the same time give one radio.
+	- `TestSlowFeedBlocksNoOtherRadio`: while one radio waits for a podcast server that does not answer, another walks through the whole menu.
+- The fixture of the emulator tests now has the limits of outgoing fetches of `cmd/radio-api`.
+- Not covered: long streams through the proxy, the logo cache (it has its own test for parallel requests) and the Web UI.
+- Fixed: `ownstreams.Loader.List` fetched with the context of the request. If the radio that triggered the fetch hung up, the failure was kept for `CACHE_EXPIRE`, so all radios saw an empty (or the last) own streams list until then. The fetch is now detached from the request, as in the podcast loader, and `fetchTimeout` ends it (`TestLoaderFinishesForAGoneCaller`).
+- CI: `test.yml` runs `internal/radioserver` and `internal/media` with `-race` too, the packages whose tests work in parallel. The whole suite with `-race` is slower and gains little, as the other tests are mostly sequential.

@@ -38,10 +38,9 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16e. [x] The OpenAPI specs are served with the version of the app. See [History.md](History.md).
 16f. [x] `app_version` in the admin dump and the export of a radio, and the schema of the admin dump in the spec. See [History.md](History.md).
 16g. [x] Limits for memory and outbound connections: cache sizes, streams per radio, fetches per user, items per radio. See [Architecture.md](Architecture.md#limits) and [History.md](History.md).
+16h. [x] Test with many radios at the same time on one server, also in the CI with the race detector. Fixed: a radio that hung up could hide the own streams from all radios. See [History.md](History.md).
 
 ## Open
-> General: Read the documentation for humans and make is more clean, short and straight.
-
 17. [ ] DNS integration
 	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
 	- Use a Go-based DNS implementation, large version compile

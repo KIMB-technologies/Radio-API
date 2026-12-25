@@ -190,3 +190,30 @@ func TestLoaderFailureWithoutAnyListIsEmpty(t *testing.T) {
 		t.Errorf("hits = %d, want 1", ls.hits.Load())
 	}
 }
+
+// TestLoaderFinishesForAGoneCaller: a radio that hangs up while the list is fetched does not leave a failure in
+// the cache, which would hide the own streams from all radios for the lifetime.
+func TestLoaderFinishesForAGoneCaller(t *testing.T) {
+	var hits atomic.Int64
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		cancel() // the caller is gone before the answer
+		time.Sleep(20 * time.Millisecond)
+		fmt.Fprint(w, `[{"name":"A","url":"https://e.org/a.mp3"}]`)
+	}))
+	defer srv.Close()
+	l := NewLoader(srv.URL, srv.Client(), time.Minute)
+
+	if _, err := l.List(ctx); err != nil {
+		t.Errorf("the fetch ended with its caller: %v", err)
+	}
+	got, err := l.List(context.Background())
+	if err != nil || len(got) != 1 || got[0].Name != "A" {
+		t.Errorf("the next caller: %v, %v; want A", got, err)
+	}
+	if n := hits.Load(); n != 1 {
+		t.Errorf("list fetched %d times, want once", n)
+	}
+}
