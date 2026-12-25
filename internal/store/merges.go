@@ -117,6 +117,20 @@ func (s *Store) ContentRadioID(ctx context.Context, radioID int) (int, error) {
 	return id, err
 }
 
+// maxFinished is how many finished episodes a radio keeps. Above it, the ones finished first are removed, so they
+// show as unread again. A variable, so tests can lower it.
+var maxFinished = 10000
+
+// trimFinished removes the finished episodes of radioID above maxFinished, oldest first. The rowid grows with every
+// insert, so it is their order.
+func trimFinished(ctx context.Context, tx *sql.Tx, radioID int) error {
+	_, err := tx.ExecContext(ctx,
+		`DELETE FROM finished_episodes WHERE radio_id = ? AND rowid <= (
+			SELECT rowid FROM finished_episodes WHERE radio_id = ? ORDER BY rowid DESC LIMIT 1 OFFSET ?)`,
+		radioID, radioID, maxFinished)
+	return err
+}
+
 // FinishedURLs returns the episode URLs that radioKey has finished.
 func (s *Store) FinishedURLs(ctx context.Context, radioKey int) (map[string]bool, error) {
 	urls, err := queryAll(ctx, s.db,
@@ -144,20 +158,32 @@ func (s *Store) IsFinished(ctx context.Context, radioKey int, episodeURL string)
 	return n > 0, err
 }
 
-// SetFinished marks an episode URL as finished (true) or unread (false) for radioKey.
+// SetFinished marks an episode URL as finished (true) or unread (false) for radioKey. A radio keeps the last
+// maxFinished finished episodes.
 func (s *Store) SetFinished(ctx context.Context, radioKey int, episodeURL string, finished bool) error {
-	if err := requireRadio(ctx, s.db, radioKey); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if err := requireRadio(ctx, tx, radioKey); err != nil {
 		return err
 	}
 	if err := checkURL("url", episodeURL, true); err != nil {
 		return err
 	}
 	if finished {
-		_, err := s.db.ExecContext(ctx,
-			`INSERT OR IGNORE INTO finished_episodes (radio_id, url) VALUES (?, ?)`, radioKey, episodeURL)
+		if _, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO finished_episodes (radio_id, url) VALUES (?, ?)`, radioKey, episodeURL); err != nil {
+			return err
+		}
+		if err := trimFinished(ctx, tx, radioKey); err != nil {
+			return err
+		}
+	} else if _, err := tx.ExecContext(ctx,
+		`DELETE FROM finished_episodes WHERE radio_id = ? AND url = ?`, radioKey, episodeURL); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM finished_episodes WHERE radio_id = ? AND url = ?`, radioKey, episodeURL)
-	return err
+	return tx.Commit()
 }

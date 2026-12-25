@@ -2,9 +2,13 @@ package music
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log"
 )
+
+// errNoFile ends a stream when all files of its session are skipped (see maxFailures).
+var errNoFile = errors.New("no file of the share can be played")
 
 // Source opens the file at url at byte offset offset: the returned reader gives the file from that
 // offset on. A failure is returned as an error and the file is then sent as zeros.
@@ -20,7 +24,8 @@ const chunk = 32 << 10
 // tags and the Xing frame of each file replaced by zeros, so Body(from, to) is always the same bytes
 // as the full stream from 0 to to, from position from on. A file that cannot be read, or that is not
 // an audio file of the session's kind, is sent as zeros for its whole length, so the offsets after it
-// do not move. The caller closes the returned reader.
+// do not move. A file that fails again and again is not asked for any more for a while (see maxFailures), and the
+// stream ends with an error when this is so for all files. The caller closes the returned reader.
 func Body(ctx context.Context, src Source, s *Session, from, to int64) io.ReadCloser {
 	if to > s.total {
 		to = s.total
@@ -48,6 +53,9 @@ func (r *reader) Read(p []byte) (int, error) {
 			return 0, io.EOF
 		}
 		if r.cur == nil {
+			if r.s.failures.skipAll(len(r.s.files)) {
+				return 0, errNoFile
+			}
 			r.cur = r.open()
 		}
 		want := p
@@ -82,17 +90,40 @@ func (r *reader) open() *segment {
 	i, off := r.s.locate(r.pos)
 	f := r.s.files[i]
 	seg := newSegment(f.Name, f.Size, off, r.s.Kind)
+	if r.s.failures.skip(i) {
+		seg.analysed = true // without a source, the segment is zeros
+		return seg
+	}
+	readable := true
 	if off > 0 {
 		// the tags are at the start of the file, which is not sent: its layout comes from the head
-		seg.setLayout(r.layoutOf(f, off))
+		spans, ok := r.layoutOf(f, off)
+		seg.setLayout(spans, ok)
+		readable = ok
+	} else {
+		// a file that cannot be opened has no audio in its head either, so this counts both failures
+		seg.analysedAs = func(ok bool) { r.count(i, ok) }
 	}
 	rc, err := r.src(r.ctx, f.URL, off)
 	if err != nil {
 		log.Printf("music: file %s of station %d: %v; sending zeros", f.Name, r.s.Key.Station, err)
-		return seg
+		readable = false
+	} else {
+		seg.src = rc
 	}
-	seg.src = rc
+	if off > 0 {
+		r.count(i, readable)
+	}
 	return seg
+}
+
+// count remembers whether file i could be played. A radio that hung up says nothing about the file.
+func (r *reader) count(i int, ok bool) {
+	if ok {
+		r.s.failures.clear(i)
+	} else if r.ctx.Err() == nil && r.s.failures.add(i) {
+		log.Printf("music: file %s of station %d failed %d times; not asking for it for %s", r.s.files[i].Name, r.s.Key.Station, maxFailures, failPause)
+	}
 }
 
 // segment is the rest of one file, from offset start to its end, as the stream sends it.
@@ -110,6 +141,8 @@ type segment struct {
 	analysed bool   // the spans are known
 	spans    []span // file ranges that are sent as zeros
 	tail     bool   // the ID3v1 tag at the end of the file is looked at before it is sent
+
+	analysedAs func(ok bool) // if set, analyse calls it with whether the file has audio of the kind
 }
 
 // newSegment returns the segment of the file name (of size size and kind kind) from offset start.
@@ -224,6 +257,9 @@ func (g *segment) analyse() {
 	}
 	spans, ok := analyze(g.buf[:min(int64(len(g.buf)), headSize)], g.size, g.kind)
 	g.setLayout(spans, ok)
+	if g.analysedAs != nil {
+		g.analysedAs(ok)
+	}
 }
 
 // fill reads the next part of the file into buf. A file that ends early is filled with zeros, so its

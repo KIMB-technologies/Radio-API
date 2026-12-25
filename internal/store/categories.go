@@ -7,6 +7,13 @@ import (
 	"unicode/utf8"
 )
 
+// MaxCategories is how many categories a radio can have, as many as a list on a radio shows. A radio that has more
+// already keeps them, and the import of a whole database is not limited (as for MaxItems).
+const MaxCategories = 200
+
+// errCategoryLimit is an ErrInvalid: the radio has MaxCategories categories.
+var errCategoryLimit = invalidf("a radio can have at most %d categories", MaxCategories)
+
 // dbtx is implemented by *sql.DB and *sql.Tx.
 type dbtx interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -63,16 +70,30 @@ func (s *Store) ListCategories(ctx context.Context, radioID int) ([]Category, er
 		scanCategory, radioID)
 }
 
-// CreateCategory adds a category to a radio. The name must be unique per radio.
+// CreateCategory adds a category to a radio. The name must be unique per radio. A radio with MaxCategories
+// categories answers ErrInvalid.
 func (s *Store) CreateCategory(ctx context.Context, radioID int, name string, favorite bool) (Category, error) {
 	name, err := checkCategoryName(name)
 	if err != nil {
 		return Category{}, err
 	}
-	if err := requireRadio(ctx, s.db, radioID); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return Category{}, err
 	}
-	res, err := s.db.ExecContext(ctx,
+	defer tx.Rollback()
+
+	if err := requireRadio(ctx, tx, radioID); err != nil {
+		return Category{}, err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories WHERE radio_id = ?`, radioID).Scan(&n); err != nil {
+		return Category{}, err
+	}
+	if n >= MaxCategories {
+		return Category{}, errCategoryLimit
+	}
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO categories (radio_id, name, favorite) VALUES (?, ?, ?)`, radioID, name, favorite)
 	if isUnique(err) {
 		return Category{}, ErrConflict
@@ -82,6 +103,9 @@ func (s *Store) CreateCategory(ctx context.Context, radioID int, name string, fa
 	}
 	id, err := res.LastInsertId()
 	if err != nil {
+		return Category{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Category{}, err
 	}
 	return Category{ID: int(id), RadioID: radioID, Name: name, Favorite: favorite}, nil

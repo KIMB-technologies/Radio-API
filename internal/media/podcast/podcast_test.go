@@ -216,3 +216,21 @@ func TestFeedSize(t *testing.T) {
 		t.Errorf("a description of 5000 bytes adds %d to the size", d)
 	}
 }
+
+func TestFeedCharsets(t *testing.T) {
+	for charset, title := range map[string]string{
+		"UTF-8":        "M\u00fcnchen",
+		"ISO-8859-1":   "M\xfcnchen",
+		"windows-1252": "M\xfcnchen",
+		"iso-8859-15":  "M\xfcnchen",
+	} {
+		feed, err := parseFeed([]byte(`<?xml version="1.0" encoding="` + charset + `"?><rss><channel><title>` + title + `</title>` +
+			`<item><title>` + title + `</title><enclosure url="http://x/a.mp3" type="audio/mpeg"/></item></channel></rss>`))
+		if err != nil || feed.Title != "München" || len(feed.Episodes) != 1 || feed.Episodes[0].Title != "München" {
+			t.Errorf("%s: %+v, %v", charset, feed, err)
+		}
+	}
+	if _, err := parseFeed([]byte(`<?xml version="1.0" encoding="no-such-charset"?><rss/>`)); err == nil {
+		t.Error("an unknown charset is accepted")
+	}
+}

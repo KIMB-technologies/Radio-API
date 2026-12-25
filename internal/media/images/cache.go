@@ -46,6 +46,9 @@ var (
 	// ErrUnavailable is returned by Convert in the minimal build.
 	ErrUnavailable = errors.New("image processing is not part of this build")
 
+	// errNotConverted is returned by Convert when the conversion did not run. It says nothing about the logo.
+	errNotConverted = errors.New("not converted")
+
 	cacheFile = regexp.MustCompile(`^[0-9a-f]{40}\.png$`)
 	tempFile  = regexp.MustCompile(`^tmp-.*\.part$`)
 )
@@ -59,8 +62,6 @@ type Cache struct {
 
 	mu       sync.Mutex
 	inFlight map[string]*keyLock // file name -> lock of its download
-
-	conversions *conversions
 }
 
 type keyLock struct {
@@ -85,8 +86,6 @@ func New(dir string, client *http.Client, ttl time.Duration) (*Cache, error) {
 		client:   client,
 		failed:   cache.NewLimited(ttl, maxFailed, func(url string, _ struct{}) int { return 100 + len(url) }),
 		inFlight: map[string]*keyLock{},
-
-		conversions: newConversions(),
 	}, nil
 }
 
@@ -105,15 +104,6 @@ func (c *Cache) Check() error {
 		return fmt.Errorf("image cache %s is not writable: %w", c.dir, err)
 	}
 	return nil
-}
-
-// CheckConversions reports whether new logos can be converted, for the health check. It fails when all
-// conversions are stuck, not when they are busy. A disabled cache passes.
-func (c *Cache) CheckConversions() error {
-	if c == nil {
-		return nil
-	}
-	return c.conversions.check()
 }
 
 // Get returns the PNG of the logo at url: from the cache if it is there, else downloaded, converted and
@@ -135,50 +125,37 @@ func (c *Cache) Get(ctx context.Context, url string) (png []byte, ok bool) {
 		return nil, false
 	}
 
-	// One download per logo at a time; the others wait and then find the file.
+	// One download per logo at a time; the others wait and then find the file, or the failure.
 	unlock := c.lock(name)
 	defer unlock()
 	if data, err := os.ReadFile(path); err == nil {
 		return data, true
 	}
-
-	// A conversion that an earlier request gave up on is not started twice: a harmful logo takes one place only.
-	// When all are stuck, a download would be for nothing.
-	if c.conversions.isRunning(url) || c.conversions.check() != nil {
+	if _, failed := c.failed.Get(url); failed { // while this request waited for the lock
 		return nil, false
 	}
 
-	// The download goes on even if the request that started it is gone, so it is not wasted.
+	// The download and the conversion go on even if the request that started them is gone, so they are not wasted.
 	dlCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), downloadTimeout)
 	defer cancel()
 	data, err := c.download(dlCtx, url)
 	if err == nil {
 		// The download has closed its connection and so given back its slot of limit.Fetches: a conversion that
-		// waits or hangs must not keep feeds and Radio-Browser from loading.
-		// It stores its result itself, so a slow one is there for the next request.
-		err = c.conversions.run(url, func() error {
-			png, err := Convert(data)
-			if err == nil {
-				err = c.store(path, png)
-			}
-			if err != nil {
-				c.failed.Set(url, struct{}{})
-			}
-			return err
-		})
+		// waits must not keep feeds and Radio-Browser from loading.
+		png, err = Convert(data)
 	}
 	if err == nil {
-		data, err = os.ReadFile(path)
+		err = c.store(path, png)
 	}
 	if err != nil {
 		log.Printf("images: logo %s: %v", url, err)
-		// a full limit of fetches or conversions says nothing about the logo, so it is tried again
+		// neither error says anything about the logo, so it is tried again
 		if !errors.Is(err, limit.ErrBusy) && !errors.Is(err, errNotConverted) {
 			c.failed.Set(url, struct{}{})
 		}
 		return nil, false
 	}
-	return data, true
+	return png, true
 }
 
 // download returns the logo file at url, as the host sends it.

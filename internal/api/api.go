@@ -53,6 +53,7 @@ type Server struct {
 	now           func() time.Time
 	texts         *i18n.Bundle
 	updates       *update.Checker
+	claims        *claimLimit
 }
 
 // New returns the handler for /api/. Routes that do not exist answer with a JSON error.
@@ -71,6 +72,7 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 		now:           now,
 		texts:         opts.Texts,
 		updates:       opts.Updates,
+		claims:        newClaimLimit(),
 	}
 
 	mux := http.NewServeMux()
@@ -89,7 +91,20 @@ func newServer(st *store.Store, svc *service.Service, opts Options, now func() t
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { // unknown fallback
 		writeError(w, http.StatusNotFound, "not found")
 	})
-	return noSniff(mux)
+	return noSniff(sameOrigin(mux))
+}
+
+// sameOrigin refuses requests that change something (all but GET, HEAD and OPTIONS) and that a browser sends for a
+// page of another origin. The login cookie is SameSite=Strict, but a page on another port of the same host is the same
+// site, so it could act for the user. Browsers say where a request comes from; a client that is no browser, or a
+// radio, sends neither Sec-Fetch-Site nor Origin and is not checked. Without Sec-Fetch-Site (plain HTTP), Origin is
+// compared with the Host header, so a reverse proxy has to pass that on.
+func sameOrigin(next http.Handler) http.Handler {
+	check := http.NewCrossOriginProtection()
+	check.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "request from a page of another origin")
+	}))
+	return check.Handler(next)
 }
 
 // noSniff makes browsers use the Content-Type of every answer of /api/ as it is, so no answer is read as a page.

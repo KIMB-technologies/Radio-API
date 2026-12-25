@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"log"
 )
 
 // registerAttempts bounds the retries when a concurrent registration of the same client wins the race.
@@ -32,7 +33,11 @@ func (s *Store) RegisterRadio(ctx context.Context, mac, rid *string) (Radio, err
 	for attempt := 0; attempt < registerAttempts; attempt++ {
 		rd, err := s.radioByIdentifier(ctx, mac, rid)
 		if err == nil {
-			return rd, s.touchRadio(ctx, &rd)
+			// the radio is known, so it works even if this cannot be saved, for example because the disk is full
+			if err := s.touchRadio(ctx, &rd); err != nil {
+				log.Printf("store: last-seen time of radio %d: %v", rd.ID, err)
+			}
+			return rd, nil
 		}
 		if !errors.Is(err, ErrNotFound) {
 			return Radio{}, err

@@ -2,6 +2,7 @@ package radioapi
 
 import (
 	"context"
+	"net/http/httptest"
 	"reflect"
 	"strconv"
 	"strings"
@@ -407,4 +408,15 @@ func hasEntry(p Page, name string) bool {
 		}
 	}
 	return false
+}
+
+func TestOffsetOf(t *testing.T) {
+	for query, want := range map[string]int{
+		"": 0, "0": 0, "150": 150, "-50": 0, "x": 0, "1000001": maxOffset,
+		"9223372036854775808": maxOffset, "99999999999999999999999999": maxOffset,
+	} {
+		if got := OffsetOf(httptest.NewRequest("GET", "/xml/radio-browser?offset="+query, nil)); got != want {
+			t.Errorf("offset %q = %d, want %d", query, got, want)
+		}
+	}
 }

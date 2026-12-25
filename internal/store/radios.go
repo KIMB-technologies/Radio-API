@@ -274,7 +274,7 @@ func (s *Store) codeTaken(ctx context.Context, code string) (bool, error) {
 }
 
 // codeLength is the length of a new GUI code. A letter and 7 characters of base32 are about 39 bits, so a code
-// cannot be guessed by trying (the legacy 5 characters were 20 bits).
+// cannot be guessed by trying (the legacy codes, a Z and 4 characters, are about 24 bits).
 const codeLength = 8
 
 // newCode returns a random GUI code: an upper case letter, then letters and the digits 2 to 7 (the alphabet of

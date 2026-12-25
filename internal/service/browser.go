@@ -117,7 +117,7 @@ func (s *Service) PlayBrowserStation(ctx context.Context, rd store.Radio, uuid s
 	if err := s.store.AddLastStream(ctx, key, cached.UUID, cached.FetchedAt); err != nil {
 		return browser.Station{}, err
 	}
-	s.browser.Click(uuid)
+	s.browser.Click(ctx, uuid)
 	return found, nil
 }
 

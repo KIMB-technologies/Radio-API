@@ -40,6 +40,7 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16g. [x] Limits for memory and outbound connections: cache sizes, streams per radio, fetches per user, items per radio. See [Architecture.md](Architecture.md#limits) and [History.md](History.md).
 16h. [x] Test with many radios at the same time on one server, also in the CI with the race detector. Fixed: a radio that hung up could hide the own streams from all radios. See [History.md](History.md).
 16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
+16j. [x] Error analysis (security, memory, many users) and fixes: logo conversion in a process of its own, limits for imports, categories, heard episodes and claims, database indexes, origin check, feed charsets, Shoutcast. See [History.md](History.md).
 
 ## Open
 17. [ ] DNS integration

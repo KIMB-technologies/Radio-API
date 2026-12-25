@@ -70,7 +70,7 @@ func TestRadioExportImport(t *testing.T) {
 	f.expect(f.do("PUT", "/api/radios/"+itoa(dst.Id)+"/merge", aliceToken, MergeInput{TargetCode: src.Code}), http.StatusOK)
 	f.expect(f.raw("POST", dstImport+"?mode=append", aliceToken, bytes.NewReader(export)), http.StatusConflict)
 
-	body := strings.NewReader(`{"x":"` + strings.Repeat("a", maxImportBody) + `"}`)
+	body := strings.NewReader(`{"format":"` + strings.Repeat("a", maxImportBody) + `"}`)
 	f.expect(f.raw("POST", base+"/import?mode=append", aliceToken, body), http.StatusRequestEntityTooLarge)
 }
 

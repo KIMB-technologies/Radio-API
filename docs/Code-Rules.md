@@ -5,7 +5,7 @@ Rules for changing the Go code, learned in the steps so far (mostly step 13, see
 ## Tests that must stay green
 
 - The emulator scripts (`internal/radioserver/testdata/emulator/*.emu`, run by `go test`) and the golden files (`internal/radioserver/testdata/golden`) check what the real radios get. A change that breaks them breaks the radios. Rewrite a golden file only for an intended change of the output, and say why.
-- Run every check in both builds: `go test ./...`, `go test -tags minimal ./...`, `go vet` (both builds) and `gofmt -l internal cmd`.
+- Run every check in both builds: `sh scripts/check.sh`, or `go test ./...`, `go test -tags minimal ./...`, `go vet` (both builds) and `gofmt -l internal cmd`. A new check of the CI goes into the script and into `.github/workflows/test.yml`.
 - A behaviour a radio sees gets an emulator script (both radios, one `.emu` each), checked by title and position (`expect item N "Title"`), never by URL. A fixed bug gets a test that failed before the fix.
 - Tests use fakes on `httptest` servers; no test reaches the internet. The emulator scripts need no Radio-Browser fake server.
 
@@ -31,7 +31,7 @@ Rules for changing the Go code, learned in the steps so far (mostly step 13, see
 - Store queries that take an item or category also take its radio (`WHERE id = ? AND radio_id = ?`). A category given with an item must belong to the same radio.
 - A change of a radio's owner (unclaim, an admin update) goes through `releaseRadio`: merges in both directions are removed and the `radio_token` is renewed.
 - Secrets come from `crypto/rand`. Login tokens are stored hashed; tokens and the `radio_token` are never part of the JSON dump.
-- A schema change is a new migration at the end of `migrations.go`; a released migration is never edited. A column the dump does not carry gets its value on import too.
+- A schema change is a new migration at the end of `migrations.go`; a released migration is never edited. A column the dump does not carry gets its value on import too. If a migration changes what is in a dump, raise `minDumpSchema`; else older backups stay importable. A new foreign key gets an index. Foreign keys are off in a migration, so a `DELETE` there does not cascade.
 - SQLite errors are told apart by their result code, never by the message.
 
 ## Untrusted input from outside
@@ -42,7 +42,7 @@ Rules for changing the Go code, learned in the steps so far (mostly step 13, see
 - Never allocate a size that an outside source claims; read or fill in parts.
 - A new kind of fetch uses the client with slots (`limit.Fetches`) and names its user in the context (`forRadio`, `forUser`). Only streams use the client without slots, after `StartStream`.
 - A proxied answer passes only media types (`proxy.isMedia`) and carries `nosniff` and the sandbox policy. Nothing that may be HTML or a script is served from this origin.
-- Images: the size is read from the header and checked before decoding (with `int64`, so 32-bit builds do not overflow), conversions are limited in number, and a panic in a decoder is recovered. The image libraries are imported by the full build only (`//go:build !minimal`).
+- Images: the size is read from the header and checked before decoding (with `int64`, so 32-bit builds do not overflow), and every conversion runs in a process of its own with a memory and a time limit (`process.go`), since a small file can take endless memory. Do not decode an image of a user in the server. The image libraries are imported by the full build only (`//go:build !minimal`).
 - Pages use `html/template`; scripts set text, never HTML from data.
 
 ## Specs and generated code

@@ -34,8 +34,14 @@ func NewClient(allowLocal bool) *http.Client {
 		dialer.Control = refuseLocal
 	}
 	transport := &http.Transport{
-		Proxy:                 nil, // never send requests through environment proxies, the address check would not see the target
-		DialContext:           dialer.DialContext,
+		Proxy: nil, // never send requests through environment proxies, the address check would not see the target
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, address)
+			if err != nil {
+				return nil, err
+			}
+			return &icyConn{Conn: conn}, nil
+		},
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 15 * time.Second,
 		IdleConnTimeout:       90 * time.Second,

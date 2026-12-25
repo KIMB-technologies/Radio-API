@@ -112,6 +112,9 @@ func TypeOf(r *http.Request) (kind string, ok bool) {
 	return "", false
 }
 
+// maxOffset is the largest offset of a Radio-Browser page, more than there are stations. A larger one gives maxOffset.
+const maxOffset = 1_000_000
+
 // OffsetOf reads the offset of a Radio-Browser page from the query. A value that is not a number gives 0.
 func OffsetOf(r *http.Request) int {
 	n := 0
@@ -119,7 +122,7 @@ func OffsetOf(r *http.Request) int {
 		if c < '0' || c > '9' {
 			return 0
 		}
-		n = n*10 + int(c-'0')
+		n = min(n*10+int(c-'0'), maxOffset)
 	}
 	return n
 }

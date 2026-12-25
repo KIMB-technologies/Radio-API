@@ -120,3 +120,26 @@ func TestStreamsStopTheOldest(t *testing.T) {
 		t.Errorf("%d radios are left", len(s.running))
 	}
 }
+
+// A fetch that does not wait takes a free slot, and fails at once when its owner or the server has none.
+func TestWithoutWait(t *testing.T) {
+	f := NewFetches(1, 2, time.Hour)
+	a, b := WithOwner(context.Background(), "a"), WithOwner(context.Background(), "b")
+	release, err := f.acquire(WithoutWait(a))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.acquire(WithoutWait(a)); !errors.Is(err, ErrBusy) {
+		t.Errorf("second fetch of the owner: %v, want ErrBusy", err)
+	}
+	if _, err := f.acquire(b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.acquire(WithoutWait(WithOwner(context.Background(), "c"))); !errors.Is(err, ErrBusy) {
+		t.Errorf("fetch on a busy server: %v, want ErrBusy", err)
+	}
+	release()
+	if _, err := f.acquire(WithoutWait(a)); err != nil {
+		t.Errorf("after a release: %v", err)
+	}
+}

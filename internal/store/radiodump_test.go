@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -246,4 +247,44 @@ func withoutDate(b []byte) []byte {
 	delete(m, "exported_at")
 	out, _ := json.Marshal(m)
 	return out
+}
+
+// A document with far more entries than a radio can have is read up to a limit, and the rest is one warning per list.
+func TestImportRadioReadsLimitedLists(t *testing.T) {
+	old := maxFinished
+	maxFinished = 10
+	defer func() { maxFinished = old }()
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+
+	var finished, cats []string
+	for i := range 25 {
+		finished = append(finished, fmt.Sprintf(`"http://e.org/%d"`, i))
+	}
+	for i := range 2*MaxCategories + 7 {
+		cats = append(cats, fmt.Sprintf(`{"id":%d,"name":"c%d"}`, i, i))
+	}
+	doc := `{"stations":[{}` + strings.Repeat(",{}", 2*MaxItems+99) + `],"podcasts":null,"categories":[` + strings.Join(cats, ",") +
+		`],"finished_episodes":[` + strings.Join(finished, ",") + `],"format":"radio-api-radio-export","format_version":1}`
+	res, err := s.ImportRadio(ctx, rd.ID, strings.NewReader(doc), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"stations: too many entries, the last 100 are left out",
+		"categories: too many entries, the last 7 are left out",
+		"finished_episodes: too many entries, the last 5 are left out",
+	} {
+		if !slices.Contains(res.Warnings, want) {
+			t.Errorf("no warning %q", want)
+		}
+	}
+	// one for each station and category that was read and not added, and the three above
+	if n := 2*MaxItems + MaxCategories + 3; len(res.Warnings) != n || res.Categories != MaxCategories {
+		t.Errorf("%d warnings, %d categories, want %d and %d", len(res.Warnings), res.Categories, n, MaxCategories)
+	}
+	if set, err := s.FinishedURLs(ctx, rd.ID); err != nil || len(set) != maxFinished || !set["http://e.org/19"] || res.FinishedEpisodes != maxFinished {
+		t.Errorf("finished = %v, %v, reported %d", set, err, res.FinishedEpisodes)
+	}
 }

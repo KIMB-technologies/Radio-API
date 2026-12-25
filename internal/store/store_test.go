@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -128,4 +131,164 @@ func TestConstraintErrorsAreMapped(t *testing.T) {
 	if isUnique(errors.New("UNIQUE constraint failed")) {
 		t.Error("isUnique matched a plain error by its text")
 	}
+}
+
+// A file name with characters of a URI opens that file, with the pragmas.
+func TestOpenEscapesTheFileName(t *testing.T) {
+	for _, name := range []string{"a#b.db", "a?b.db", "a%41b.db", "a b&c=d.db"} {
+		path := filepath.Join(t.TempDir(), name)
+		s, err := Open(path)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		var fk int
+		if err := s.db.QueryRow("PRAGMA foreign_keys").Scan(&fk); err != nil || fk != 1 {
+			t.Errorf("%s: foreign_keys = %d, %v", name, fk, err)
+		}
+		s.Close()
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s: another file was opened: %v", name, err)
+		}
+	}
+}
+
+// The lists of a radio and the foreign keys are looked up with an index: SQLite does not read whole tables.
+func TestIndexes(t *testing.T) {
+	s, _ := openTemp(t)
+	for _, q := range []string{
+		"SELECT * FROM items WHERE radio_id = 1",
+		"SELECT * FROM items WHERE category_id = 1",
+		"SELECT * FROM last_streams WHERE item_id = 1",
+		"SELECT * FROM last_streams WHERE browser_uuid = 'x'",
+		"SELECT * FROM radio_merges WHERE target_radio_id = 1",
+		"SELECT * FROM radios WHERE user_id = 1",
+		"SELECT * FROM tokens WHERE user_id = 1",
+	} {
+		var id, parent, unused int
+		var plan string
+		if err := s.db.QueryRow("EXPLAIN QUERY PLAN "+q).Scan(&id, &parent, &unused, &plan); err != nil || !strings.HasPrefix(plan, "SEARCH") {
+			t.Errorf("%s: plan %q, %v", q, plan, err)
+		}
+	}
+}
+
+// A new database is only readable for the user of the app. The permissions of an existing one stay.
+func TestOpenCreatesAPrivateFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no file modes")
+	}
+	s, path := openTemp(t)
+	mode := func() os.FileMode {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Mode().Perm()
+	}
+	if got := mode(); got != 0o600 {
+		t.Errorf("new database has mode %o, want 600", got)
+	}
+	s.Close()
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if got := mode(); got != 0o640 {
+		t.Errorf("existing database has mode %o, want 640", got)
+	}
+}
+
+// A database of the first releases (schema 2) keeps all its data in the migrations to the current schema.
+func TestMigrationsKeepTheData(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "radio-api.db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := &Store{db: db}
+	if err := old.migrate(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := importDump(t, old, sampleDump()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE radios SET last_seen = 1000 + id"); err != nil {
+		t.Fatal(err)
+	}
+	radios := func(s *Store) (all string) {
+		if err := s.db.QueryRow(`SELECT group_concat(id || radio_token || last_seen, ' ') FROM (SELECT * FROM radios ORDER BY id)`).Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	before := radios(old)
+	db.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	assertDump(t, exportDump(t, s), sampleDump())
+	if after := radios(s); after != before {
+		t.Errorf("radios after the migrations: %s, want %s", after, before)
+	}
+	var broken int
+	if err := s.db.QueryRow("SELECT count(*) FROM pragma_foreign_key_check").Scan(&broken); err != nil || broken != 0 {
+		t.Errorf("%d broken references, %v", broken, err)
+	}
+	// the foreign keys are on again, and point to the new table
+	last := sampleDump().Radios[len(sampleDump().Radios)-1].ID
+	if _, err := s.db.Exec("INSERT INTO categories (radio_id, name) VALUES (?, 'of the last radio')", last); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteRadio(ctx, last); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := s.db.QueryRow("SELECT count(*) FROM categories WHERE radio_id = ?", last).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d categories of the deleted radio, %v", left, err)
+	}
+	if rd := newRadio(t, s); rd.ID <= last {
+		t.Errorf("new radio has ID %d, that of a deleted radio (%d) or lower", rd.ID, last)
+	}
+}
+
+// The ID of a deleted radio is not used again, also after a restart and an import.
+func TestRadioIDsAreNotReused(t *testing.T) {
+	ctx := context.Background()
+	s, path := openTemp(t)
+	used := map[int]bool{}
+	create := func(when string) {
+		rd := newRadio(t, s)
+		if used[rd.ID] {
+			t.Errorf("%s: radio ID %d is used again", when, rd.ID)
+		}
+		used[rd.ID] = true
+		if err := s.DeleteRadio(ctx, rd.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		create("after a delete")
+	}
+	s.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	create("after a restart")
+	empty := sampleDump()
+	empty.Radios, empty.RadioMerges, empty.Categories, empty.Items, empty.FinishedEpisodes, empty.LastStreams = nil, nil, nil, nil, nil, nil
+	if err := importDump(t, s, empty); err != nil {
+		t.Fatal(err)
+	}
+	create("after an import")
 }

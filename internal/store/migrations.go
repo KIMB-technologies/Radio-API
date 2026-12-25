@@ -3,6 +3,8 @@ package store
 // migrations are applied in order. Entry i upgrades the schema from version i
 // to version i+1; the database stores the reached version in PRAGMA user_version.
 // Never edit a migration that has been released, add a new entry instead.
+// Foreign keys are off while they run (see migrate), so a table can be replaced: with them on, dropping the old one
+// deletes the rows that refer to it. It also means that a DELETE does not cascade.
 var migrations = []string{
 	// 1: initial schema
 	`
@@ -100,7 +102,45 @@ CREATE TABLE radio_browser_known (
 ALTER TABLE radios ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0;
 UPDATE radios SET last_seen = CAST(strftime('%s', 'now') AS INTEGER);
 `,
+	// 3: indexes for the lists of a radio, and for the foreign keys: without one, SQLite reads the whole child
+	// table for each row it deletes, and for each station when radio_browser_known is trimmed
+	`
+CREATE INDEX items_radio ON items (radio_id);
+CREATE INDEX items_category ON items (category_id);
+CREATE INDEX last_streams_item ON last_streams (item_id);
+CREATE INDEX last_streams_browser ON last_streams (browser_uuid);
+CREATE INDEX radio_merges_target ON radio_merges (target_radio_id);
+CREATE INDEX radios_user ON radios (user_id);
+CREATE INDEX tokens_user ON tokens (user_id);
+`,
+	// 4: the ID of a deleted radio is not used again (AUTOINCREMENT, which only a new table can get): the app keeps
+	// state of a radio in memory by its ID, such as the episode it started, and a new radio must not take it over
+	`
+CREATE TABLE radios_new (
+	id        INTEGER PRIMARY KEY AUTOINCREMENT,
+	-- the account that manages this radio; NULL if unclaimed, deleting the account deletes the radio
+	user_id   INTEGER REFERENCES users (id) ON DELETE CASCADE,
+	mac       TEXT UNIQUE,
+	-- RID as sent by JSON radios in the login headers
+	r_id      TEXT UNIQUE,
+	code      TEXT NOT NULL UNIQUE,
+	-- secret of the utility routes (streams, logos): random when the radio is created, renewed on unclaim;
+	-- never part of the JSON dump
+	radio_token TEXT NOT NULL UNIQUE,
+	-- the last call of the Radio-API (Unix seconds)
+	last_seen INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO radios_new (id, user_id, mac, r_id, code, radio_token, last_seen)
+	SELECT id, user_id, mac, r_id, code, radio_token, last_seen FROM radios;
+DROP TABLE radios;
+ALTER TABLE radios_new RENAME TO radios;
+CREATE INDEX radios_user ON radios (user_id);
+`,
 }
 
 // currentSchema is the schema version this build of the app expects.
 var currentSchema = len(migrations)
+
+// minDumpSchema is the oldest schema version whose dump can be imported: the migrations after it change nothing
+// that is in a dump. Raise it with a migration that does.
+const minDumpSchema = 2

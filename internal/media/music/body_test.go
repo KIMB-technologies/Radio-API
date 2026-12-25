@@ -248,3 +248,76 @@ func TestShortFileIsPaddedInParts(t *testing.T) {
 		t.Errorf("rest of the stream: %d bytes, %v; want %d", n, err, size-64<<10)
 	}
 }
+
+// A file that cannot be played is asked for maxFailures times, then not before failPause is over. The other files play.
+func TestFailingFileIsSkipped(t *testing.T) {
+	s, src, expected := testShare(t, shareFiles)
+	now := time.Unix(0, 0)
+	s.failures.now = func() time.Time { return now }
+	asked := map[string]int{}
+	count := func(ctx context.Context, url string, offset int64) (io.ReadCloser, error) {
+		asked[url]++
+		return src(ctx, url, offset)
+	}
+	const passes = 10
+	play := func() {
+		t.Helper()
+		got := readAll(t, Body(context.Background(), count, s, 0, passes*int64(len(expected))))
+		if !bytes.Equal(got, bytes.Repeat(expected, passes)) {
+			t.Fatal("the stream differs")
+		}
+	}
+	play()
+	if bad, good := asked["http://share.test/bad.mp3"], asked["http://share.test/a.mp3"]; bad != maxFailures || good != passes {
+		t.Errorf("asked %d times for the bad file and %d times for a good one, want %d and %d", bad, good, maxFailures, passes)
+	}
+	now = now.Add(failPause)
+	play()
+	if bad := asked["http://share.test/bad.mp3"]; bad != maxFailures+1 {
+		t.Errorf("asked %d times after the pause, want %d", bad, maxFailures+1)
+	}
+}
+
+// A stream without a file that plays ends. It starts again after the pause, when the share works again.
+func TestStreamOfFailingFilesEnds(t *testing.T) {
+	s, src, _ := testShare(t, []testFile{{name: "a.mp3", size: 1}, {name: "b.mp3", size: 1000}})
+	now := time.Unix(0, 0)
+	s.failures.now = func() time.Time { return now }
+	down, asked := true, 0
+	share := func(ctx context.Context, url string, offset int64) (io.ReadCloser, error) {
+		asked++
+		if down {
+			return nil, errors.New("share is down")
+		}
+		return src(ctx, url, offset)
+	}
+	b, err := io.ReadAll(Body(context.Background(), share, s, 0, s.Total()))
+	if !errors.Is(err, errNoFile) || asked != 2*maxFailures || len(b) != maxFailures*1001 {
+		t.Errorf("read %d bytes with %d requests, %v", len(b), asked, err)
+	}
+	down = false
+	now = now.Add(failPause)
+	if b := readAll(t, Body(context.Background(), share, s, 0, 1001)); bytes.Count(b, []byte{0xaa}) == 0 {
+		t.Error("only zeros after the share is back")
+	}
+}
+
+// A radio that hangs up while a file is opened is no failure of the file.
+func TestHangUpIsNoFailure(t *testing.T) {
+	s, _, _ := testShare(t, []testFile{{name: "a.mp3", size: 1000}})
+	for _, from := range []int64{0, 500} {
+		for range maxFailures {
+			ctx, cancel := context.WithCancel(context.Background())
+			hangUp := func(ctx context.Context, _ string, _ int64) (io.ReadCloser, error) {
+				cancel()
+				return nil, ctx.Err()
+			}
+			r := Body(ctx, hangUp, s, from, 1000)
+			r.Read(make([]byte, 10))
+			r.Close()
+		}
+	}
+	if s.failures.skip(0) {
+		t.Error("the file is skipped")
+	}
+}

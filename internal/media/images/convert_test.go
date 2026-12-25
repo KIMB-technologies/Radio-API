@@ -4,6 +4,7 @@ package images
 
 import (
 	"bytes"
+	"compress/zlib"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -13,7 +14,9 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -159,6 +162,18 @@ func TestConvertRejectsHugeImages(t *testing.T) {
 	}
 }
 
+// takePlaces takes every place for a conversion, and returns the function that gives them back.
+func takePlaces() (release func()) {
+	for range maxProcesses {
+		places <- struct{}{}
+	}
+	return func() {
+		for range maxProcesses {
+			<-places
+		}
+	}
+}
+
 // A logo that waits for its conversion has given back its fetch slot, so other fetches go on.
 func TestConversionHoldsNoFetchSlot(t *testing.T) {
 	var hits atomic.Int32
@@ -169,10 +184,7 @@ func TestConversionHoldsNoFetchSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// all conversions are busy, as with files that hang
-	for range maxConverting {
-		c.conversions.places <- struct{}{}
-	}
+	release := takePlaces()
 	loaded := make(chan bool, 1)
 	go func() {
 		_, ok := c.Get(context.Background(), srv.URL+"/logo.png")
@@ -188,81 +200,95 @@ func TestConversionHoldsNoFetchSlot(t *testing.T) {
 		resp.Body.Close()
 	}
 
-	for range maxConverting {
-		<-c.conversions.places
-	}
+	release()
 	if !<-loaded {
 		t.Error("the logo was not loaded after the wait")
 	}
 }
 
-// A request does not wait forever for a conversion that hangs. The next request for the same logo does not start
-// it again, and its result is used when it ends after all.
-func TestStuckConversion(t *testing.T) {
-	c := newConversions()
-	c.wait = 10 * time.Millisecond
-	now := time.Unix(0, 0)
-	c.now = func() time.Time { return now }
+// A logo that finds no place for its conversion is not a broken logo: the next request loads it.
+func TestNoPlaceIsNotAFailure(t *testing.T) {
+	old := placeWait
+	placeWait = 10 * time.Millisecond
+	defer func() { placeWait = old }()
+	var hits atomic.Int32
+	srv := logoServer(t, &hits, 0)
+	c, _ := newCache(t, time.Hour)
 
-	release := make(chan struct{})
-	defer close(release)
-	hang := func() error { <-release; return nil }
-	for i := range maxConverting {
-		if err := c.check(); err != nil {
-			t.Errorf("%d stuck: %v", i, err)
-		}
-		now = now.Add(stuckAfter)
-		if err := c.run(string(rune('a'+i)), hang); !errors.Is(err, errNotConverted) {
-			t.Fatalf("hanging conversion: err = %v, want errNotConverted", err)
-		}
+	release := takePlaces()
+	if _, ok := c.Get(context.Background(), srv.URL+"/logo.png"); ok {
+		t.Error("the logo was converted without a place")
 	}
-	if err := c.check(); err != nil {
-		t.Errorf("the last conversion is only busy: %v", err)
-	}
-	now = now.Add(stuckAfter)
-	if c.check() == nil {
-		t.Error("all conversions are stuck, but the check passes")
-	}
-	if err := c.run("more", func() error { t.Error("started without a place"); return nil }); !errors.Is(err, errNotConverted) {
-		t.Errorf("no free place: err = %v, want errNotConverted", err)
-	}
-
-	release <- struct{}{} // one ends: its place is free again
-	c.wait = 5 * time.Second
-	if err := c.run("next", func() error { return nil }); err != nil {
-		t.Errorf("free place: %v", err)
-	}
-	if c.check() != nil {
-		t.Error("a place is free, but the check fails")
+	release()
+	if _, ok := c.Get(context.Background(), srv.URL+"/logo.png"); !ok {
+		t.Error("the logo is taken as broken")
 	}
 }
 
-// While a logo is converted for a request that gave up, the logo is neither fetched nor converted again.
-func TestStuckLogoIsNotStartedTwice(t *testing.T) {
-	var hits atomic.Int32
-	srv := logoServer(t, &hits, 0)
-	c, _ := newCache(t, time.Minute)
-	c.conversions.wait = 10 * time.Millisecond
-	url := srv.URL + "/logo.png"
-	release, ended := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(ended)
-		_ = c.conversions.run(url, func() error { <-release; return nil })
-	}()
-	for deadline := time.Now().Add(5 * time.Second); !c.conversions.isRunning(url) && time.Now().Before(deadline); {
-		time.Sleep(time.Millisecond)
-	}
-	<-ended // the request has given up, the conversion runs
+// thinPNG is a PNG that is 1 pixel wide and h pixels high. It has few pixels, but scaling it takes 32 bytes for each
+// of its rows several times over.
+func thinPNG(h uint32) []byte {
+	var data bytes.Buffer
+	z := zlib.NewWriter(&data)
+	io.CopyN(z, zeros{}, 2*int64(h)) // for each row the filter type and one gray pixel
+	z.Close()
 
-	if _, ok := c.Get(context.Background(), url); ok || hits.Load() != 0 {
-		t.Errorf("logo loaded = %v with %d downloads, want none", ok, hits.Load())
+	out := []byte("\x89PNG\r\n\x1a\n")
+	header := binary.BigEndian.AppendUint32([]byte{0, 0, 0, 1}, h)
+	for _, chunk := range []struct {
+		kind string
+		data []byte
+	}{{"IHDR", append(header, 8, 0, 0, 0, 0)}, {"IDAT", data.Bytes()}, {"IEND", nil}} {
+		out = binary.BigEndian.AppendUint32(out, uint32(len(chunk.data)))
+		sum := crc32.ChecksumIEEE(append([]byte(chunk.kind), chunk.data...))
+		out = append(append(out, chunk.kind...), chunk.data...)
+		out = binary.BigEndian.AppendUint32(out, sum)
 	}
-	close(release)
-	for deadline := time.Now().Add(5 * time.Second); c.conversions.isRunning(url) && time.Now().Before(deadline); {
-		time.Sleep(time.Millisecond)
+	return out
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+// Small files that ask for endless memory, or for a stack that is too deep, end their own process only.
+func TestConvertLimitsMemory(t *testing.T) {
+	for name, raw := range map[string][]byte{
+		"thin png":   thinPNG(maxPixels),
+		"svg dashes": []byte(`<svg viewBox="0 0 100 100"><path d="M0 0 L100000000 0" stroke="black" stroke-dasharray="0.001 0.001"/></svg>`),
+		"svg circle": []byte(`<svg viewBox="0 0 100 100"><circle r="1e15" stroke="red" stroke-width="3" fill="none"/></svg>`),
+		"svg nested": []byte(`<svg viewBox="0 0 100 100">` + strings.Repeat("<g>", 1_600_000) + `</svg>`),
+	} {
+		_, err := Convert(raw)
+		if err == nil || !strings.Contains(err.Error(), "memory") {
+			t.Errorf("%s: err = %v, want the memory limit", name, err)
+		}
 	}
-	c.conversions.wait = 5 * time.Second
-	if _, ok := c.Get(context.Background(), url); !ok {
-		t.Error("logo not loaded after its conversion ended")
+	// the next logo is converted
+	convertedPNG(t, thinPNG(100))
+}
+
+// A conversion that takes too long is stopped, and its logo counts as broken.
+func TestConvertLimitsTime(t *testing.T) {
+	old := processTimeout
+	processTimeout = time.Millisecond // less than the start of a process takes
+	defer func() { processTimeout = old }()
+	_, err := Convert(thinPNG(100))
+	if err == nil || !strings.Contains(err.Error(), "longer than") || errors.Is(err, errNotConverted) {
+		t.Errorf("err = %v, want the time limit", err)
 	}
+	if len(places) != 0 {
+		t.Error("the stopped conversion keeps its place")
+	}
+}
+
+// The largest images that are accepted stay below the memory limit.
+func TestConvertLargestImages(t *testing.T) {
+	const side = 3162 // squared, it is just below maxPixels
+	convertedPNG(t, encode(t, image.NewNRGBA64(image.Rect(0, 0, side, side)), func(b *bytes.Buffer, i image.Image) error {
+		return (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(b, i)
+	}))
 }

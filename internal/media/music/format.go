@@ -163,7 +163,8 @@ const frameWindow = 8 << 10
 // show a tag; its payload is zeroed. A Xing header frame is zeroed as a whole. ok is false if no frame
 // of the kind is found where the audio starts; the file is then not played.
 //
-// A tag larger than head cannot be looked through; the audio is then assumed to follow it.
+// A tag larger than head cannot be looked through, and a tag that ends near the end of head leaves too little of what
+// follows it; the audio is then assumed to follow it.
 func analyze(head []byte, size int64, kind Kind) (spans []span, ok bool) {
 	var zero []span
 	tag := id3v2Size(head)
@@ -193,6 +194,9 @@ func analyze(head []byte, size int64, kind Kind) (spans []span, ok bool) {
 			}
 			return zero, true
 		}
+	}
+	if len(head) == headSize && start+frameWindow > headSize {
+		return zero, true
 	}
 	return nil, false
 }

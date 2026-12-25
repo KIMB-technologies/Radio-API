@@ -106,7 +106,7 @@ func TestImageRoute(t *testing.T) {
 	// The cache is on: the logo is converted and served as PNG.
 	rec = f.do("GET", imagePath(itoa(withLogo.Id)), "", nil)
 	f.expect(rec, http.StatusOK)
-	if !isPNG(rec.Body.Bytes()) || rec.Header().Get("Cache-Control") != "public, max-age=86400" {
+	if !isPNG(rec.Body.Bytes()) || rec.Header().Get("Cache-Control") != "private, max-age=86400" {
 		t.Errorf("cached logo: PNG %v, Cache-Control %q", isPNG(rec.Body.Bytes()), rec.Header().Get("Cache-Control"))
 	}
 	if got, want := rec.Header().Get("Content-Length"), itoa(rec.Body.Len()); got != want || got == "" {
@@ -122,7 +122,7 @@ func TestImageRoute(t *testing.T) {
 	}
 	rec = f.do("GET", imagePath(uuid), "", nil)
 	f.expect(rec, http.StatusOK)
-	if !isPNG(rec.Body.Bytes()) || rec.Header().Get("Cache-Control") != "public, max-age=86400" {
+	if !isPNG(rec.Body.Bytes()) || rec.Header().Get("Cache-Control") != "private, max-age=86400" {
 		t.Errorf("Radio-Browser logo: PNG %v, Cache-Control %q", isPNG(rec.Body.Bytes()), rec.Header().Get("Cache-Control"))
 	}
 	rec = f.do("GET", imagePath("fedcba9876543210fedcba9876543210"), "", nil)

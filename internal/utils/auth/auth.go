@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -19,6 +20,17 @@ const (
 	keyLen     = 32
 	tokenLen   = 32
 )
+
+// hashing has a place for each password hash that runs at once: half of the CPUs, so that many logins at the same
+// time leave the others for the radios. More hashes wait for their turn.
+var hashing = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))
+
+// derive returns the PBKDF2 key of a password.
+func derive(password string, salt []byte, iter, length int) ([]byte, error) {
+	hashing <- struct{}{}
+	defer func() { <-hashing }()
+	return pbkdf2.Key(sha256.New, password, salt, iter, length)
+}
 
 // iterations is the PBKDF2 work factor of new hashes. Existing hashes keep the count stored in them.
 var iterations = 600000
@@ -35,7 +47,7 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("password salt: %w", err)
 	}
-	key, err := pbkdf2.Key(sha256.New, password, salt, iterations, keyLen)
+	key, err := derive(password, salt, iterations, keyLen)
 	if err != nil {
 		return "", fmt.Errorf("password hash: %w", err)
 	}
@@ -62,7 +74,7 @@ func VerifyPassword(password, encoded string) bool {
 	if err != nil || len(want) == 0 {
 		return false
 	}
-	key, err := pbkdf2.Key(sha256.New, password, salt, iter, len(want))
+	key, err := derive(password, salt, iter, len(want))
 	return err == nil && subtle.ConstantTimeCompare(key, want) == 1
 }
 

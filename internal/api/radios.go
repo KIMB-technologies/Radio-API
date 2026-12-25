@@ -1,11 +1,55 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"sync"
+	"time"
 
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
 )
+
+const (
+	// maxWrongClaims is how many wrong codes a user can try to claim, until none was tried for claimPause. The codes
+	// of radios imported from the PHP version are short enough to be guessed otherwise.
+	maxWrongClaims = 10
+	claimPause     = time.Hour
+	// maxClaimUsers is how many users with wrong codes are remembered.
+	maxClaimUsers = 10000
+)
+
+// errTooManyClaims means that the user has tried maxWrongClaims wrong codes.
+var errTooManyClaims = errors.New("too many wrong codes, try again in an hour")
+
+// claimLimit counts the wrong codes of each user.
+type claimLimit struct {
+	mu    sync.Mutex // held during a claim, so that parallel ones are counted too
+	wrong *cache.Cache[int]
+}
+
+func newClaimLimit() *claimLimit {
+	return &claimLimit{wrong: cache.NewLimited[int](claimPause, maxClaimUsers, nil)}
+}
+
+// claim claims the radio with the code for the user, or returns errTooManyClaims. A code that no radio has, or a radio
+// that is claimed already, counts as wrong.
+func (l *claimLimit) claim(ctx context.Context, st *store.Store, userID int, code string) (store.Radio, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	key := strconv.Itoa(userID)
+	n, _ := l.wrong.Get(key)
+	if n >= maxWrongClaims {
+		return store.Radio{}, errTooManyClaims
+	}
+	rd, err := st.ClaimRadio(ctx, userID, code)
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) {
+		l.wrong.Set(key, n+1)
+	}
+	return rd, err
+}
 
 // ListOwnRadios returns the radios of the user of the token.
 func (s *Server) ListOwnRadios(w http.ResponseWriter, r *http.Request) {
@@ -21,7 +65,8 @@ func (s *Server) ListOwnRadios(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, radiosJSON(list))
 }
 
-// ClaimRadio assigns an unclaimed radio, identified by its GUI code, to the user of the token.
+// ClaimRadio assigns an unclaimed radio, identified by its GUI code, to the user of the token. The number of wrong
+// codes is limited (see claimLimit).
 func (s *Server) ClaimRadio(w http.ResponseWriter, r *http.Request) {
 	user, _, ok := s.authenticate(w, r)
 	if !ok {
@@ -31,8 +76,10 @@ func (s *Server) ClaimRadio(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	rd, err := s.store.ClaimRadio(r.Context(), user.ID, body.Code)
+	rd, err := s.claims.claim(r.Context(), s.store, user.ID, body.Code)
 	switch {
+	case errors.Is(err, errTooManyClaims):
+		writeError(w, http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no radio with this code")
 	case errors.Is(err, store.ErrConflict):

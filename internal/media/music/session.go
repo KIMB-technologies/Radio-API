@@ -19,9 +19,11 @@ const Reshuffle = 3 * time.Hour
 // MaxLength is the longest stream, in bytes. Some radio firmware reads lengths as 32 bit numbers.
 const MaxLength = 1<<31 - 2
 
-// Key identifies the stream of one station for one radio: each radio has its own order.
+// Key identifies the stream of one station for one radio: each radio has its own order. Share is the link of the
+// station, so a station with a new link starts a new session.
 type Key struct {
 	Radio, Station int
+	Share          string
 }
 
 // File is one file of a share, as the stream plays it.
@@ -32,7 +34,7 @@ type File struct {
 }
 
 // Session is the layout of one stream: the files in their shuffled order, and the byte offsets where
-// each file starts. The order is fixed for the life of the session; a session is never changed after
+// each file starts. The order is fixed for the life of the session; the layout never changes after
 // it is made, so streams that are still running keep their layout when the radio gets a new one.
 type Session struct {
 	ID      string
@@ -44,6 +46,70 @@ type Session struct {
 	starts []int64 // starts[i] is the offset of files[i] in one cycle; one more entry at the end
 	cycle  int64   // the length of one pass over the files
 	total  int64   // the length of the stream: the files repeated as often as fit under MaxLength
+
+	failures *failures // the files that could not be played, shared by all streams of the session
+}
+
+// A file that could not be played maxFailures times in a row is skipped for failPause: it is sent as zeros without
+// asking the share. Without this, a share with broken small files gets thousands of requests per second. The pause
+// is short, so that the files play again soon after an outage of the share.
+const (
+	maxFailures = 3
+	failPause   = time.Minute
+)
+
+// failures counts the failures of the files of a session, by their index.
+type failures struct {
+	mu   sync.Mutex
+	now  func() time.Time
+	list map[int]failure
+}
+
+type failure struct {
+	count int // in a row
+	last  time.Time
+}
+
+// skip reports whether file i is left out now.
+func (f *failures) skip(i int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.skipped(f.list[i])
+}
+
+// skipAll reports whether all n files of the session are left out now.
+func (f *failures) skipAll(n int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.list) < n {
+		return false
+	}
+	for _, e := range f.list {
+		if !f.skipped(e) {
+			return false
+		}
+	}
+	return true
+}
+
+func (f *failures) skipped(e failure) bool {
+	return e.count >= maxFailures && f.now().Sub(e.last) < failPause
+}
+
+// add counts a failure of file i. It reports whether the file is skipped from now on.
+func (f *failures) add(i int) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e := failure{count: f.list[i].count + 1, last: f.now()}
+	f.list[i] = e
+	return e.count >= maxFailures
+}
+
+// clear forgets the failures of file i, which plays.
+func (f *failures) clear(i int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.list, i)
 }
 
 // NewSession lays out the files of kind kind into a new session. Files of another kind, without a
@@ -63,7 +129,8 @@ func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n 
 	}
 	shuffle(len(usable), func(i, j int) { usable[i], usable[j] = usable[j], usable[i] })
 
-	s := &Session{ID: newID(), Key: key, Kind: kind, Created: now, starts: []int64{0}}
+	s := &Session{ID: newID(), Key: key, Kind: kind, Created: now, starts: []int64{0},
+		failures: &failures{now: time.Now, list: map[int]failure{}}}
 	for _, f := range usable {
 		if s.cycle+f.Size > MaxLength {
 			break

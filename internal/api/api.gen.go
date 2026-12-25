@@ -426,7 +426,7 @@ type DatabaseExport struct {
 	RadioMerges       []DatabaseRadioMerge        `json:"radio_merges"`
 	Radios            []DatabaseRadio             `json:"radios"`
 
-	// SchemaVersion Version of the database schema, an import needs the same version as the app
+	// SchemaVersion Version of the database schema. An import takes the version of the app, and older ones with the same data
 	SchemaVersion int            `json:"schema_version"`
 	Users         []DatabaseUser `json:"users"`
 }
@@ -573,7 +573,7 @@ type ExportStationType string
 
 // Health defines model for Health.
 type Health struct {
-	// Checks The result of each check by name. database is always checked, image_cache and image_conversion only if IMAGE_CACHE is a directory. image_conversion fails when all conversions of logos are stuck, so that new logos do not load until a restart
+	// Checks The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
 	Checks map[string]HealthChecks `json:"checks"`
 
 	// Status ok if every check passes, else error
@@ -963,6 +963,9 @@ type NotImplemented = Error
 
 // TooLarge defines model for TooLarge.
 type TooLarge = Error
+
+// TooManyRequests defines model for TooManyRequests.
+type TooManyRequests = Error
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error

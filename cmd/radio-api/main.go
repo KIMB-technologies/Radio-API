@@ -107,7 +107,8 @@ func run(cfgPath string) error {
 	case "stderr":
 		logFile = os.Stderr
 	default:
-		logFile, err = os.OpenFile(cfg.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		// only for the user of the app: the lines have addresses of clients
+		logFile, err = os.OpenFile(cfg.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
 			return err
 		}

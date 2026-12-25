@@ -65,6 +65,16 @@ Or build it with `go build -o radio-emulator ./cmd/radio-emulator`.
 
 ## Test, vet and format
 
+Before a push, run the checks of the CI on the working tree. This takes about a minute:
+
+```sh
+sh scripts/check.sh
+```
+
+It checks the format, `go.mod` and `go.sum`, and the generated code, and runs vet and the tests of both builds and the tests with the race detector. It goes on after a failure and shows the output of each failed check. If the generated code was out of date, the script has updated it: commit it with the spec. The CI also builds for all platforms and starts the Docker images; see [Cross-compile](#cross-compile) and [Docker image](#docker-image).
+
+To run single steps:
+
 ```sh
 go test -count=1 ./...
 go vet ./...
@@ -76,6 +86,12 @@ gofmt -l .
 ```sh
 go test -count=1 -tags minimal ./...
 go vet -tags minimal ./...
+```
+
+The tests that work in parallel (many radios at the same time) also run with the race detector:
+
+```sh
+go test -race -count=1 ./internal/radioserver ./internal/media/...
 ```
 
 The golden files in `internal/radioserver/testdata/golden` hold the output of the legacy PHP app. Rewrite them only for an intended change of that output:
@@ -133,11 +149,8 @@ go get -u all
 #	clean the dependencies up
 go mod tidy
 
-# test
-go test -count=1 ./...
-#	and all other checks above: vet, gofmt, the minimal build (the emulator scripts are part of the tests)
-# the tests that work in parallel (many radios at the same time), with the race detector; also run by the CI
-go test -race -count=1 ./internal/radioserver ./internal/media/...
+# test (the emulator scripts are part of the tests)
+sh scripts/check.sh
 ```
 
 ## Change the APIs
@@ -205,5 +218,6 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `internal/store/`: SQLite storage, JSON export and import
 - `cmd/radio-emulator/`, `internal/emulator/`: the radio emulator (see [Emulator.md](Emulator.md))
 - `scripts/build.sh`: cross-compilation into `dist/`
+- `scripts/check.sh`: the checks to run before a push
 - `Dockerfile`, `.github/workflows/`: the Docker image, the tests and the release
 - `docs/`: documentation

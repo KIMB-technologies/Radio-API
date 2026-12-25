@@ -61,7 +61,7 @@ func (s *Service) NextcloudStream(ctx context.Context, rd store.Radio, id int, r
 	if it.Kind != store.KindStation || it.Type != NextcloudType {
 		return NextcloudPlan{}, fail(ErrNotFound, "not a Nextcloud station", nil)
 	}
-	mk := music.Key{Radio: rd.ID, Station: id}
+	mk := music.Key{Radio: rd.ID, Station: id, Share: it.URL}
 	now := s.now()
 
 	if restart != "" {

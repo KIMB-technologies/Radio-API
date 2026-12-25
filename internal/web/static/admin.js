@@ -172,7 +172,6 @@ async function loadHealth() {
 	const names = {
 		database: t('admin.health.database'),
 		image_cache: t('admin.images'),
-		image_conversion: t('admin.health.image_conversion'),
 	};
 	$('#health').replaceChildren(...facts(Object.entries(health.checks).map(([name, state]) => [
 		names[name] ?? name,

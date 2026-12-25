@@ -140,11 +140,23 @@ func TestImportReplacesExistingData(t *testing.T) {
 	assertDump(t, exportDump(t, s), small)
 }
 
+// A dump of an older schema with the same data can be imported, so a backup outlives an update that only adds indexes.
+func TestImportOlderSchema(t *testing.T) {
+	s, _ := openTemp(t)
+	d := sampleDump()
+	d.SchemaVersion = minDumpSchema
+	if err := importDump(t, s, d); err != nil {
+		t.Fatal(err)
+	}
+	assertDump(t, exportDump(t, s), sampleDump())
+}
+
 func TestImportRejectsInvalidDumpAndKeepsData(t *testing.T) {
 	cases := map[string]func(d *Dump){
 		"wrong format":         func(d *Dump) { d.Format = "other" },
 		"newer format version": func(d *Dump) { d.FormatVersion = 2 },
-		"other schema version": func(d *Dump) { d.SchemaVersion = currentSchema + 1 },
+		"newer schema version": func(d *Dump) { d.SchemaVersion = currentSchema + 1 },
+		"old schema version":   func(d *Dump) { d.SchemaVersion = minDumpSchema - 1 },
 		"invalid radio code":   func(d *Dump) { d.Radios[0].Code = "bad" },
 		"invalid MAC":          func(d *Dump) { d.Radios[0].MAC = ptr("XYZ") },
 		"invalid RID":          func(d *Dump) { d.Radios[0].RID = ptr("short") },

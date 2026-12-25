@@ -276,3 +276,22 @@ func TestBusyIsNotAFailure(t *testing.T) {
 		t.Error("logo not loaded once the slot is free")
 	}
 }
+
+// Requests that wait for the download of a broken logo take over its failure and do not download it again.
+func TestParallelRequestsShareAFailure(t *testing.T) {
+	var hits atomic.Int32
+	srv := logoServer(t, &hits, 100*time.Millisecond)
+	c, _ := newCache(t, time.Hour)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, ok := c.Get(context.Background(), srv.URL+"/missing.png"); ok {
+				t.Error("a missing logo was found")
+			}
+		})
+	}
+	wg.Wait()
+	if n := hits.Load(); n != 1 {
+		t.Errorf("%d downloads, want 1", n)
+	}
+}

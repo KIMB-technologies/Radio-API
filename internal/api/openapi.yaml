@@ -5,7 +5,8 @@ info:
   description: |
     JSON API for users and admins of the Radio-API. Log in with username and password to get a token,
     and send it as `Authorization: Bearer <token>`. A token expires after the configured `TOKEN_EXPIRE` (or the `expire` the login asks for)
-    and is revoked by logout or by a password change. The routes of the legacy Radio-API are not part of this document.
+    and is revoked by logout or by a password change. A browser request that changes something is refused (403) if it
+    comes from a page of another origin. The routes of the legacy Radio-API are not part of this document.
   license:
     name: GPL-3.0-or-later
     url: https://www.gnu.org/licenses/gpl-3.0.html
@@ -224,6 +225,7 @@ paths:
       tags:
         - app_radios
       summary: Claim an unclaimed radio with the code shown on the radio
+      description: After 10 wrong codes, a user has to wait an hour (429). A code of a radio that is claimed already counts as wrong.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -248,6 +250,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/radios/{id}:
     delete:
@@ -653,6 +657,7 @@ paths:
       tags:
         - app_radios_items
       summary: Create a category of a radio
+      description: A radio can have at most 200 categories. One more is 400.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -934,8 +939,10 @@ paths:
         same kind, name, URL and category as one the radio has already is not added again. Finished episodes are
         added. Last streams of stations and podcasts are kept; the Radio-Browser stations of the last streams become
         stations in the category `Radio-Browser latest`, as in the import of the legacy app, so that no Radio-Browser
-        requests are needed. Entries that are not valid, and stations and podcasts above the limit of 5000 of the
-        radio, are skipped and listed in `warnings`. A radio that uses the
+        requests are needed. Entries that are not valid, and stations, podcasts and categories above the limits of a
+        radio (5000 stations and podcasts, 200 categories), are skipped and listed in `warnings`. Of the finished
+        episodes, a radio keeps the last 10000. Of a list with more than twice as many entries as its limit, the
+        entries after that are not read. A radio that uses the
         stations and podcasts of another radio (a merge) cannot import (409).
       security:
         - bearerAuth: []
@@ -1706,6 +1713,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Too many wrong codes, try again later
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     BadGateway:
       description: The podcast source or the stream could not be reached, or answered with an error
       content:
@@ -1757,7 +1770,7 @@ components:
           description: ok if every check passes, else error
         checks:
           type: object
-          description: The result of each check by name. database is always checked, image_cache and image_conversion only if IMAGE_CACHE is a directory. image_conversion fails when all conversions of logos are stuck, so that new logos do not load until a restart
+          description: The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
           additionalProperties:
             type: string
             enum: [ok, error]
@@ -2162,7 +2175,7 @@ components:
           enum: [1]
         schema_version:
           type: integer
-          description: Version of the database schema, an import needs the same version as the app
+          description: Version of the database schema. An import takes the version of the app, and older ones with the same data
         exported_at:
           type: string
           format: date-time

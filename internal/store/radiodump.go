@@ -145,7 +145,7 @@ func (s *Store) ExportRadio(ctx context.Context, radioID int) (RadioDump, error)
 				Logo: it.Logo, URL: it.URL, Type: it.Type, FinalURL: it.FinalURL, Proxy: it.Proxy, CategoryID: it.CategoryID})
 		}
 	}
-	if d.FinishedEpisodes, err = queryAll(ctx, tx, `SELECT url FROM finished_episodes WHERE radio_id = ? ORDER BY url`,
+	if d.FinishedEpisodes, err = queryAll(ctx, tx, `SELECT url FROM finished_episodes WHERE radio_id = ? ORDER BY rowid`,
 		func(r *sql.Rows) (string, error) {
 			var u string
 			err := r.Scan(&u)
@@ -183,14 +183,9 @@ func (s *Store) ExportRadio(ctx context.Context, radioID int) (RadioDump, error)
 // (a merge) answers ErrConflict. Entries that are not valid are skipped and listed in the warnings of the result.
 // The import runs in one transaction: on an error nothing is changed.
 func (s *Store) ImportRadio(ctx context.Context, radioID int, r io.Reader, replace bool) (ImportResult, error) {
-	var d RadioDump
-	dec := json.NewDecoder(r)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&d); err != nil {
+	d, leftOut, err := decodeRadioDump(r)
+	if err != nil {
 		return ImportResult{}, invalidf("import: decode: %w", err)
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return ImportResult{}, invalidf("import: document must contain a single JSON object")
 	}
 	if d.Format != radioFormatName {
 		return ImportResult{}, invalidf("import: not a %s document (format %q)", radioFormatName, d.Format)
@@ -227,10 +222,93 @@ func (s *Store) ImportRadio(ctx context.Context, radioID int, r io.Reader, repla
 	if err != nil {
 		return ImportResult{}, err
 	}
+	res.Warnings = append(res.Warnings, leftOut...)
 	if err := tx.Commit(); err != nil {
 		return ImportResult{}, err
 	}
 	return res, nil
+}
+
+// decodeRadioDump reads a RadioDump entry by entry, so that a document with millions of entries does not fill the
+// memory: of each list, it takes twice as many entries as a radio can have (entries that the radio has already take
+// no place), and skips the others. leftOut has a warning for each list with skipped entries.
+func decodeRadioDump(r io.Reader) (d RadioDump, leftOut []string, err error) {
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if tok, err := dec.Token(); err != nil {
+		return d, nil, err
+	} else if tok != json.Delim('{') {
+		return d, nil, errors.New("the document must be a JSON object")
+	}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return d, nil, err
+		}
+		key, skipped := tok.(string), 0 // the key of an object is always a string
+		switch key {
+		case "format":
+			err = dec.Decode(&d.Format)
+		case "app_version":
+			err = dec.Decode(&d.AppVersion)
+		case "format_version":
+			err = dec.Decode(&d.FormatVersion)
+		case "exported_at":
+			err = dec.Decode(&d.ExportedAt)
+		case "categories":
+			skipped, err = decodeList(dec, &d.Categories, 2*MaxCategories)
+		case "stations":
+			skipped, err = decodeList(dec, &d.Stations, 2*MaxItems)
+		case "podcasts":
+			skipped, err = decodeList(dec, &d.Podcasts, 2*MaxItems)
+		case "finished_episodes":
+			skipped, err = decodeList(dec, &d.FinishedEpisodes, 2*maxFinished)
+		case "last_streams":
+			skipped, err = decodeList(dec, &d.LastStreams, 2*browserLastMax)
+		default:
+			err = fmt.Errorf("unknown field %q", key)
+		}
+		if err != nil {
+			return d, nil, err
+		}
+		if skipped > 0 {
+			leftOut = append(leftOut, fmt.Sprintf("%s: too many entries, the last %d are left out", key, skipped))
+		}
+	}
+	if _, err := dec.Token(); err != nil { // the end of the object
+		return d, nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return d, nil, errors.New("the document must contain a single JSON object")
+	}
+	return d, leftOut, nil
+}
+
+// decodeList appends the entries of the JSON list that dec is at to list, until list has max entries. It returns the
+// number of entries after them, which are read but not kept. A null is an empty list.
+func decodeList[T any](dec *json.Decoder, list *[]T, max int) (skipped int, err error) {
+	if tok, err := dec.Token(); err != nil || tok == nil {
+		return 0, err
+	} else if tok != json.Delim('[') {
+		return 0, errors.New("a list is expected")
+	}
+	var skip json.RawMessage
+	for dec.More() {
+		if len(*list) >= max {
+			if err := dec.Decode(&skip); err != nil {
+				return 0, err
+			}
+			skipped++
+			continue
+		}
+		var v T
+		if err := dec.Decode(&v); err != nil {
+			return 0, err
+		}
+		*list = append(*list, v)
+	}
+	_, err = dec.Token() // the end of the list
+	return skipped, err
 }
 
 // content converts the document to the form addContent takes.
@@ -314,7 +392,8 @@ func itemKey(kind, name, url string, categoryID *int) string {
 
 // addContent adds c to radioID in tx. Categories are matched by name with those the radio has. An item with
 // the same kind, name, URL and category as one the radio has (or one added before) is not added again; its
-// references go to that item. Entries that are not valid, and items above MaxItems, are skipped with a warning.
+// references go to that item. Entries that are not valid, and items and categories above MaxItems and MaxCategories,
+// are skipped with a warning. Of the finished episodes, the last maxFinished stay.
 func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (ImportResult, error) {
 	res := ImportResult{Warnings: []string{}}
 
@@ -330,6 +409,9 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 	category := func(name string, favorite bool) (int, bool, error) {
 		if id, ok := catByName[name]; ok {
 			return id, false, nil
+		}
+		if len(catByName) >= MaxCategories {
+			return 0, false, errCategoryLimit
 		}
 		r, err := tx.ExecContext(ctx, `INSERT INTO categories (radio_id, name, favorite) VALUES (?, ?, ?)`, radioID, name, favorite)
 		if err != nil {
@@ -350,6 +432,10 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 			continue
 		}
 		id, created, err := category(name, cat.favorite)
+		if errors.Is(err, ErrInvalid) {
+			res.warn("category %q: %v", name, err)
+			continue
+		}
 		if err != nil {
 			return res, err
 		}
@@ -425,15 +511,21 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 
 	// recently played Radio-Browser stations, as stations of a category
 	if len(c.browserLatest) > 0 {
+		var catRef *int // nil, no category, if the radio can have no more
 		catID, created, err := category(BrowserLatestCategory, false)
-		if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalid):
+			res.warn("category %q: %v", BrowserLatestCategory, err)
+		case err != nil:
 			return res, err
+		default:
+			catRef = &catID
 		}
 		if created {
 			res.Categories++
 		}
 		for _, b := range c.browserLatest {
-			_, added, err := add(ItemInput{Kind: KindStation, Name: b.name, Logo: b.logo, URL: b.url, Type: "radio", CategoryID: &catID})
+			_, added, err := add(ItemInput{Kind: KindStation, Name: b.name, Logo: b.logo, URL: b.url, Type: "radio", CategoryID: catRef})
 			if errors.Is(err, ErrInvalid) {
 				res.warn("Radio-Browser station %q: %v", b.name, err)
 				continue
@@ -462,6 +554,12 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 			return res, err
 		}
 		res.FinishedEpisodes += int(n)
+	}
+	if len(c.finished) > 0 {
+		if err := trimFinished(ctx, tx, radioID); err != nil {
+			return res, err
+		}
+		res.FinishedEpisodes = min(res.FinishedEpisodes, maxFinished) // the new ones are the last ones, so they stay
 	}
 
 	// last streams of the items; a stream played again keeps the newer time

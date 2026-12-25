@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/net/html/charset"
+
 	"kimb-technologies.eu/radio-api/internal/utils/cache"
 	"kimb-technologies.eu/radio-api/internal/utils/natural"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
@@ -216,6 +218,7 @@ func (l *Loader) loadFeed(ctx context.Context, rawURL string) (Feed, error) {
 // parseFeed reads an RSS 2.0 or Atom document. Items without an audio enclosure are skipped.
 func parseFeed(body []byte) (Feed, error) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
+	dec.CharsetReader = charset.NewReaderLabel // feeds in ISO-8859-1 and others; the decoder reads UTF-8 by itself
 	start, err := rootElement(dec)
 	if err != nil {
 		return Feed{}, err

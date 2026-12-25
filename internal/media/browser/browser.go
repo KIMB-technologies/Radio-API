@@ -89,11 +89,13 @@ func (c *Client) Entries(ctx context.Context, path string, query url.Values) ([]
 	return list, err
 }
 
-// Click counts a click on a station in the background, as the legacy app does.
-func (c *Client) Click(uuid string) {
+// Click counts a click on a station in the background, as the legacy app does. It goes on when ctx ends, and it is
+// left out when the user of ctx, or the server, has no fetch slot free: lists and feeds matter more.
+func (c *Client) Click(ctx context.Context, uuid string) {
+	ctx = limit.WithoutWait(context.WithoutCancel(ctx))
 	go func() {
 		var answer json.RawMessage
-		if err := c.try(context.Background(), c.base+"/json/url/"+uuid, &answer); err != nil {
+		if err := c.try(ctx, c.base+"/json/url/"+uuid, &answer); err != nil && !errors.Is(err, limit.ErrBusy) {
 			log.Printf("browser: count click of station %s: %v", uuid, err)
 		}
 	}()

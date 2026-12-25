@@ -138,3 +138,18 @@ func TestAnalyze(t *testing.T) {
 		t.Error("ADTS rejected as AAC")
 	}
 }
+
+// A tag that ends near the end of the head leaves too little to find the first frame, but the file has audio.
+func TestAnalyzeTagAtTheEndOfTheHead(t *testing.T) {
+	for _, tag := range []int{headSize - 5000, headSize - 4, headSize - 3, headSize - 1, headSize, headSize + 1} {
+		head := make([]byte, headSize)
+		n := tag - id3Header
+		copy(head, []byte{'I', 'D', '3', 3, 0, 0, byte(n>>21) & 0x7f, byte(n>>14) & 0x7f, byte(n>>7) & 0x7f, byte(n) & 0x7f})
+		if spans, ok := analyze(head, 1<<20, KindMP3); !ok || len(spans) != 1 || spans[0] != (span{id3Header, int64(tag)}) {
+			t.Errorf("tag of %d bytes: %v, %v", tag, spans, ok)
+		}
+	}
+	if _, ok := analyze(make([]byte, headSize), 1<<20, KindMP3); ok {
+		t.Error("a file without a tag and a frame is accepted")
+	}
+}

@@ -350,3 +350,64 @@ func TestMergeTargetMustBelongToOwner(t *testing.T) {
 		t.Errorf("own target: %v", err)
 	}
 }
+
+func TestCategoryLimit(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd := newRadio(t, s)
+	for i := range MaxCategories {
+		if _, err := s.CreateCategory(ctx, rd.ID, fmt.Sprint("c", i), false); err != nil {
+			t.Fatalf("category %d: %v", i, err)
+		}
+	}
+	if _, err := s.CreateCategory(ctx, rd.ID, "over", false); !isInvalid(err) {
+		t.Errorf("category above the limit: err = %v, want ErrInvalid", err)
+	}
+	if _, err := s.CreateCategory(ctx, newRadio(t, s).ID, "other radio", false); err != nil {
+		t.Errorf("category of another radio: %v", err)
+	}
+}
+
+// A radio keeps the episodes finished last, also after an export and an import.
+func TestFinishedLimit(t *testing.T) {
+	old := maxFinished
+	maxFinished = 3
+	defer func() { maxFinished = old }()
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	rd, other := newRadio(t, s), newRadio(t, s)
+	if err := s.SetFinished(ctx, other.ID, "http://e.org/other", true); err != nil {
+		t.Fatal(err)
+	}
+	finish := func(radioID int, names ...string) {
+		t.Helper()
+		for _, n := range names {
+			if err := s.SetFinished(ctx, radioID, "http://e.org/"+n, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	expect := func(radioID int, names ...string) {
+		t.Helper()
+		set, err := s.FinishedURLs(ctx, radioID)
+		if err != nil || len(set) != len(names) {
+			t.Fatalf("finished = %v, %v, want %v", set, err, names)
+		}
+		for _, n := range names {
+			if !set["http://e.org/"+n] {
+				t.Errorf("%s is not finished: %v", n, set)
+			}
+		}
+	}
+	finish(rd.ID, "z", "y", "x", "a")
+	expect(rd.ID, "y", "x", "a")
+	expect(other.ID, "other")
+
+	doc := exportJSON(t, s, rd.ID)
+	copied := newRadio(t, s)
+	if _, err := s.ImportRadio(ctx, copied.ID, bytes.NewReader(doc), true); err != nil {
+		t.Fatal(err)
+	}
+	finish(copied.ID, "b")
+	expect(copied.ID, "x", "a", "b")
+}

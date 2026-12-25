@@ -16,10 +16,18 @@ var ErrBusy = errors.New("too many outbound requests at the same time")
 
 type ownerKey struct{}
 
+type noWaitKey struct{}
+
 // WithOwner returns a context whose fetches count for owner, e.g. a user. Fetches without an owner count
 // for the whole server only.
 func WithOwner(ctx context.Context, owner string) context.Context {
 	return context.WithValue(ctx, ownerKey{}, owner)
+}
+
+// WithoutWait returns a context whose fetches fail with ErrBusy at once if no slot is free. It is for fetches that
+// may be left out.
+func WithoutWait(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWaitKey{}, true)
 }
 
 // Fetches bounds the fetches that run at once, per owner and in all. More fetches wait for a free slot.
@@ -64,9 +72,18 @@ func (f *Fetches) Client(client *http.Client) *http.Client {
 
 // acquire takes a slot for the owner of ctx. The returned function gives it back; it may be called more than once.
 func (f *Fetches) acquire(ctx context.Context) (func(), error) {
+	noWait := ctx.Value(noWaitKey{}) != nil
 	timer := time.NewTimer(f.wait)
 	defer timer.Stop()
 	take := func(slots chan struct{}) error {
+		select {
+		case slots <- struct{}{}:
+			return nil
+		default:
+		}
+		if noWait {
+			return ErrBusy
+		}
 		select {
 		case slots <- struct{}{}:
 			return nil

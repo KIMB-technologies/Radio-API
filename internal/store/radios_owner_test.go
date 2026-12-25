@@ -171,3 +171,22 @@ func TestRegisterRadioRenewsLastSeen(t *testing.T) {
 		t.Fatalf("last seen not renewed: %v", got.LastSeen)
 	}
 }
+
+// A known radio works when its last-seen time cannot be saved, as on a full disk.
+func TestRegisterRadioWithoutWrites(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	mac := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	rd, err := s.RegisterRadio(ctx, &mac, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"UPDATE radios SET last_seen = 0", "PRAGMA query_only = ON"} {
+		if _, err := s.db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.RegisterRadio(ctx, &mac, nil); err != nil || got.ID != rd.ID {
+		t.Errorf("known radio = %d, %v, want %d", got.ID, err, rd.ID)
+	}
+}

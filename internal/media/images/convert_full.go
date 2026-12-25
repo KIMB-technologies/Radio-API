@@ -12,13 +12,14 @@ import (
 	"image/png"
 	"math"
 
+	"github.com/tdewolff/canvas"
+	"github.com/tdewolff/canvas/renderers/rasterizer"
+
 	// The decoders of the formats a logo can have. Importing them registers them with image.Decode.
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 
-	"github.com/tdewolff/canvas"
-	"github.com/tdewolff/canvas/renderers/rasterizer"
 	_ "golang.org/x/image/bmp"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
@@ -31,37 +32,34 @@ const Available = true
 // Size is the side of the converted image, in pixels.
 const Size = 256
 
-// maxPixels limits the size of a decoded image, so a small file cannot take all memory when decoded: at most
-// about 40 MB as RGBA (more for 16-bit formats).
+// maxPixels limits the size of a decoded image to about 40 MB as RGBA (more for 16-bit formats), so that a file that
+// is too large is refused with a clear error, before the memory limit of the process ends its conversion.
 const maxPixels = 10_000_000
 
-// Convert returns raw, an image file of any supported format (sniffed, not trusted by its type), as a
-// Size x Size PNG. The image is scaled to fit, keeping its aspect ratio, and centered on a white square,
-// so the result is opaque. A file that is not an image is an error.
-func Convert(raw []byte) (out []byte, err error) {
-	defer func() {
-		// canvas parses untrusted SVG; a panic there must not stop the server
+// convert does the work of Convert, in the process that Convert starts.
+func convert(raw []byte) (out []byte, err error) {
+	defer func() { // the libraries parse an untrusted file
 		if r := recover(); r != nil {
-			out, err = nil, fmt.Errorf("image: %v", r)
+			err = fmt.Errorf("panic: %v", r)
 		}
 	}()
-	src, err := decode(raw)
+	read := decode
+	if isSVG(raw) {
+		read = drawSVG
+	}
+	src, err := read(raw)
 	if err != nil {
 		return nil, err
 	}
-	dst := fit(src)
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, dst); err != nil {
+	if err := png.Encode(&buf, fit(src)); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
 }
 
-// decode reads a raster image in any registered format, or an SVG.
+// decode reads a raster image in any registered format.
 func decode(raw []byte) (image.Image, error) {
-	if isSVG(raw) {
-		return renderSVG(raw)
-	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("not an image: %w", err)
@@ -76,24 +74,20 @@ func decode(raw []byte) (image.Image, error) {
 
 // isSVG reports whether raw starts like an SVG document, after an optional XML declaration.
 func isSVG(raw []byte) bool {
-	head := raw
-	if len(head) > 1024 {
-		head = head[:1024]
-	}
-	return bytes.Contains(head, []byte("<svg"))
+	return bytes.Contains(raw[:min(len(raw), 1024)], []byte("<svg"))
 }
 
-// renderSVG draws the SVG document at the size of its largest side in Size pixels.
-func renderSVG(raw []byte) (image.Image, error) {
+// drawSVG draws the SVG document raw, with Size pixels for its larger side.
+func drawSVG(raw []byte) (image.Image, error) {
 	c, err := canvas.ParseSVG(bytes.NewReader(raw))
 	if err != nil {
-		return nil, fmt.Errorf("svg: %w", err)
+		return nil, err
 	}
 	w, h := c.Size()
 	if !(w > 0 && h > 0) {
-		return nil, errors.New("svg without size")
+		return nil, errors.New("svg without a size")
 	}
-	dpmm := float64(Size) / math.Max(w, h) // canvas units are millimeters
+	dpmm := float64(Size) / max(w, h) // canvas units are millimeters
 	return rasterizer.Draw(c, canvas.DPMM(dpmm), canvas.DefaultColorSpace), nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,5 +211,32 @@ func TestNextcloudBodyIsTheStream(t *testing.T) {
 	// the stream starts with the first file of the order, which starts with its frame header
 	if got[0] != 0xff {
 		t.Errorf("first byte %#x, want the frame header of the first file", got[0])
+	}
+}
+
+// A station with a new link plays the new share at once, not the session of the old one.
+func TestNextcloudNewLinkStartsANewSession(t *testing.T) {
+	f := newNCFixture(t)
+	old, err := f.first()
+	if err != nil {
+		t.Fatal(err)
+	}
+	share := ncShare(t)
+	if _, err := f.svc.UpdateItem(f.ctx, f.rd, f.id, store.ItemInput{
+		Kind: store.KindStation, Type: NextcloudType, Name: "Cloud", URL: share.URL + "/s/abc",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := f.first()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Session == old.Session || !strings.HasPrefix(plan.Session.Files()[0].URL, share.URL) {
+		t.Errorf("the session still plays %s", plan.Session.Files()[0].URL)
+	}
+	// the restart marker of the old share does not bring it back
+	plan, err = f.svc.NextcloudStream(f.ctx, f.rd, f.id, NextcloudRequest{Last: -1}, old.Session.ID)
+	if err != nil || !strings.HasPrefix(plan.Session.Files()[0].URL, share.URL) {
+		t.Errorf("restart with the old marker: %v, %v", plan.Session, err)
 	}
 }

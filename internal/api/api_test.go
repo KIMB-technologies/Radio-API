@@ -535,3 +535,63 @@ func TestRoutingAndSpec(t *testing.T) {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// A user can try 10 wrong codes in an hour; good codes and codes of the wrong form do not count.
+func TestClaimLimit(t *testing.T) {
+	f := newFixture(t)
+	admin := f.login(adminUser, adminPW)
+	f.register("guesser", "guesser-password")
+	f.register("other", "other-password")
+	guesser, other := f.login("guesser", "guesser-password"), f.login("other", "other-password")
+	first, second := f.createRadio(admin, mac1, rid1, nil), f.createRadio(admin, mac2, rid2, nil)
+
+	claim := func(token, code string, want int) {
+		t.Helper()
+		f.expect(f.do("POST", "/api/radios/claim", token, map[string]string{"code": code}), want)
+	}
+	claim(other, first.Code, http.StatusOK)
+	claim(guesser, "not a code", http.StatusBadRequest)
+	claim(guesser, first.Code, http.StatusConflict)
+	for i := 1; i < maxWrongClaims; i++ {
+		claim(guesser, "Z000"+itoa(i), http.StatusNotFound)
+	}
+	claim(guesser, "Zabcd", http.StatusTooManyRequests)
+	claim(guesser, second.Code, http.StatusTooManyRequests)
+	claim(other, second.Code, http.StatusOK)
+}
+
+// A page of another origin cannot act with the login cookie, also not from another port of the same host.
+func TestOtherOriginIsRefused(t *testing.T) {
+	f := newFixture(t)
+	admin := f.login(adminUser, adminPW)
+	send := func(method string, header map[string]string) int {
+		body := `{"username":"new` + itoa(len(header)) + `","password":"new-password"}`
+		req := httptest.NewRequest(method, "http://radio.test:8080/api/admin/users", strings.NewReader(body))
+		req.Header.Set("Content-Type", "text/plain")
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		req.AddCookie(&http.Cookie{Name: tokenCookie, Value: admin})
+		rec := httptest.NewRecorder()
+		f.h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for name, header := range map[string]map[string]string{
+		"same site":                 {"Sec-Fetch-Site": "same-site", "Origin": "http://radio.test:9999"},
+		"cross site":                {"Sec-Fetch-Site": "cross-site", "Origin": "http://evil.test"},
+		"other port, no fetch site": {"Origin": "http://radio.test:9999"},
+	} {
+		if code := send("POST", header); code != http.StatusForbidden {
+			t.Errorf("%s: %d, want 403", name, code)
+		}
+		if code := send("GET", header); code != http.StatusOK {
+			t.Errorf("%s, GET: %d, want 200", name, code)
+		}
+	}
+	if code := send("POST", map[string]string{"Origin": "http://radio.test:8080"}); code != http.StatusCreated {
+		t.Errorf("own page over plain HTTP: %d, want 201", code)
+	}
+	if code := send("POST", nil); code != http.StatusCreated {
+		t.Errorf("client that is no browser: %d, want 201", code)
+	}
+}

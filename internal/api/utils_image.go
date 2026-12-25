@@ -48,7 +48,8 @@ func (s *Server) ImageItem(w http.ResponseWriter, r *http.Request, id Id, imageI
 		// the default image is not cached: a logo that comes later should show
 		h.Set("Cache-Control", "no-cache")
 	} else {
-		h.Set("Cache-Control", "public, max-age=86400")
+		// private: the route needs a token, so no cache between the app and the client may keep the logo
+		h.Set("Cache-Control", "private, max-age=86400")
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(res.Data)

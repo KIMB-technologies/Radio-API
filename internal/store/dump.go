@@ -182,7 +182,7 @@ func (s *Store) Export(ctx context.Context, w io.Writer) error {
 		}); err != nil {
 		return fmt.Errorf("export radio-browser stations: %w", err)
 	}
-	if d.FinishedEpisodes, err = queryAll(ctx, tx, `SELECT radio_id, url FROM finished_episodes ORDER BY radio_id, url`,
+	if d.FinishedEpisodes, err = queryAll(ctx, tx, `SELECT radio_id, url FROM finished_episodes ORDER BY radio_id, rowid`,
 		func(r *sql.Rows) (FinishedEpisode, error) {
 			var f FinishedEpisode
 			err := r.Scan(&f.RadioID, &f.URL)
@@ -307,8 +307,8 @@ func (d Dump) validate() error {
 	if d.FormatVersion != formatVersion {
 		return fmt.Errorf("unsupported format version %d (supported: %d)", d.FormatVersion, formatVersion)
 	}
-	if d.SchemaVersion != currentSchema {
-		return fmt.Errorf("schema version %d does not match supported version %d", d.SchemaVersion, currentSchema)
+	if d.SchemaVersion < minDumpSchema || d.SchemaVersion > currentSchema {
+		return fmt.Errorf("schema version %d is not supported (supported: %d to %d)", d.SchemaVersion, minDumpSchema, currentSchema)
 	}
 	for _, u := range d.Users {
 		if u.Username == "" || u.PasswordHash == "" {

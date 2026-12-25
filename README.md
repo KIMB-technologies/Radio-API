@@ -140,7 +140,7 @@ Admins see all radios and users, export and import the database as JSON, import 
 - **JSON API** at `/api/`:  
 	The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`).
 - **Version and health**, without a login:  
-	`GET /api/version` gives the version of the build and its type (`build`: `full` or `minimal`), and `GET /api/healthz` answers 200 when the app works (the database answers, and with `IMAGE_CACHE` set, the logo cache directory is writable and new logos can be converted) or 503 when it does not.
+	`GET /api/version` gives the version of the build and its type (`build`: `full` or `minimal`), and `GET /api/healthz` answers 200 when the app works (the database answers, and with `IMAGE_CACHE` set, the logo cache directory is writable) or 503 when it does not.
 	The healthcheck of a container can run `radio-api healthz` (with the same `-config` and environment as the app): it asks the running app on `LISTEN_ADDR` and exits 0 when it is healthy, 1 when not. A healthcheck from the local machine works even if `ALLOWED_DOMAIN` does not include it.
 
 ## Advanced Install
@@ -214,6 +214,7 @@ server {
 		proxy_set_header X-Forwarded-Proto $scheme;
 
 		# pass on the host the radio asked for, one of the server_name values
+		# (needed by the user interface too; for other ports than 80 and 443 use $http_host, which includes the port)
 		proxy_set_header Host $host;
 	}
 
@@ -241,8 +242,8 @@ A mistyped address or range stops the app at the start with an error.
 - The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record, or if its address or range is listed. Devices usually have their own, changing IPv6 addresses, so list the prefix of your network (often a `/56` or `/64`) if it is static.
 - If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.
 - After a DynDNS address changes, the new address is refused until the cache expires (`CACHE_EXPIRE`, 20 minutes by default).
-- The app limits what one user can take: a radio plays at most 3 streams through the server at once (proxied and Nextcloud; one more stops the oldest) and has at most 5000 stations and podcasts (a list on the radio shows only the first 200 entries, so sort more into categories), and a user loads at most 5 feeds and logos at once.
-- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash) and the Radio-API paths (an unknown MAC or RID registers a new radio). Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes (about 40 bits) need a login.
+- The app limits what one user can take: a radio plays at most 3 streams through the server at once (proxied and Nextcloud; one more stops the oldest) and has at most 5000 stations and podcasts (a list on the radio shows only the first 200 entries, so sort more into categories), 200 categories and 10,000 heard episodes (the oldest are dropped), and a user loads at most 5 feeds and logos at once.
+- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash, there is protection against too much CPU consumption) and the Radio-API paths (an unknown MAC or RID registers a new radio). It also waits for clients that send their request slowly, which NGINX cuts off by default. Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes need a login, and after 10 wrong codes a user has to wait an hour.
 
 ### Troubleshooting
 
