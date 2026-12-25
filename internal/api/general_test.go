@@ -147,8 +147,8 @@ func TestHealthzImageCache(t *testing.T) {
 	rec := f.do("GET", "/api/healthz", "", nil)
 	f.expect(rec, http.StatusOK)
 	got := decode[Health](t, rec)
-	if got.Checks["image_cache"] != HealthChecksOk || got.Checks["database"] != HealthChecksOk {
-		t.Errorf("checks = %v, want database and image_cache ok", got.Checks)
+	if got.Checks["image_cache"] != HealthChecksOk || got.Checks["database"] != HealthChecksOk || got.Checks["image_conversion"] != HealthChecksOk {
+		t.Errorf("checks = %v, want database, image_cache and image_conversion ok", got.Checks)
 	}
 
 	if err := os.RemoveAll(dir); err != nil {

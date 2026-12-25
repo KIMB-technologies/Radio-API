@@ -4,7 +4,9 @@ package images
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -12,10 +14,15 @@ import (
 	"image/jpeg"
 	"image/png"
 	"os"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
+
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // convertedPNG runs Convert and checks that the result is a Size x Size PNG without alpha.
@@ -152,20 +159,110 @@ func TestConvertRejectsHugeImages(t *testing.T) {
 	}
 }
 
-// TestConvertInParallel checks that more conversions than maxConverting at once all finish.
-func TestConvertInParallel(t *testing.T) {
-	var buf bytes.Buffer
-	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 10, 10)))
-	errs := make(chan error, 3*maxConverting)
-	for range cap(errs) {
-		go func() {
-			_, err := Convert(buf.Bytes())
-			errs <- err
-		}()
+// A logo that waits for its conversion has given back its fetch slot, so other fetches go on.
+func TestConversionHoldsNoFetchSlot(t *testing.T) {
+	var hits atomic.Int32
+	srv := logoServer(t, &hits, 0)
+	client := limit.NewFetches(1, 1, 2*time.Second).Client(outbound.NewClient(true))
+	c, err := New(t.TempDir(), client, time.Minute)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for range cap(errs) {
-		if err := <-errs; err != nil {
-			t.Fatal(err)
+
+	// all conversions are busy, as with files that hang
+	for range maxConverting {
+		c.conversions.places <- struct{}{}
+	}
+	loaded := make(chan bool, 1)
+	go func() {
+		_, ok := c.Get(context.Background(), srv.URL+"/logo.png")
+		loaded <- ok
+	}()
+	for deadline := time.Now().Add(5 * time.Second); hits.Load() == 0 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	resp, err := client.Get(srv.URL + "/logo.png")
+	if err != nil {
+		t.Errorf("fetch while a logo waits for its conversion: %v", err)
+	} else {
+		resp.Body.Close()
+	}
+
+	for range maxConverting {
+		<-c.conversions.places
+	}
+	if !<-loaded {
+		t.Error("the logo was not loaded after the wait")
+	}
+}
+
+// A request does not wait forever for a conversion that hangs. The next request for the same logo does not start
+// it again, and its result is used when it ends after all.
+func TestStuckConversion(t *testing.T) {
+	c := newConversions()
+	c.wait = 10 * time.Millisecond
+	now := time.Unix(0, 0)
+	c.now = func() time.Time { return now }
+
+	release := make(chan struct{})
+	defer close(release)
+	hang := func() error { <-release; return nil }
+	for i := range maxConverting {
+		if err := c.check(); err != nil {
+			t.Errorf("%d stuck: %v", i, err)
 		}
+		now = now.Add(stuckAfter)
+		if err := c.run(string(rune('a'+i)), hang); !errors.Is(err, errNotConverted) {
+			t.Fatalf("hanging conversion: err = %v, want errNotConverted", err)
+		}
+	}
+	if err := c.check(); err != nil {
+		t.Errorf("the last conversion is only busy: %v", err)
+	}
+	now = now.Add(stuckAfter)
+	if c.check() == nil {
+		t.Error("all conversions are stuck, but the check passes")
+	}
+	if err := c.run("more", func() error { t.Error("started without a place"); return nil }); !errors.Is(err, errNotConverted) {
+		t.Errorf("no free place: err = %v, want errNotConverted", err)
+	}
+
+	release <- struct{}{} // one ends: its place is free again
+	c.wait = 5 * time.Second
+	if err := c.run("next", func() error { return nil }); err != nil {
+		t.Errorf("free place: %v", err)
+	}
+	if c.check() != nil {
+		t.Error("a place is free, but the check fails")
+	}
+}
+
+// While a logo is converted for a request that gave up, the logo is neither fetched nor converted again.
+func TestStuckLogoIsNotStartedTwice(t *testing.T) {
+	var hits atomic.Int32
+	srv := logoServer(t, &hits, 0)
+	c, _ := newCache(t, time.Minute)
+	c.conversions.wait = 10 * time.Millisecond
+	url := srv.URL + "/logo.png"
+	release, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		_ = c.conversions.run(url, func() error { <-release; return nil })
+	}()
+	for deadline := time.Now().Add(5 * time.Second); !c.conversions.isRunning(url) && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	<-ended // the request has given up, the conversion runs
+
+	if _, ok := c.Get(context.Background(), url); ok || hits.Load() != 0 {
+		t.Errorf("logo loaded = %v with %d downloads, want none", ok, hits.Load())
+	}
+	close(release)
+	for deadline := time.Now().Add(5 * time.Second); c.conversions.isRunning(url) && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	c.conversions.wait = 5 * time.Second
+	if _, ok := c.Get(context.Background(), url); !ok {
+		t.Error("logo not loaded after its conversion ended")
 	}
 }

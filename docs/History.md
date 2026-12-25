@@ -700,6 +700,10 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Fixed: a file of a Nextcloud share that ended before its claimed size was padded with zeros in one allocation, up to 2 GiB. A share made for this could stop the server. The zeros are now made part by part.
 - Fixed: every request with an unknown `restart` marker makes a new Nextcloud session that lives 6 hours. The cache of the sessions now has a limit.
 - Decided: separate limits instead of one of 5 connections per user, because running streams would block logos and feeds. A stream above the limit stops the oldest instead of being refused, since a radio that reconnects would be locked out.
+- A logo gives its fetch slot back before it is converted (`TestConversionHoldsNoFetchSlot`). A conversion that hangs cannot be stopped in Go, a context does not help. So a request stops waiting after 10 s, a logo is never converted twice at once, and `/api/healthz` has the check `image_conversion`, which fails when all 5 places are stuck (owner's decision).
+- Not done: conversions in a process of their own, which could be killed. It is the way to go if a logo ever hangs. The app does not exit by itself either: only new logos are missing then, and an exit would cut all streams.
+- Tests: `TestStuckConversion`, `TestStuckLogoIsNotStartedTwice`.
+- Decided: no time limit for writes to a client, because a radio may pause for long. A station that sends nothing is not cut off either; both are bounded by the 3 streams per radio.
 - Decided: at most 5000 stations and podcasts per radio. This replaces the earlier rule of no limit (`TestNoItemLimitPerKind`). A radio that has more keeps them.
 - The lists of the radios were already cut to 200 entries (step 8), as in the legacy app. This now has a test for both protocols, `TestLongListsAreCut`.
 - Tests: `TestStreamLimitStopsTheOldest`, `TestFetches`, `TestStreamsStopTheOldest`, `TestLimitedRemovesOldest`, `TestCacheIsLimited`, `TestShortFileIsPaddedInParts`, `TestBusyIsNotAFailure`, `TestItemLimit`, `TestImportItemLimit`.

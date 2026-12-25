@@ -573,7 +573,7 @@ type ExportStationType string
 
 // Health defines model for Health.
 type Health struct {
-	// Checks The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
+	// Checks The result of each check by name. database is always checked, image_cache and image_conversion only if IMAGE_CACHE is a directory. image_conversion fails when all conversions of logos are stuck, so that new logos do not load until a restart
 	Checks map[string]HealthChecks `json:"checks"`
 
 	// Status ok if every check passes, else error

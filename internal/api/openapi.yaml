@@ -1756,7 +1756,7 @@ components:
           description: ok if every check passes, else error
         checks:
           type: object
-          description: The result of each check by name. database is always checked, image_cache only if IMAGE_CACHE is a directory
+          description: The result of each check by name. database is always checked, image_cache and image_conversion only if IMAGE_CACHE is a directory. image_conversion fails when all conversions of logos are stuck, so that new logos do not load until a restart
           additionalProperties:
             type: string
             enum: [ok, error]

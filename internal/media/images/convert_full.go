@@ -35,19 +35,10 @@ const Size = 256
 // about 40 MB as RGBA (more for 16-bit formats).
 const maxPixels = 10_000_000
 
-// maxConverting is how many conversions run at the same time; others wait. With maxPixels it bounds the memory
-// that logos take, whatever number of radios asks at once.
-const maxConverting = 5
-
-// converting holds one slot per running conversion.
-var converting = make(chan struct{}, maxConverting)
-
 // Convert returns raw, an image file of any supported format (sniffed, not trusted by its type), as a
 // Size x Size PNG. The image is scaled to fit, keeping its aspect ratio, and centered on a white square,
 // so the result is opaque. A file that is not an image is an error.
 func Convert(raw []byte) (out []byte, err error) {
-	converting <- struct{}{}
-	defer func() { <-converting }()
 	defer func() {
 		// canvas parses untrusted SVG; a panic there must not stop the server
 		if r := recover(); r != nil {
