@@ -10,7 +10,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "STREAM_JSON", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE", "UPDATE_CHECK", "FOOTER_HTML"} {
+	for _, key := range []string{"LISTEN_ADDR", "LISTEN_ADDR_TLS", "CERT_FILE", "KEY_FILE", "LOG_FILE", "ALLOWED_DOMAIN", "CACHE_EXPIRE", "IMAGE_CACHE", "STREAM_JSON", "TRUST_X_IP_PROTO", "TRUST_X_REAL_IP", "ALLOW_REGISTER", "PROXY_LOCAL_RANGE", "DB_FILE", "ADMIN_USER", "ADMIN_PW", "TOKEN_EXPIRE", "UPDATE_CHECK", "LISTEN_ADDR_DNS", "DNS_RADIO_ADDR", "DNS_UPSTREAM", "DNS_TIME_SERVER", "DNS_ENABLE_UPDATE", "FOOTER_HTML"} {
 		t.Setenv(key, "")
 	}
 }
@@ -268,5 +268,35 @@ func TestINIHasStreamJSON(t *testing.T) {
 	cfg.StreamJSON = "https://example.org/streams.json"
 	if !strings.Contains(cfg.INI(), "STREAM_JSON = https://example.org/streams.json\n") {
 		t.Errorf("INI does not write STREAM_JSON:\n%s", cfg.INI())
+	}
+}
+
+func TestDNSSettings(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DNSEnabled() || cfg.DNSUpstream != "8.8.8.8" || cfg.DNSTimeServer != "ntp0.fau.de" || cfg.DNSEnableUpdate {
+		t.Errorf("unexpected defaults: %+v", cfg)
+	}
+
+	cfg, err = Load(writeINI(t, "ALLOWED_DOMAIN = all\nLISTEN_ADDR_DNS = :53\nDNS_RADIO_ADDR = radio.example.org, 192.0.2.7\nDNS_ENABLE_UPDATE = true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.DNSEnabled() || cfg.DNSRadioAddr != "radio.example.org, 192.0.2.7" || !cfg.DNSEnableUpdate {
+		t.Errorf("unexpected config: %+v", cfg)
+	}
+
+	for _, content := range []string{
+		"LISTEN_ADDR_DNS = :53", // without DNS_RADIO_ADDR
+		"LISTEN_ADDR_DNS = 53\nDNS_RADIO_ADDR = 192.0.2.7",
+		"LISTEN_ADDR_DNS = :dns\nDNS_RADIO_ADDR = 192.0.2.7",
+		"DNS_ENABLE_UPDATE = maybe",
+	} {
+		if _, err := Load(writeINI(t, "ALLOWED_DOMAIN = all\n"+content+"\n")); err == nil {
+			t.Errorf("%q was accepted", content)
+		}
 	}
 }

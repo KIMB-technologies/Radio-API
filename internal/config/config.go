@@ -33,11 +33,19 @@ type Config struct {
 	AdminUser       string
 	AdminPW         string
 	TokenExpire     time.Duration
+	ListenAddrDNS   string // "off", or the address of the DNS server
+	DNSRadioAddr    string // domains and IP addresses the DNS server gives for the radio domains
+	DNSUpstream     string // resolver for all other names
+	DNSTimeServer   string // what the DNS server gives for the time servers of the radios
+	DNSEnableUpdate bool   // give the real address of the update servers of the radios
 	FooterHTML      string // HTML shown as it is in the footer of the Web UI, or empty
 }
 
 // TLSOff is the LISTEN_ADDR_TLS value that turns the HTTPS listener off.
 const TLSOff = "off"
+
+// DNSOff is the LISTEN_ADDR_DNS value that turns the DNS server off.
+const DNSOff = "off"
 
 // StreamJSONOff is the STREAM_JSON value that turns the own streams off.
 const StreamJSONOff = "off"
@@ -67,6 +75,9 @@ func Defaults() Config {
 		StreamJSON:      StreamJSONOff,
 		DBFile:          "radio-api.db",
 		TokenExpire:     2 * time.Hour,
+		ListenAddrDNS:   DNSOff,
+		DNSUpstream:     "8.8.8.8",     // as in Radio-DNS
+		DNSTimeServer:   "ntp0.fau.de", // as in Radio-DNS
 	}
 }
 
@@ -124,6 +135,10 @@ func Load(path string) (Config, error) {
 		AdminUser:     str("ADMIN_USER", ""),
 		AdminPW:       str("ADMIN_PW", ""),
 		FooterHTML:    str("FOOTER_HTML", ""),
+		ListenAddrDNS: str("LISTEN_ADDR_DNS", def.ListenAddrDNS),
+		DNSRadioAddr:  str("DNS_RADIO_ADDR", ""),
+		DNSUpstream:   str("DNS_UPSTREAM", def.DNSUpstream),
+		DNSTimeServer: str("DNS_TIME_SERVER", def.DNSTimeServer),
 	}
 	if cfg.AllowedDomain == "" {
 		return Config{}, errors.New("ALLOWED_DOMAIN is required")
@@ -153,7 +168,13 @@ func Load(path string) (Config, error) {
 	if cfg.TokenExpire == 0 {
 		return Config{}, errors.New("TOKEN_EXPIRE: must be greater than zero")
 	}
+	if cfg.DNSEnableUpdate, err = boolean("DNS_ENABLE_UPDATE", def.DNSEnableUpdate); err != nil {
+		return Config{}, err
+	}
 	if err := checkTLS(cfg); err != nil {
+		return Config{}, err
+	}
+	if err := checkDNS(cfg); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
@@ -177,16 +198,43 @@ func (c Config) TLSEnabled() bool {
 	return !strings.EqualFold(c.ListenAddrTLS, TLSOff)
 }
 
+// DNSEnabled reports whether the DNS server is on (LISTEN_ADDR_DNS is not "off").
+func (c Config) DNSEnabled() bool {
+	return !strings.EqualFold(c.ListenAddrDNS, DNSOff)
+}
+
+// checkDNS validates the address of the DNS server and that it knows where Radio-API is. The DNS server checks the
+// other values when it is made.
+func checkDNS(cfg Config) error {
+	if !cfg.DNSEnabled() {
+		return nil
+	}
+	if !validListenAddr(cfg.ListenAddrDNS) {
+		return fmt.Errorf("LISTEN_ADDR_DNS: %q is not off or an address like :53 or 192.168.1.2:53", cfg.ListenAddrDNS)
+	}
+	if cfg.DNSRadioAddr == "" {
+		return errors.New("DNS_RADIO_ADDR is required when LISTEN_ADDR_DNS is set")
+	}
+	return nil
+}
+
+// validListenAddr reports whether addr is a host:port address with a port number.
+func validListenAddr(addr string) bool {
+	_, port, err := net.SplitHostPort(addr)
+	n, convErr := strconv.Atoi(port)
+	return err == nil && convErr == nil && n >= 1 && n <= 65535
+}
+
 // checkTLS validates the HTTPS settings: LISTEN_ADDR_TLS is off or a host:port address that is not the plain
 // listener, and CERT_FILE and KEY_FILE are both "self" or both a file. The files are read when the app starts.
 func checkTLS(cfg Config) error {
 	if !cfg.TLSEnabled() {
 		return nil
 	}
-	_, port, err := net.SplitHostPort(cfg.ListenAddrTLS)
-	if n, convErr := strconv.Atoi(port); err != nil || convErr != nil || n < 1 || n > 65535 {
+	if !validListenAddr(cfg.ListenAddrTLS) {
 		return fmt.Errorf("LISTEN_ADDR_TLS: %q is not off or an address like :8443 or 127.0.0.1:8443", cfg.ListenAddrTLS)
 	}
+	_, port, _ := net.SplitHostPort(cfg.ListenAddrTLS)
 	if _, httpPort, err := net.SplitHostPort(cfg.ListenAddr); err == nil && httpPort == port {
 		return errors.New("LISTEN_ADDR_TLS and LISTEN_ADDR must use different ports")
 	}

@@ -41,19 +41,10 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16h. [x] Test with many radios at the same time on one server, also in the CI with the race detector. Fixed: a radio that hung up could hide the own streams from all radios. See [History.md](History.md).
 16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 16j. [x] Error analysis (security, memory, many users) and fixes: logo conversion in a process of its own, limits for imports, categories, heard episodes and claims, database indexes, origin check, feed charsets, Shoutcast. See [History.md](History.md).
+17. [x] DNS server for the radios (`LISTEN_ADDR_DNS`, `internal/dnsserver`), which replaces Radio-DNS, in the full build only. It uses `ALLOWED_DOMAIN` with the source IP. See [Architecture.md](Architecture.md#dns-server) and [History.md](History.md).
+	- Open: not yet tried with a real radio.
 
 ## Open
-17. [ ] DNS integration
-	- Integrate the Radio-DNS features: https://github.com/KIMB-technologies/Radio-DNS-Server
-	- Use a Go-based DNS implementation, large version compile
-	- The Go app gets its own DNS server, which does the DNS for the radios
-	- Problem: DNS uses UDP, and in Docker the source IP of a UDP packet is only kept in host network mode. So the DNS server cannot use the `ALLOWED_DOMAIN` check, which looks at the source IP
-	- Instead, the DNS server limits what it answers, not who asks:
-		- `wifiradiofrontier.com` and `internetradiofrontier.com` are always answered with the one IP of the Radio-API server (always including all subdomains of a domain)
-		- Other domains are answered (through an upstream resolver) only if they are known, i.e. a URL in the database (stations, podcasts) has this domain
-		- URLs from the database may redirect to other domains, so a radio must also resolve "unknown" domains: after every request to the Radio-API over HTTP, the DNS server answers all domains for a short time (e.g. 30 seconds). As the source IP is unknown, this window is open for every client, not only for the radio that made the request
-	- To decide: config keys for the server IP, the upstream resolver and the window length
-
 18. [ ] More features
 	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
 	- Open: the XML radio shows no logos since the `Content-Length` header was added in step 9; it fetches one logo and does not show it. The JSON radio shows them. A large logo converted by both apps looks the same (256x256 PNG, about 100 KB each), so size alone does not explain it. Not yet checked on the radio; see [History.md](History.md), section "Logos on the XML radio".

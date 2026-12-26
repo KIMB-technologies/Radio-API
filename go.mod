@@ -6,6 +6,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/ansi v0.12.2
+	github.com/miekg/dns v1.1.74
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/tdewolff/canvas v0.0.0-20261216130104-4a6c3b3d28c0
 	golang.org/x/image v0.49.0

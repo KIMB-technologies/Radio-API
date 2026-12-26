@@ -31,7 +31,7 @@ This redirect is possible by manipulating the DNS queries.
 ### Concept
 1. The radio turns on and does a DNS query for `*.wifiradiofrontier.com` (or `*.internetradiofrontier.com`)
 	- For *Radio-API*, the DNS server was set to a custom one (edit possible in menu and webinterface)
-	- The custom DNS server, e.g., [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns), returns a self defined IP address for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`, all other DNS queries remain unchanged
+	- The custom DNS server, e.g., the one integrated in *Radio-API* Go, returns a self defined IP address for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`, all other DNS queries remain unchanged
 2. The radios connect to the returned IP address with a matching host header
 	- The radio now connects to the self defined IP address at which *Radio-API* runs instead of the default servers
 	- The server with *Radio-API* needs to accept request for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` at port 80 and 443 (any SSL certificate)
@@ -52,20 +52,9 @@ The [*Radio Emulator*](./docs/Emulator.md) behaves like a radio and can be used 
 You will need a server (external VPS, local Raspberry Pi, router, NAS server, ...) that enables *Radio-API Go* to listen on port 80 and 443 or can reverse proxy requests for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` on port 80 and 443 to *Radio-API*.
 The server needs to be accessible via IPv4 for the radio, a local IPv4 works fine.
 
-Additionally, you will need a way to tamper the DNS requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` (some routers provide such feature) or be able to run a DNS server on port 53 at the same or another IPv4 address. 
-
-> **DNS Server:**
-> (This will change when *Radio-API Go* supports the DNS redirect natively.)
->
-> Goal: Redirect the HTTP requests of the radio to a server running *Radio-API*.
-> - This can be done by altering the DNS queries or other techniques depending on your network setup and router.
-> - In the end, all HTTP requests by the radio to `*.wifiradiofrontier.com` (and `*.internetradiofrontier.com`) need to be routed to *Radio-API*.
->	Besides the HTTP requests, the radio fetches the current time via NTP and expects an NTP server at `time.wifiradiofrontier.com`.
-> - Alter DNS queries:
->	- [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns) Docker image is an all-inclusive solution. It provides a DNS server altering requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`.
-> 	- It has a feature to define an `ALLOWED_DOMAIN`, only requests from the corresponding IP address will be answered. Use a DynDNS hostname as your `ALLOWED_DOMAIN`. If hosted in the local network `ALLOWED_DOMAIN` can be `all`.
->	- **Change the DNS server in the configuration of your radio to the IP of your DNS resolver.**
->		(This may be done via the web interface of the radio, accessible at the local IP address of the radio.)
+Additionally, you will need a way to tamper the DNS requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` (some routers provide such feature).
+Alternatively, *Radio-API* Go provides an integrated DNS server for tampering the DNS queries correctly. If can be activated with `LISTEN_ADDR_DNS=:53`, see details [here](#dns-server).
+You only need to configure *Radio-API* Go's IPv4 address as DNS server in your radios' network settings (possible via radio's webinterface and menu in network settings).
 
 ### Download *Radio-API*
 The Go version has the releases `v0.*` (alpha), and later `v4.*`. Each release has:
@@ -73,7 +62,7 @@ The Go version has the releases `v0.*` (alpha), and later `v4.*`. Each release h
 - binaries for Linux (amd64, arm64, armv7, armv6), macOS (arm64) and Windows (amd64) on the [releases page](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22),
 - Docker images for Linux, [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go), with the tags `latest` and `0.y.z` for the full build, `latest-minimal` and `0.y.z-minimal` for the minimal build.
 
-The *minimal build* does not convert or cache logos and it only links to the OpenAPI specs instead of showing Swagger UI. For `linux/amd64` the minimal build is about 16 MB, against about 25 MB for the full build.
+The *minimal build* has no [DNS server](#dns-server), does not convert or cache logos, and only links to the OpenAPI specs instead of showing Swagger UI. For `linux/amd64` the minimal build is about 16 MB, against about 26 MB for the full build.
 
 #### Binary
 Get the binary version for your platform from the [releases page](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22) and run it:
@@ -96,6 +85,8 @@ services:
     ports:
       - "80:80" # the radios connect via standard HTTP on port 80
       - "443:443" # the JSON radios need HTTPS, on standard port 443
+      # - "53:53/udp" # DNS server for the radios, see DNS server below
+      # - "53:53/tcp"
     volumes:
       - ./data/:/data/ # database and logo cache
     environment:
@@ -105,6 +96,8 @@ services:
       - ADMIN_USER=admin # the initial admin user, remove later (the account is kept in the database)
       - ADMIN_PW=secret # the password of the initial admin user, remove later
       - ALLOW_REGISTER=true
+      # - LISTEN_ADDR_DNS=:53 # turn the DNS server on
+      # - DNS_RADIO_ADDR=192.168.1.2 # address or domain name of this server, as the radios reach it
       # - UPDATE_CHECK=true # enable update checks and notifications (off in the image)
 ```
 
@@ -131,6 +124,11 @@ services:
 | `CACHE_EXPIRE` | `1200` | cache lifetime, in seconds or as a Go duration (e.g. `20m`) |
 | `IMAGE_CACHE` | `off` | `off`, or a directory for the logo cache (full build only). With a directory, each logo is downloaded once, converted to a 256×256 PNG and kept there, for all radios and users. Clear it in the admin view. Use an absolute path |
 | `STREAM_JSON` | `off` | `off`, or the URL of a JSON list of own streams (audio URLs), shared by all radios. See [Own streams](#own-streams) |
+| `LISTEN_ADDR_DNS` | `off` | address of the DNS server for the radios (UDP and TCP), e.g. `:53`; `off` turns it off. Full build only: the minimal build does not start with it. See [DNS server](#dns-server) |
+| `DNS_RADIO_ADDR` | required with `LISTEN_ADDR_DNS` | where the DNS server sends the radios: a comma-separated list of domains, IPv4, and IPv6 addresses of *Radio-API* |
+| `DNS_UPSTREAM` | `8.8.8.8` | the DNS resolver for all other names: an IP address, with an optional port |
+| `DNS_TIME_SERVER` | `ntp0.fau.de` | time server (NTP) the DNS server gives to the radios |
+| `DNS_ENABLE_UPDATE` | `false` | `true` lets the radios reach the update servers of their manufacturer, for updates of the radio's software |
 | `FOOTER_HTML` | empty | HTML added to the footer of `/app/`, for example a link to an imprint. See [Footer](#footer) |
 
 &rarr; See also [`config.example.ini`](./config.example.ini).
@@ -190,6 +188,38 @@ Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loade
 - `logo` (optional): an http or https address. It goes through the logo cache when `IMAGE_CACHE` is on.
 
 The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since the admin set it; the streams in it follow `PROXY_LOCAL_RANGE` when they are played.
+
+### DNS server
+*Radio-API* (full build only) can be the DNS server of your radios, on the same server and next to the web API server.
+It answers for the radio domains (`wifiradiofrontier.com`, `internetradiofrontier.com`, and subdomains of them) with the address of *Radio-API*, and responds normally for all other names by using `DNS_UPSTREAM`.
+
+```ini
+LISTEN_ADDR_DNS = :53
+DNS_RADIO_ADDR = 192.168.1.2
+```
+
+Then set the IP address of this server running *Radio-API* Go as DNS server in the network settings of the radio. The radios always use port 53.
+
+- `DNS_RADIO_ADDR` is the address at which the radios reach *Radio-API*:
+	IPv4 addresses, IPv6 addresses and domains, e.g. `radio.example.com` or `192.0.2.1, 2001:db8::1`.
+	The radios get all IPv4 addresses when they ask for IPv4, and all IPv6 addresses when they ask for IPv6.
+	If a domain has an IPv6 address (AAAA record), *Radio-API* must be reachable there; otherwise give only the IPv4 address. (Most radios only use IPv4, so IPv6 is totally optional.)
+- `DNS_TIME_SERVER` is the answer for `time.wifiradiofrontier.com`, from which the radio sets its clock.
+- With `DNS_ENABLE_UPDATE = true`, `update.*` of the radio domains leads to the real servers, so you can update the software of your radio.
+
+**Who may use it:** the DNS server uses `ALLOWED_DOMAIN`, as the web server does. Other clients are refused.
+
+- On the public internet, list the DynDNS name, address or range of your home (see [Public network](#public-network)).
+- With `ALLOWED_DOMAIN = all`, only clients in a local network (DNS query has a private address as origin) get all names. Others get the radio domains only: a DNS server that resolves everything for everyone is misused for attacks. If your radio is in another network than the server, list its address instead of `all`.
+- Radios at home that ask over a public IPv6 address are not local in this sense. Give the radio the IPv4 address of the DNS server, or list your IPv6 prefix.
+
+**Docker:** publish port 53 for UDP and TCP, as in the compose file above; host network mode is not needed. The DNS server must see the real addresses of the clients. Docker on Linux normally keeps them, but Docker Desktop and rootless Docker may show an address of Docker (e.g. `172.17.0.1`) instead. The log then has lines like `dns: refused a query of 172.17.0.1`. Do not add this address to `ALLOWED_DOMAIN`, and do not use `all` on the public internet in this case: it would let everyone in.
+
+**Port 53 is in use:** many Linux systems run `systemd-resolved` on `127.0.0.53:53`. Use the address of the server instead of all addresses: `LISTEN_ADDR_DNS = 192.168.1.2:53`, or with Docker `"192.168.1.2:53:53/udp"` and `"192.168.1.2:53:53/tcp"`. Without Docker, a program needs the right to use ports below 1024 on Linux: `sudo setcap cap_net_bind_service=+ep radio-api`.
+
+`DNS_UPSTREAM` must be another DNS server, else *Radio-API* would ask itself. This is checked at the start, but in Docker *Radio-API* does not know the addresses of the host, the check may not catch the error.
+
+Leave the DNS setting of the server's own operating system (e.g. `/etc/resolv.conf`) as it is: the DNS server is for the radios. If the system does use *Radio-API* for its own lookups, a domain in `ALLOWED_DOMAIN` cannot be resolved: *Radio-API* would have to know the domain's address before it may answer the lookup.
 
 ### Footer
 The footer of `/app/` links to the API documentation and to GitHub, and shows the version. `FOOTER_HTML` adds your own HTML to it, the same for all languages. In the INI file, write the value between backticks, because it would otherwise end at the first `#` or `;`:
@@ -264,6 +294,7 @@ A mistyped address or range stops the app at the start with an error.
 
 ### Troubleshooting
 - Check the logs in `LOG_FILE` (default `stdout`)
+- Test the DNS server with `dig hama.wifiradiofrontier.com @<IP of the DNS server>`: the answer must be the address of *Radio-API*
 - Test your setup of *Radio-API* with the *Radio Emulator* (supports older and newer radios)
 	- It can test the DNS setup and connect to your *Radio-API* like a radio does
 	- It can emulate an XML (older) or a JSON (newer) radio

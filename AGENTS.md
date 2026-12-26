@@ -7,6 +7,7 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - Go module: `kimb-technologies.eu/radio-api`
 - SQLite driver: `modernc.org/sqlite` (pure Go, no cgo, so cross-compiling needs no C toolchain)
 - INI parser: `gopkg.in/ini.v1` (used for config and translations)
+- DNS: `github.com/miekg/dns` v1 (server, client and messages; its successor on Codeberg is not at 1.0 yet), full build only
 - OpenAPI: spec-first for every API. A hand-written spec for the JSON API (`openapi.yaml`, `/api/`) and for each Radio-API protocol (`radio-xml.yaml`, `radio-json.yaml`). Go types and the server interface are generated from them with `oapi-codegen` (`go generate`), and the specs are embedded and served by the app
 - Go toolchain: 1.27.5 (see `go.mod`), newest release at the time of the bump
 - Password hashing: `crypto/pbkdf2` (standard library, Go 1.24+); tests lower the work factor with `auth.SetTestIterations`
@@ -55,6 +56,11 @@ The rewrite lives in the `ng-golang` branch and only in this branch. Do not chan
 - `CACHE_EXPIRE` (default `1200`): cache lifetime in seconds or as a Go duration (e.g. `20m`); used for resolved domain IPs and other internal cache
 - `IMAGE_CACHE` (default `off`): `off`, or a directory for the logo cache. With a directory, logos are downloaded once, converted to 256x256 PNG and served by `/api/radios/{id}/utils/image/{imageId}`; with `off`, logos stay the outside URLs (empty ones get the default image through the same route). Full build only: the minimal build (tag `minimal`) has no image processing and ignores the directory with a warning
 - `UPDATE_CHECK` (default `true`): looks on GitHub for a newer release of the Go version, first a day after the start, then every three days (`internal/update`). `false` turns it off
+- `LISTEN_ADDR_DNS` (default `off`): address of the DNS server for the radios (UDP and TCP, `internal/dnsserver`). Full build only: the minimal build does not import the DNS library and does not start with it. It answers the radio domains (`wifiradiofrontier.com`, `internetradiofrontier.com` and all below them) and forwards all other names. It uses `ALLOWED_DOMAIN` with the source IP; with `all`, clients outside of local networks get the radio domains only, so it is never an open resolver
+	- `DNS_RADIO_ADDR` (required when on): comma-separated domains, IPv4 and IPv6 addresses of Radio-API, given for A and AAAA queries
+	- `DNS_UPSTREAM` (default `8.8.8.8`): IP address (with optional port) of the resolver for all other names
+	- `DNS_TIME_SERVER` (default `ntp0.fau.de`): given for `time.*` of the radio domains
+	- `DNS_ENABLE_UPDATE` (default `false`): `true` gives the real addresses for `update.*` of the radio domains
 - `FOOTER_HTML` (default empty): HTML added as it is to the footer of `/app/`, one value for all languages. In the INI file it is written between backticks
 - Authentication (JSON API and Web UI): a login with username and password returns a token with a lifetime (`TOKEN_EXPIRE`, default `2h`, Go duration format), used as `Authorization: Bearer` in the OpenAPI. The Web UI keeps the token in an HttpOnly, SameSite=Strict cookie (not Secure, so it also works over plain HTTP) instead of JS storage, and the server accepts both. Tokens are stored hashed in SQLite, logout and admin password reset revoke them, and they are not part of the JSON dump. `POST /api/login?expire=<duration>` sets a longer or shorter lifetime (at most a year, `8760h`), for tools that manage users. `GET /api/users/{id}/tokens` lists the unexpired tokens of a user (its own or, for admins, anyone's) as `created_at` and `expires_at` only (tag `app`)
 - Provide the following services via HTTP:

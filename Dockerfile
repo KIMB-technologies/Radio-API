@@ -27,6 +27,8 @@ VOLUME /data
 ENV LISTEN_ADDR=:80 
 ENV LISTEN_ADDR_TLS=:443
 EXPOSE 80 443
+#	the DNS server for the radios (full build only), off until LISTEN_ADDR_DNS is set
+EXPOSE 53/udp 53/tcp
 
 # ALLOWED_DOMAIN: we do not set ot, users need to decide that!
 #	Docker user normally use a different container update mechanisms

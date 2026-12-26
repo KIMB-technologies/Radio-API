@@ -108,6 +108,11 @@ func parseRange(entry string) (netip.Prefix, error) {
 	return p.Masked(), nil
 }
 
+// AllowsAll reports whether ALLOWED_DOMAIN is "all".
+func (f *Filter) AllowsAll() bool {
+	return f.all
+}
+
 // Allowed reports whether ip is in a listed range or belongs to one of the allowed domains. The ranges are
 // checked first, so their clients never wait for a DNS lookup.
 func (f *Filter) Allowed(ip net.IP) bool {

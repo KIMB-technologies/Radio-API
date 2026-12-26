@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/api"
 	"kimb-technologies.eu/radio-api/internal/config"
+	"kimb-technologies.eu/radio-api/internal/dnsserver"
 	"kimb-technologies.eu/radio-api/internal/i18n"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/media/images"
@@ -192,7 +194,23 @@ func run(cfgPath string) error {
 			log.Print("HTTPS: generated a self-signed certificate in memory; it changes on each start")
 		}
 	}
-	endpoints, err := listen(handler, cfg, tlsConfig)
+	var dnsServer *dnsserver.Server
+	if cfg.DNSEnabled() {
+		dnsServer, err = dnsserver.New(dnsserver.Options{
+			Filter:       filter,
+			RadioAddr:    cfg.DNSRadioAddr,
+			Upstream:     cfg.DNSUpstream,
+			TimeServer:   cfg.DNSTimeServer,
+			EnableUpdate: cfg.DNSEnableUpdate,
+		})
+		if err != nil {
+			return err
+		}
+		if filter.AllowsAll() {
+			log.Print("DNS: ALLOWED_DOMAIN is all, so clients that are not in a local network get only the radio domains")
+		}
+	}
+	endpoints, err := listen(handler, cfg, tlsConfig, dnsServer)
 	if err != nil {
 		return err
 	}
@@ -208,12 +226,8 @@ func run(cfgPath string) error {
 	serveErr := make(chan error, len(endpoints))
 	for _, ep := range endpoints {
 		go func(ep endpoint) {
-			log.Printf("radio-api listening on %s (%s)", ep.ln.Addr(), ep.scheme)
-			if ep.scheme == "https" {
-				serveErr <- ep.srv.ServeTLS(ep.ln, "", "")
-			} else {
-				serveErr <- ep.srv.Serve(ep.ln)
-			}
+			log.Printf("radio-api listening on %s (%s)", ep.addr, ep.scheme)
+			serveErr <- ep.serve()
 		}(ep)
 	}
 
@@ -221,7 +235,7 @@ func run(cfgPath string) error {
 	pending := len(endpoints)
 	select {
 	case err := <-serveErr:
-		// A server failed (Serve never returns nil); the others are stopped below.
+		// A server failed (before the shutdown, serve never returns nil); the others are stopped below.
 		pending--
 		runErr = err
 	case <-ctx.Done():
@@ -230,10 +244,7 @@ func run(cfgPath string) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	for _, ep := range endpoints {
-		if err := ep.srv.Shutdown(shutdownCtx); err != nil {
-			// requests still running after the timeout (streams) are cut off
-			ep.srv.Close()
-		}
+		ep.shutdown(shutdownCtx)
 	}
 	for ; pending > 0; pending-- {
 		if err := <-serveErr; runErr == nil && !errors.Is(err, http.ErrServerClosed) {
@@ -243,30 +254,69 @@ func run(cfgPath string) error {
 	return runErr
 }
 
-// endpoint is one listening server: plain HTTP or HTTPS, with its own listener.
+// endpoint is one listening server: plain HTTP, HTTPS or DNS, with its address already bound.
 type endpoint struct {
-	scheme string
-	srv    *http.Server
-	ln     net.Listener
+	scheme   string
+	addr     net.Addr
+	serve    func() error              // blocks until shutdown, or until the server fails
+	shutdown func(ctx context.Context) // waits for running requests until ctx ends, then cuts them off
 }
 
 // listen binds LISTEN_ADDR for HTTP and, when tlsConfig is set, LISTEN_ADDR_TLS for HTTPS. Both serve the same
-// handler. If an address cannot be bound, the listeners already bound are closed and the error is returned.
-func listen(handler http.Handler, cfg config.Config, tlsConfig *tls.Config) ([]endpoint, error) {
+// handler. When dnsServer is set, it binds LISTEN_ADDR_DNS. If an address cannot be bound, the listeners already
+// bound are closed and the error is returned.
+func listen(handler http.Handler, cfg config.Config, tlsConfig *tls.Config, dnsServer *dnsserver.Server) ([]endpoint, error) {
 	plain, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return nil, err
 	}
-	endpoints := []endpoint{{"http", newServer(handler, nil), plain}}
+	endpoints := []endpoint{httpEndpoint(handler, nil, plain)}
+	closeAll := func() {
+		plain.Close()
+	}
 	if tlsConfig != nil {
 		secure, err := net.Listen("tcp", cfg.ListenAddrTLS)
 		if err != nil {
-			plain.Close()
+			closeAll()
 			return nil, err
 		}
-		endpoints = append(endpoints, endpoint{"https", newServer(handler, tlsConfig), secure})
+		endpoints = append(endpoints, httpEndpoint(handler, tlsConfig, secure))
+		closeAll = func() {
+			plain.Close()
+			secure.Close()
+		}
+	}
+	if dnsServer != nil {
+		if err := dnsServer.Listen(cfg.ListenAddrDNS); err != nil {
+			closeAll()
+			return nil, fmt.Errorf("LISTEN_ADDR_DNS: %w", err)
+		}
+		endpoints = append(endpoints, endpoint{
+			scheme: "dns",
+			addr:   dnsServer.Addr(),
+			serve:  dnsServer.Serve,
+			// an error only says that running queries were cut off
+			shutdown: func(ctx context.Context) { _ = dnsServer.Shutdown(ctx) },
+		})
 	}
 	return endpoints, nil
+}
+
+// httpEndpoint serves handler on ln. tlsConfig is nil for plain HTTP.
+func httpEndpoint(handler http.Handler, tlsConfig *tls.Config, ln net.Listener) endpoint {
+	srv := newServer(handler, tlsConfig)
+	ep := endpoint{scheme: "http", addr: ln.Addr(), serve: func() error { return srv.Serve(ln) }}
+	if tlsConfig != nil {
+		ep.scheme = "https"
+		ep.serve = func() error { return srv.ServeTLS(ln, "", "") }
+	}
+	ep.shutdown = func(ctx context.Context) {
+		if err := srv.Shutdown(ctx); err != nil {
+			// requests still running after the timeout (streams) are cut off
+			srv.Close()
+		}
+	}
+	return ep
 }
 
 // newServer returns an HTTP server for handler. tlsConfig is nil for plain HTTP.
