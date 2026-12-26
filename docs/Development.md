@@ -121,7 +121,17 @@ The image packs the binaries of `dist/`, so build them first. `VARIANT` is `full
 ```sh
 sh scripts/build.sh
 docker build --build-arg VARIANT=full -t radio-api .
-docker run --rm -p 8080:80 -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=test1234 radio-api
+
+# just http
+docker run --rm -p 80:80 -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=test1234 radio-api
+#   with https
+docker run --rm -p 80:80 -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=test1234 \
+  -p 443:443 -e LISTEN_ADDR_TLS=:443 radio-api
+#   with dns (non default port)
+docker run --rm -p 80:80 -e ALLOWED_DOMAIN=all -e ADMIN_USER=admin -e ADMIN_PW=test1234 \
+  -p "5300:53/udp" -p "5300:53/tcp" -e LISTEN_ADDR_DNS=:53 -e DNS_RADIO_ADDR=127.0.0.1 \
+  radio-api
+# e.g., -> 'dig hama.wifiradiofrontier.com -p 5300 @127.0.0.1'
 ```
 
 ## Release
