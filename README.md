@@ -28,28 +28,46 @@ This redirect is possible by manipulating the DNS queries.
 
 > This is a private project and has no connection to Frontier Nuvola / Frontier Silicon.
 
+### Concept
+1. The radio turns on and does a DNS query for `*.wifiradiofrontier.com` (or `*.internetradiofrontier.com`)
+	- For *Radio-API*, the DNS server was set to a custom one (edit possible in menu and webinterface)
+	- The custom DNS server, e.g., [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns), returns a self defined IP address for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`, all other DNS queries remain unchanged
+2. The radios connects to the returned IP address with a matching host header
+	- The radio now connects to the self defined IP address at which *Radio-API* runs instead of the default servers
+	- The server with *Radio-API* needs to accept request for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` at port 80 and 443 (any SSL certificate)
+3. The radio uses an XML or JSON API to fetch stations, podcasts, ...
+	- *Radio-API* provides those APIs and handles the radio's requests, sends stations, podcasts, ...
+	- Users can manage everything in *Radio-API*'s webinterface at `/app`
+
 ### Supported Devices
-Radio-API supports the XML-based API used by older radios (roughly the ones supporting the UNDOK app) **and** the newer JSON-based API used by newer radios (roughly the ones using the OKTIV app).
+*Radio-API* supports the XML-based API used by older radios (roughly the ones supporting the UNDOK app) **and** the newer JSON-based API used by newer radios (roughly the ones using the OKTIV app).
 
 Radios used for testing during development:
 - Hama DIR3100MS (older, XML API)
 - Majority Touro (newer, JSON API)
 
-## Install
+The [*Radio Emulator*](./docs/Emulator.md) behaves like a radio and can be used for testing and debugging while setting up *Radio-API*.
 
-> **Prerequisite**
-> (This will change when Radio-API Go supports the DNS redirect natively.)
+## Install
+You will need a server (external VPS, local Raspberry Pi, router, NAS server, ...) that enables *Radio-API Go* to listen on port 80 and 443 or can reverse proxy requests for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` on port 80 and 443 to *Radio-API*.
+The server needs to be accessible via IPv4 for the radio, a local IPv4 works fine.
+
+Additionally, you will need a way to tamper the DNS requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` (some routers provide such feature) or be able to run a DNS server on port 53 at the same or another IPv4 address. 
+
+> **DNS Server:**
+> (This will change when *Radio-API Go* supports the DNS redirect natively.)
 >
 > Goal: Redirect the HTTP requests of the radio to a server running *Radio-API*.
 > - This can be done by altering the DNS queries or other techniques depending on your network setup and router.
-> - In the end, all HTTP requests by the radio to `*.wifiradiofrontier.com` (and `internetradiofrontier.com`) need to be routed to *Radio-API*.
+> - In the end, all HTTP requests by the radio to `*.wifiradiofrontier.com` (and `*.internetradiofrontier.com`) need to be routed to *Radio-API*.
 >	Besides the HTTP requests, the radio fetches the current time via NTP and expects an NTP server at `time.wifiradiofrontier.com`.
 > - Alter DNS queries:
->	- [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns) Docker image is an all-inclusive solution. It provides a DNS server altering requests for `*.wifiradiofrontier.com` and `internetradiofrontier.com`.
+>	- [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns) Docker image is an all-inclusive solution. It provides a DNS server altering requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`.
 > 	- It has a feature to define an `ALLOWED_DOMAIN`, only requests from the corresponding IP address will be answered. Use a DynDNS hostname as your `ALLOWED_DOMAIN`. If hosted in the local network `ALLOWED_DOMAIN` can be `all`.
 >	- **Change the DNS server in the configuration of your radio to the IP of your DNS resolver.**
 >		(This may be done via the web interface of the radio, accessible at the local IP address of the radio.)
 
+### Download *Radio-API*
 The Go version has the releases `v0.*` (alpha), and later `v4.*`. Each release has:
 
 - binaries for Linux (amd64, arm64, armv7, armv6), macOS (arm64) and Windows (amd64) on the [releases page](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22),
@@ -57,19 +75,17 @@ The Go version has the releases `v0.*` (alpha), and later `v4.*`. Each release h
 
 The *minimal build* does not convert or cache logos and it only links to the OpenAPI specs instead of showing Swagger UI. For `linux/amd64` the minimal build is about 16 MB, against about 25 MB for the full build.
 
-### Binary
-
+#### Binary
 Get the binary version for your platform from the [releases page](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22) and run it:
 
 ```
 ./radio-api -config config.ini
 ```
 
-The `-config` parameter is optional (default `./radio-api.ini`); alternatively, you can configure Radio-API via environment variables, which win over the file. If no environment variables are given and the config file does not exist, a new one with the default values is written and used. It contains the admin user `gopher` with a random password (`ADMIN_PW`), and `ALLOWED_DOMAIN = all`, which you should adjust. See also [`config.example.ini`](./config.example.ini).
+The `-config` parameter is optional (default `./radio-api.ini`); alternatively, you can configure *Radio-API* via environment variables, which win over the file. If no environment variables are given and the config file does not exist, a new one with the default values is written and used. It contains the admin user `gopher` with a random password (`ADMIN_PW`), and `ALLOWED_DOMAIN = all`, which you should adjust. See also [`config.example.ini`](./config.example.ini).
 
-### Docker
-
-A Docker compose file for Radio-API Go could look like:
+#### Docker
+A Docker compose file for *Radio-API Go* could look like:
 
 ```yaml
 services:
@@ -125,9 +141,17 @@ The admin user is created on start if it does not exist. If it exists, its passw
 > The radios will always connect on port 80 (or port 443 for HTTPS), so when `LISTEN_ADDR` and `LISTEN_ADDR_TLS` have
 > different values, make sure to use a reverse proxy for requests with the hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`.
 
-## Using Radio-API
+### First Steps
+When *Radio-API* is installed and running, you can log into the Web UI (at `/app/`) with the admin credentials.
+Make sure that the radios's DNS settings are updated and the DNS queries are correctly rewritten to *Radio-API*'s IP address.
 
-In the Web UI, users claim a radio with its code (the MAC and RID, the radio identifiers, are shown masked).
+After restarting your radio, you should see *Radio-API*'s list of items (Podcasts, Radio stations, ..., GUI-Code) in the radio's display. On Web UI, the radio will now show up in the list of radios in the admin view and can be claimed by a user with its *GUI-Code*. The *GUI-Code* can be found in the radio's display.
+
+Claiming the radio allows the user to edit content for radio in Web UI and get a preview. The radio will show the new content immediately when navigating through its menus. 
+
+## Using *Radio-API*
+
+In the Web UI (`/app/`), users claim a radio with its code (the MAC and RID, the radio identifiers, are shown masked).
 On the edit page of a radio they manage its stations, podcasts and categories, find stations in [Radio-Browser](https://www.radio-browser.info/), merge it with another radio, export and import its content, and unclaim or delete it.
 The preview shows the radio's menu as the radio shows it; episodes are played and marked as heard there.
 On the start page, users also change their password and see their active logins.
@@ -136,23 +160,20 @@ Admins see all radios and users, export and import the database as JSON, import 
 - **Web UI** at `/app/`:  
 	Manage radios and users, import and export data. Manage stations and podcasts, and see a preview.
 - **Radio-API** serves the API for the radios on all other paths:  
-	An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header. The Radio-API paths are `/xml/…` and `/frontiersmart/…`. A request without a radio identity redirects to `/app/`.
+	An XML radio identifies itself with `?mac=`, a JSON radio with its RID in the `Authorization` header. The *Radio-API* paths are `/xml/…` and `/frontiersmart/…`. A request without a radio identity redirects to `/app/`.
 - **JSON API** at `/api/`:  
-	The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two Radio-API protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`).
+	The OpenAPI spec is at `/api/openapi.yaml`, Swagger UI at `/api/`. Its dropdown also shows the two *Radio-API* protocols (`/api/radio-xml.yaml`, `/api/radio-json.yaml`).
 - **Version and health**, without a login:  
 	`GET /api/version` gives the version of the build and its type (`build`: `full` or `minimal`), and `GET /api/healthz` answers 200 when the app works (the database answers, and with `IMAGE_CACHE` set, the logo cache directory is writable) or 503 when it does not.
 	The healthcheck of a container can run `radio-api healthz` (with the same `-config` and environment as the app): it asks the running app on `LISTEN_ADDR` and exits 0 when it is healthy, 1 when not. A healthcheck from the local machine works even if `ALLOWED_DOMAIN` does not include it.
 
 ## Advanced Install
-
 ### Logos
-
-Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without a logo gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo is served by Radio-API as a 256×256 PNG.
+Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without a logo gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo is served by *Radio-API* as a 256×256 PNG.
 
 Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loaded shows the default image.
 
 ### Own streams
-
 `STREAM_JSON` is the URL of a JSON list of audio streams (mp3 or similar, no podcast feeds). Its entries are shared by all radios. A radio shows them under **Stream**.
 
 ```json
@@ -171,7 +192,6 @@ Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loade
 The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since the admin set it; the streams in it follow `PROXY_LOCAL_RANGE` when they are played.
 
 ### Footer
-
 The footer of `/app/` links to the API documentation and to GitHub, and shows the version. `FOOTER_HTML` adds your own HTML to it, the same for all languages. In the INI file, write the value between backticks, because it would otherwise end at the first `#` or `;`:
 
 ```ini
@@ -181,13 +201,11 @@ FOOTER_HTML = `<a href="https://example.org/imprint">Imprint</a> <a href="https:
 As an environment variable, it needs no backticks. The HTML is shown as it is. The browser blocks scripts, inline styles and images from other servers in it, so use it for text and links.
 
 ### HTTPS
-
 Set `LISTEN_ADDR_TLS` (e.g. `:443`) to serve the same routes over HTTPS on a second port, next to the HTTP port. With `CERT_FILE` and `KEY_FILE` both `self`, the app generates a self-signed certificate in memory on each start. It is not saved, so it changes on every restart and browsers warn about it. Radios with HTTPS do not check certificates, so this is what they need. To use your own certificate, set both config keys to PEM files instead. The files are read on start, and a wrong path stops the app before it listens.
 
 The HTTPS port uses TLS 1.2 or newer with Go's default cipher suites. Old TLS stacks that only offer RSA key exchange (e.g. `TLS_RSA_WITH_AES_128_CBC_SHA`) cannot connect; the XML radios use plain HTTP anyway.
 
 ### Reverse Proxy
-
 Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy. The headers are then trusted from every client that reaches the app, so its port must be reachable only through the proxy (for example a Docker port bound to the host's loopback address), and the proxy must set `X-Real-IP` itself, e.g., for NGINX:
 
 ```nginx
@@ -230,7 +248,6 @@ server {
 ```
 
 ### Public network
-
 `ALLOWED_DOMAIN` compares the client's IP address with its list. The entries can be mixed, separated by commas:
 
 - A domain, such as the DynDNS name of your router: the addresses it resolves to (A and AAAA records) are let in.
@@ -243,28 +260,25 @@ A mistyped address or range stops the app at the start with an error.
 - If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.
 - After a DynDNS address changes, the new address is refused until the cache expires (`CACHE_EXPIRE`, 20 minutes by default).
 - The app limits what one user can take: a radio plays at most 3 streams through the server at once (proxied and Nextcloud; one more stops the oldest) and has at most 5000 stations and podcasts (a list on the radio shows only the first 200 entries, so sort more into categories), 200 categories and 10,000 heard episodes (the oldest are dropped), and a user loads at most 5 feeds and logos at once.
-- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash, there is protection against too much CPU consumption) and the Radio-API paths (an unknown MAC or RID registers a new radio). It also waits for clients that send their request slowly, which NGINX cuts off by default. Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes need a login, and after 10 wrong codes a user has to wait an hour.
+- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash, there is protection against too much CPU consumption) and the *Radio-API* paths (an unknown MAC or RID registers a new radio). It also waits for clients that send their request slowly, which NGINX cuts off by default. Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes need a login, and after 10 wrong codes a user has to wait an hour.
 
 ### Troubleshooting
-
 - Check the logs in `LOG_FILE` (default `stdout`)
-- Test your setup of Radio-API with the *Radio Emulator* (supports older and newer radios)
-	- It can test the DNS setup and connect to your Radio-API like a radio does
+- Test your setup of *Radio-API* with the *Radio Emulator* (supports older and newer radios)
+	- It can test the DNS setup and connect to your *Radio-API* like a radio does
 	- It can emulate an XML (older) or a JSON (newer) radio
 	- Download `radio-emulator-*` for your system from a [release](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22).
 	- See [`docs/Emulator.md`](./docs/Emulator.md)
 
 ## Moving from the PHP version
-
 Export the data of the PHP version on its "Import & Export" page (`/gui/im-export.php`), and import the file as an admin in `/app/` (Administration, Import and export). Each radio with stations or podcasts is imported with its MAC, RID and GUI code, its stations, podcasts, categories and heard episodes; the last Radio-Browser stations become stations in the category `Radio-Browser latest`. A radio that is already known in the Go install is replaced. Merges of radios are not imported, but can easily be recreated. The imported radios have no owner afterwards: each user claims their radios with the GUI code.
 
 The content of each radio can be exported and imported on its edit page (Manage radio), for a backup or a move to another radio or server. Admins can export and import all content, users, and radios.
 
 ### Differences from the PHP version
+The responses of the *Radio-API* follow the [PHP version](https://github.com/KIMB-technologies/Radio-API), except for some deliberate differences. These are the most important ones (the [full list](docs/Legacy-Comparison.md#expected-differences) is for developers):
 
-The responses of the Radio-API follow the [PHP version](https://github.com/KIMB-technologies/Radio-API), except for some deliberate differences. These are the most important ones (the [full list](docs/Legacy-Comparison.md#expected-differences) is for developers):
-
-- The paths of the Radio-API are new (`/xml/…` and `/frontiersmart/…`), and station, podcast and episode IDs follow a new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy ID scheme `1000+i` and `3000+i` is not used. Own streams have the IDs 1 to 999; the PHP app has its own streams at 2000 to 2999.
+- The paths of the *Radio-API* are new (`/xml/…` and `/frontiersmart/…`), and station, podcast and episode IDs follow a new scheme: database items from 1000, Radio-Browser stations their 32 hex digits, episodes `<podcast ID>X<episode number>`. The legacy ID scheme `1000+i` and `3000+i` is not used. Own streams have the IDs 1 to 999; the PHP app has its own streams at 2000 to 2999.
 	- This means that favorites and presets stored on the radios need to be set up again after switching from PHP to Go.
 - `Recent` is new: the last streams of a radio, newest first, as the "Recent" directory on the radio's start page. "My Last" is dropped from the Radio-Browser overview.
 - Atom feeds are read as well as RSS.
@@ -273,10 +287,9 @@ The responses of the Radio-API follow the [PHP version](https://github.com/KIMB-
 - Own streams: an entry whose URL is not http or https is invalid (`(url invalid!)`, not playable). The legacy app also accepts other schemes, such as `ftp://`.
 
 ## Documentation
-
 - [docs/Emulator.md](docs/Emulator.md): the Radio Emulator, to test a setup and find problems
 - [docs/Development.md](docs/Development.md): build, test, cross-compile and code layout, for contributors
 - [docs/ROADMAP.md](docs/ROADMAP.md): the plan and the open steps
 - [docs/History.md](docs/History.md): what each finished step built, and why
-- [docs/](docs/): design notes on the code (architecture, the Radio-API views, the Radio-API tree, the comparison with the PHP version)
+- [docs/](docs/): design notes on the code (architecture, the *Radio-API* views, the *Radio-API* tree, the comparison with the PHP version)
 - [AGENTS.md](AGENTS.md): rules for AI agents working on this repository
