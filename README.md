@@ -32,7 +32,7 @@ This redirect is possible by manipulating the DNS queries.
 1. The radio turns on and does a DNS query for `*.wifiradiofrontier.com` (or `*.internetradiofrontier.com`)
 	- For *Radio-API*, the DNS server was set to a custom one (edit possible in menu and webinterface)
 	- The custom DNS server, e.g., [Radio-DNS](https://hub.docker.com/r/kimbtechnologies/radio_dns), returns a self defined IP address for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`, all other DNS queries remain unchanged
-2. The radios connects to the returned IP address with a matching host header
+2. The radios connect to the returned IP address with a matching host header
 	- The radio now connects to the self defined IP address at which *Radio-API* runs instead of the default servers
 	- The server with *Radio-API* needs to accept request for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` at port 80 and 443 (any SSL certificate)
 3. The radio uses an XML or JSON API to fetch stations, podcasts, ...
