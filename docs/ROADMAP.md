@@ -42,7 +42,6 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 16j. [x] Error analysis (security, memory, many users) and fixes: logo conversion in a process of its own, limits for imports, categories, heard episodes and claims, database indexes, origin check, feed charsets, Shoutcast. See [History.md](History.md).
 17. [x] DNS server for the radios (`LISTEN_ADDR_DNS`, `internal/dnsserver`), which replaces Radio-DNS, in the full build only. It uses `ALLOWED_DOMAIN` with the source IP. See [Architecture.md](Architecture.md#dns-server) and [History.md](History.md).
-	- Open: not yet tried with a real radio.
 
 ## Open
 18. [ ] More features

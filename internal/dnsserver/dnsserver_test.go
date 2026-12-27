@@ -226,7 +226,7 @@ func TestAllowedClients(t *testing.T) {
 		expect(t, listed, client, dns.TypeA, radio, "NOERROR", "192.0.2.1")
 		expect(t, listed, client, dns.TypeA, other, "NOERROR", "198.51.100.1")
 	}
-	for _, client := range []string{"203.0.113.8", "192.168.1.5", "172.17.0.1", "127.0.0.1"} {
+	for _, client := range []string{"203.0.113.8", "192.168.1.5", "172.17.0.1", "127.0.0.1", "2001:db8:2::5", "::1", "::ffff:203.0.113.8"} {
 		expect(t, listed, client, dns.TypeA, radio, "REFUSED")
 		expect(t, listed, client, dns.TypeA, other, "REFUSED")
 	}

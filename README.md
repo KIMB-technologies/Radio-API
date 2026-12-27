@@ -85,8 +85,8 @@ services:
     ports:
       - "80:80" # the radios connect via standard HTTP on port 80
       - "443:443" # the JSON radios need HTTPS, on standard port 443
-      # - "53:53/udp" # DNS server for the radios, see DNS server below
-      # - "53:53/tcp"
+      # - "0.0.0.0:53:53/udp" # DNS server for the radios, over IPv4 only, see DNS server below
+      # - "0.0.0.0:53:53/tcp"
     volumes:
       - ./data/:/data/ # database and logo cache
     environment:
@@ -213,7 +213,11 @@ Then set the IP address of this server running *Radio-API* Go as DNS server in t
 - With `ALLOWED_DOMAIN = all`, only clients in a local network (DNS query has a private address as origin) get all names. Others get the radio domains only: a DNS server that resolves everything for everyone is misused for attacks. If your radio is in another network than the server, list its address instead of `all`.
 - Radios at home that ask over a public IPv6 address are not local in this sense. Give the radio the IPv4 address of the DNS server, or list your IPv6 prefix.
 
-**Docker:** publish port 53 for UDP and TCP, as in the compose file above; host network mode is not needed. The DNS server must see the real addresses of the clients. Docker on Linux normally keeps them, but Docker Desktop and rootless Docker may show an address of Docker (e.g. `172.17.0.1`) instead. The log then has lines like `dns: refused a query of 172.17.0.1`. Do not add this address to `ALLOWED_DOMAIN`, and do not use `all` on the public internet in this case: it would let everyone in.
+**Docker:** publish port 53 for UDP and TCP, as in the compose file above; host network mode is not needed. The DNS server must see the real addresses of the clients. Docker on Linux normally keeps them for IPv4, but may not for IPv6 (see next bullet).
+
+- **IPv6 clients, when the container has no IPv6 address** (the default): with `"53:53/udp"`, Docker also listens on IPv6 and passes these queries on over IPv4. Publish the port on IPv4 only, as in the compose file (`0.0.0.0:`), which is enough for the radios. If you need IPv6, turn it on for the network of the container (`enable_ipv6: true` in the compose file), otherwise Docker will pass IPv6 requests with its own IPv4 address. 
+
+Check that the log shows the real addresses. The log then has lines like `dns: refused a query of 172.17.0.1`. Do not allow Docker's address, `ALLOWED_DOMAIN` must not be `all`, and must not have a range like `172.16.0.0/12`, because it would let everyone in with Docker's IPv6 passing.
 
 **Port 53 is in use:** many Linux systems run `systemd-resolved` on `127.0.0.53:53`. Use the address of the server instead of all addresses: `LISTEN_ADDR_DNS = 192.168.1.2:53`, or with Docker `"192.168.1.2:53:53/udp"` and `"192.168.1.2:53:53/tcp"`. Without Docker, a program needs the right to use ports below 1024 on Linux: `sudo setcap cap_net_bind_service=+ep radio-api`.
 
