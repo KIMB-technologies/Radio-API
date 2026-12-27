@@ -2,6 +2,41 @@
 
 The plan for the Go rewrite. Steps run in order, and the numbers are referred to elsewhere, so keep them. Mark a step `[x]` when it is done and keep its status to one line. What was built and decided for a finished step is in [History.md](History.md). The current design is in [Architecture.md](Architecture.md).
 
+## Open
+
+18. [ ] More features
+	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
+	- Idea: HLS (`.m3u8`) through the proxy, as one endless stream for the radios that play no HLS. The proxy reloads the playlist, fetches the new segments and joins them, without encoding. Start with AAC and MP3 segments and with MPEG-TS (needs a small demuxer); MP4 fragments and AES-128 later, DRM is not possible
+		- First check that the JSON radio plays an endless AAC (ADTS) stream, since the audio of HLS is mostly AAC
+		- 11 % of the 5000 most clicked stations of Radio-Browser are HLS, but only 11 of the 520 German ones (December 2026)
+	- The database logo of a podcast shall be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
+	- Stay signed in: checkbox to get a token that stays valid longer when logging in
+
+## (Current) Versions `>=v0.1.0`
+*Radio-API* Go is feature complete and should work for most users.
+It can still have bugs and there will be work going on to make it stable.
+I am using *Radio-API* Go for my radios!
+
+Topics to consider and open tasks before we can make a stable version (`v4.0.0`):
+
+- General bugfixes along daily usage.
+- [ ] Logos XML radios:
+	- The XML radio shows no logos, they work fine with the JSON radio and the preview.
+	- The logs show that the radio is requesting the logo and gets a 200 status code.
+	- Checks of Go's png files compares the png files by the PHP image.php do not show any relevant differences.
+	- The `Content-Length` header is set correctly.
+	- Checks so far and the next one: [History.md](History.md), section "Logos on the XML radio".
+- [ ] More information on `R_ID`s:
+	- See [`WiFi-RadioAPI#1`](https://github.com/kimbtech/WiFi-RadioAPI/issues/1) and update the [documentation](https://github.com/kimbtech/WiFi-RadioAPI).
+	- Can use the information to make the `R_ID`-based authentication more secure?
+
+## Final Version
+The first stable version of the Go rewrite will be `v4.0.0`. 
+Before we can publish it, we need some time to assure that *Radio-API* Go is stable and runs reliably. 
+
+When it is time to call *Radio-API* Go *stable* (presumably late 2027), the branch of *Radio-API* PHP will be renamed to `lg-php` and `ng-golang` will become the repository's main branch.
+(Need to update links in PHP branch, release notes, and PHP version's update check. By that day, the PHP version will go into maintenance mode, meaning no new features, but bugfixes and security updates.)
+
 ## Done
 
 1. [x] Check the documents (AGENTS.md, roadmap), refine them, clarify open questions.
@@ -42,14 +77,3 @@ The plan for the Go rewrite. Steps run in order, and the numbers are referred to
 16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 16j. [x] Error analysis (security, memory, many users) and fixes: logo conversion in a process of its own, limits for imports, categories, heard episodes and claims, database indexes, origin check, feed charsets, Shoutcast. See [History.md](History.md).
 17. [x] DNS server for the radios (`LISTEN_ADDR_DNS`, `internal/dnsserver`), which replaces Radio-DNS, in the full build only. It uses `ALLOWED_DOMAIN` with the source IP. See [Architecture.md](Architecture.md#dns-server) and [History.md](History.md).
-
-## Open
-18. [ ] More features
-	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
-	- Open: the XML radio shows no logos since the `Content-Length` header was added in step 9; it fetches one logo and does not show it. The JSON radio shows them. A large logo converted by both apps looks the same (256x256 PNG, about 100 KB each), so size alone does not explain it. Not yet checked on the radio; see [History.md](History.md), section "Logos on the XML radio".
-		- Open: should the database logo of a podcast be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
-	- Idea: HLS (`.m3u8`) through the proxy, as one endless stream for the radios that play no HLS. The proxy reloads the playlist, fetches the new segments and joins them, without encoding. Start with AAC and MP3 segments and with MPEG-TS (needs a small demuxer); MP4 fragments and AES-128 later, DRM is not possible
-		- First check that the JSON radio plays an endless AAC (ADTS) stream, since the audio of HLS is mostly AAC
-		- 11 % of the 5000 most clicked stations of Radio-Browser are HLS, but only 11 of the 520 German ones (December 2026)
-	- Check the info from https://github.com/kimbtech/WiFi-RadioAPI/issues/1
-		- Update the `r_id` parsing docs at https://github.com/kimbtech/WiFi-RadioAPI

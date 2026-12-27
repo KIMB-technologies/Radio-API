@@ -89,7 +89,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
 
           > [!IMPORTANT]
-          > This is a **very early** version of a full rewrite of a rather complex API. Use the PHP version for anything that should *just work*.
+          > *Radio-API* Go is feature complete and should work, but it can still break. Use the PHP version for anything that should *just work*.
           > There is currently no plan to drop the PHP version!
           > [PHP version](https://github.com/KIMB-technologies/Radio-API/tree/master#readme) ([latest \`v3.*\`](https://github.com/KIMB-technologies/Radio-API/releases/latest)), [Go version](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang#readme) ([releases \`v0.*\`](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22))
 

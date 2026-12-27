@@ -123,5 +123,5 @@ The radio appends its parameters with `?` after a bare path and with `&` after a
 The owner reports that both real radios work with these routes. The access-log lines of the individual checks were not recorded here, so none of them is ticked off in detail.
 
 - XML radio: the parameter is appended with `?` to a bare link and with `&` to a link with a query (the owner's report, see above).
-- Open: the XML radio shows no logos since the `Content-Length` header was added. It fetches one logo and does not show it. See [History.md](History.md), section "Logos on the XML radio", and ROADMAP step 18.
+- Open: the XML radio shows no logos since the `Content-Length` header was added. It fetches one logo (status 200 in the log) and does not show it. See [History.md](History.md), section "Logos on the XML radio", and [ROADMAP.md](ROADMAP.md), section "(Current) Versions".
 - JSON radio: the presets and favorites stored before the change stop working, as decided.

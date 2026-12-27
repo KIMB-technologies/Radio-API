@@ -1,7 +1,7 @@
 > [!TIP]
 > There are two versions of Radio-API. The PHP version and a *new* Go version:
 > - PHP version: Classic and well-tested version, Docker image [`kimbtechnologies/radio_api`](https://hub.docker.com/r/kimbtechnologies/radio_api). It uses the tags `v1.*` to `v3.*` and lives in the [`master`](https://github.com/KIMB-technologies/Radio-API/tree/master) branch.
-> - Go version: New version, in *early alpha*, Docker image [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go), [binary releases](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22). It uses the tags `v0.*` (later `v4.*`) and lives in the [`ng-golang`](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang) branch.
+> - Go version: New *feature complete* version, but *may still break*. Docker image [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go), [binary releases](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22). It uses the tags `v0.*` (later `v4.*`) and lives in the [`ng-golang`](https://github.com/KIMB-technologies/Radio-API/tree/ng-golang) branch.
 
 # Radio-API Go
 
@@ -57,7 +57,7 @@ Alternatively, *Radio-API* Go provides an integrated DNS server for tampering th
 You only need to configure *Radio-API* Go's IPv4 address as DNS server in your radios' network settings (possible via radio's webinterface and menu in network settings).
 
 ### Download *Radio-API*
-The Go version has the releases `v0.*` (alpha), and later `v4.*`. Each release has:
+The Go version has the releases `v0.*` (feature complete, but may still break), and later `v4.*`. Each release has:
 
 - binaries for Linux (amd64, arm64, armv7, armv6), macOS (arm64) and Windows (amd64) on the [releases page](https://github.com/KIMB-technologies/Radio-API/releases?q=%22Radio-API+Go%22),
 - Docker images for Linux, [`kimbtechnologies/radio_api_go`](https://hub.docker.com/r/kimbtechnologies/radio_api_go), with the tags `latest` and `0.y.z` for the full build, `latest-minimal` and `0.y.z-minimal` for the minimal build.
