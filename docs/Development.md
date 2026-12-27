@@ -215,7 +215,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
   - `internal/media/images/`: logo cache and conversion (the `minimal` build converts nothing)
   - `internal/media/music/`: Nextcloud stations: the MP3 and AAC layout, the shuffled sessions and the joined stream (standard library only)
   - `internal/media/ownstreams/`: the list of own streams (`STREAM_JSON`)
-  - `internal/media/proxy/`: stream and final-URL proxying
+  - `internal/media/proxy/`: stream and final-URL proxying, playlists, HLS
 - `internal/utils/`: small helpers that know nothing of radios:
   - `internal/utils/auth/`: password hashing (PBKDF2) and tokens
   - `internal/utils/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)

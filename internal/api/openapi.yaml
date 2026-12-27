@@ -1391,7 +1391,8 @@ paths:
         elements send by themselves). A radio_token must belong to the radio `{id}`, otherwise the answer is 404; with
         a radio_token no other token is read. Other query parameters, such as the `mac` an XML radio adds, are ignored.
         Errors of this route are JSON, as on the rest of /api/.
-        If the address of a proxied item is an M3U or PLS playlist, the answer is the audio of the first address in it that works. An HLS playlist is passed on as it is.
+        If the address of a proxied item is an M3U or PLS playlist, the answer is the audio of the first address in it that works. The segments
+        of an HLS playlist (AAC or MP3, as they are or in MPEG-TS) are joined to one endless stream; HLS in another form (MP4 fragments, encrypted) is passed on as it is.
         A radio plays at most 3 streams through the server at once, proxied and Nextcloud ones together. One more stops the oldest.
       security:
         - radioTokenAuth: []
@@ -1967,7 +1968,7 @@ components:
           description: The text of a station; not used for podcasts (see Architecture.md, Item fields by kind)
         logo:
           type: string
-          description: The logo of a station; not used for podcasts, which show the logo of their feed (for a Nextcloud share, a file named logo...)
+          description: The logo of a station. For a podcast, the logo if its feed has none (for a Nextcloud share, no image file named logo...)
         url:
           type: string
         type:
@@ -1998,7 +1999,7 @@ components:
           description: The text of a station; not used for podcasts
         logo:
           type: string
-          description: http or https URL, optional; the logo of a station. Not used for podcasts, which show the logo of their feed
+          description: http or https URL, optional; the logo of a station, or of a podcast whose feed has none
           maxLength: 1000
         url:
           type: string

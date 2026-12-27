@@ -2,16 +2,6 @@
 
 The plan for the Go rewrite. Steps run in order, and the numbers are referred to elsewhere, so keep them. Mark a step `[x]` when it is done and keep its status to one line. What was built and decided for a finished step is in [History.md](History.md). The current design is in [Architecture.md](Architecture.md).
 
-## Open
-
-18. [ ] More features
-	- Logos: ICO favicons (common on Radio-Browser) are not decoded yet and show the default image. Open: a small ICO reader on top of the PNG and BMP decoders
-	- Idea: HLS (`.m3u8`) through the proxy, as one endless stream for the radios that play no HLS. The proxy reloads the playlist, fetches the new segments and joins them, without encoding. Start with AAC and MP3 segments and with MPEG-TS (needs a small demuxer); MP4 fragments and AES-128 later, DRM is not possible
-		- First check that the JSON radio plays an endless AAC (ADTS) stream, since the audio of HLS is mostly AAC
-		- 11 % of the 5000 most clicked stations of Radio-Browser are HLS, but only 11 of the 520 German ones (December 2026)
-	- The database logo of a podcast shall be a fallback when its feed has no logo? Today it is not used at all (the form and the spec say so; see [Architecture.md](Architecture.md#item-fields-by-kind)). Legacy shows the feed logo only, so a fallback is a deliberate difference from the PHP app.
-	- Stay signed in: checkbox to get a token that stays valid longer when logging in
-
 ## (Current) Versions `>=v0.1.0`
 *Radio-API* Go is feature complete and should work for most users.
 It can still have bugs and there will be work going on to make it stable.
@@ -77,3 +67,4 @@ When it is time to call *Radio-API* Go *stable* (presumably late 2027), the bran
 16i. [x] The proxy opens M3U and PLS playlists and streams the audio in them, for radios that play no playlists. Radio-Browser stations with a playlist use the address Radio-Browser found in it. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 16j. [x] Error analysis (security, memory, many users) and fixes: logo conversion in a process of its own, limits for imports, categories, heard episodes and claims, database indexes, origin check, feed charsets, Shoutcast. See [History.md](History.md).
 17. [x] DNS server for the radios (`LISTEN_ADDR_DNS`, `internal/dnsserver`), which replaces Radio-DNS, in the full build only. It uses `ALLOWED_DOMAIN` with the source IP. See [Architecture.md](Architecture.md#dns-server) and [History.md](History.md).
+18. [x] More features: HLS through the proxy as one endless stream, ICO logos, the logo a user enters for a podcast as a fallback, and a checkbox to stay logged in. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).

@@ -79,7 +79,8 @@ func checkMedia(resp *http.Response) error {
 }
 
 // Stream copies the audio at rawURL to w, passing on range and conditional request headers, so seeking works.
-// If rawURL is a playlist (M3U or PLS), the audio is that of the first address in it that works (see opener).
+// If rawURL is a playlist (M3U or PLS), the audio is that of the first address in it that works (see opener). The
+// segments of HLS are joined to one stream (see hls.go).
 // Only media is passed on (see isMedia): an answer without a type is sent as application/octet-stream, any
 // other type is ErrNotMedia. The answer is sent with nosniff and a sandbox policy, so a browser never runs it
 // as a page. It returns an error only if the upstream request fails before anything was written to w. The
@@ -107,8 +108,11 @@ func Stream(w http.ResponseWriter, r *http.Request, client *http.Client, rawURL 
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.WriteHeader(resp.StatusCode)
-	if resp.StatusCode == http.StatusNotModified {
+	if resp.StatusCode == http.StatusNotModified || r.Method == http.MethodHead { // the audio may have no end
 		return nil
+	}
+	if w.Header().Get("Content-Length") == "" {
+		_ = http.NewResponseController(w).Flush() // a live stream may start with little audio, so send the header now
 	}
 	_ = copyRateLimited(r.Context(), w, resp.Body, maxStreamBytesPerSec, streamBurstBytes)
 	return nil

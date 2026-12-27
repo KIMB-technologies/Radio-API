@@ -102,7 +102,7 @@ func defaultImage() ImageResult {
 	return ImageResult{Data: images.DefaultPNG, Fallback: true}
 }
 
-// imageSource returns the outside logo URL of the item id of rd: a station's logo, a podcast feed's logo,
+// imageSource returns the outside logo URL of the item id of rd: a station's logo, a podcast's logo (see Podcast.Logo),
 // or the favicon of a Radio-Browser station that the app has seen. A podcast feed is loaded if needed.
 // An item that does not exist is ErrNotFound.
 func (s *Service) imageSource(ctx context.Context, rd store.Radio, id StreamID) (string, error) {
@@ -131,7 +131,7 @@ func (s *Service) imageSource(ctx context.Context, rd store.Radio, id StreamID) 
 	if err != nil {
 		return "", err
 	}
-	return pod.Feed.Logo, nil
+	return pod.Logo(), nil
 }
 
 // ClearImages deletes the cached logos, for all radios and users. It is ErrUnsupported if the cache is off.

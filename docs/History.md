@@ -761,3 +761,18 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Decided: `github.com/miekg/dns` v1 instead of own network code on `golang.org/x/net/dns/dnsmessage`, for stability (owner's request). It adds about 0.9 MB. The owner wants the dependency in the full build only; the minimal build stops at the start if `LISTEN_ADDR_DNS` is set, instead of a warning as for `IMAGE_CACHE`, because the radios would find no server.
 - Different from Radio-DNS: AAAA and other types of the radio domains are not forwarded; TCP works too; refused clients get `REFUSED` instead of an empty answer; the loopback address is not always allowed; `DNS_RADIO_ADDR` takes a list with IPv6; the addresses of domains are cached for a minute.
 - Checks: tests with a fake upstream on loopback (radio domains, address lists, clients, forwarding, lost and wrong answers, truncation, garbage, shutdown, an upstream that is the server itself), also with the race detector in the CI. The radio emulator (XML and JSON) in DNS mode against the built app: no failed check. Deployed with Docker by the owner, and a real radio works with it (2026-12-27).
+
+## More features (step 18, 2026-12-27)
+
+- HLS through the proxy (`internal/media/proxy/hls.go`, `mpegts.go`), standard library only, so in both builds. How it works is in [Architecture.md](Architecture.md#feeds-streams-and-i18n).
+	- Condition checked first: both real radios play an endless AAC stream (owner's test with a station plays aac). Mime is `audio/aacp`, HE-AACv2 in ADTS frames, without a length.
+	- Segments of five real stations were looked at: one sends ADTS, four MPEG-TS, all with AAC. So these two came first, as the roadmap said.
+	- Decided: HLS that cannot be joined is still passed on unchanged, since an older radio may play it.
+	- Decided by the owner: no support for MP4 fragments, AES-128 and segments that are parts of a file, and no proxy for the HLS stations of Radio-Browser. A radio without HLS plays such a station when the user adds it as an own one with the proxy on.
+	- Decided: a segment is loaded whole before it is sent. A segment that breaks off can then be tried again, and the radio never gets half of it.
+	- Checks: unit tests with made-up segments, a fuzz test for broken ones, `TestEmulatorPlaysHLS` with both radios, and the five real stations for 25 to 40 s each, decoded by ffmpeg. Not yet played on a real radio.
+	- The emulator warns that the stream is AAC while the item announces MP3. This is so for every AAC station, as in the PHP app.
+- Fixed: a `HEAD` request of a proxied live stream loaded the stream without end, because Go drops the body of the answer without an error. It now ends after the headers (`TestHeadOfALiveStream`).
+- ICO logos (`internal/media/images/ico.go`): own reader, since the BMP decoder of `golang.org/x/image` reads neither the mask nor files without their header.
+- The logo a user enters for a podcast is shown if the feed has none (`TestPodcastLogo`, `TestEpisodeShowsOwnLogo`), a deliberate difference from the PHP app. The form shows the field for podcasts now.
+- The login has a checkbox to stay logged in for 30 days (`expire=720h`). Without it, `TOKEN_EXPIRE` counts as before.

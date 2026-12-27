@@ -2,9 +2,12 @@ package service
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	"kimb-technologies.eu/radio-api/internal/media/images"
+	"kimb-technologies.eu/radio-api/internal/media/podcast"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 func TestParseImageID(t *testing.T) {
@@ -46,5 +49,41 @@ func TestLogoLinks(t *testing.T) {
 		}
 	} else if empty != (Image{}) {
 		t.Errorf("minimal build: entry without logo = %+v, want none", empty)
+	}
+}
+
+// TestPodcastLogo: the logo of the feed comes first, the one the user entered is used if the feed has none.
+func TestPodcastLogo(t *testing.T) {
+	const feed, own = "https://feed.test/a.png", "https://own.test/b.png"
+	for _, c := range [][3]string{{feed, own, feed}, {"", own, own}, {"/a.png", own, own}, {feed, "", feed}, {"", "", ""}} {
+		p := Podcast{Item: store.Item{Logo: c[1]}, Feed: podcast.Feed{Logo: c[0]}}
+		if got := p.Logo(); got != c[2] {
+			t.Errorf("feed %q, own %q: %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+}
+
+// TestEpisodeShowsOwnLogo: a radio gets the logo the user entered with an episode of a feed without a logo.
+func TestEpisodeShowsOwnLogo(t *testing.T) {
+	f := newFixture(t)
+	rd := f.claimed(f.owner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	const own = "https://own.test/b.png"
+	it, err := f.svc.CreateItem(f.ctx, rd, store.ItemInput{Kind: store.KindPodcast, Type: "rss", Name: "Show", URL: f.feedURL(), Logo: own})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod, err := f.svc.Podcast(f.ctx, rd, it.ID)
+	if err != nil || pod.Feed.Logo != "" {
+		t.Fatalf("logo of the feed %q, %v; want none", pod.Feed.Logo, err)
+	}
+	d, err := f.svc.Episode(f.ctx, rd, it.ID, 1)
+	if err != nil || d.Entry.Logo.URL != own {
+		t.Errorf("logo %+v, %v; want %s", d.Entry.Logo, err, own)
+	}
+	if !images.Available {
+		return
+	}
+	if img, err := f.svc.ImageOf(f.ctx, rd.ID, strconv.Itoa(it.ID)); err != nil || img.URL != own {
+		t.Errorf("image route: %q, %v; want %s", img.URL, err, own)
 	}
 }

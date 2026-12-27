@@ -143,8 +143,9 @@
 		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
 		<label id="new-category-field" hidden>{{.Tr "edit.category.new_name"}}<input name="new_category" maxlength="200" required disabled></label>
 		<label data-kind="station">{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
-		<label data-kind="station">{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
 		<p data-kind="station" class="hint">{{.Tr "edit.note.logo"}}</p>
+		<p data-kind="podcast" class="hint">{{.Tr "edit.note.logo_podcast"}}</p>
 		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>
 		<p id="note-proxy" class="hint">{{.Tr "edit.note.proxy"}}</p>
 		<p id="note-proxy-nc" class="hint" hidden>{{.Tr "edit.note.proxy_nc"}}</p>

@@ -4,6 +4,7 @@
 	<form id="login-form" class="stack">
 		<label>{{.Tr "label.username"}}<input name="username" autocomplete="username" required></label>
 		<label>{{.Tr "label.password"}}<input name="password" type="password" autocomplete="current-password" required></label>
+		<label class="check"><input name="stay" type="checkbox">{{.Tr "login.stay"}}</label>
 		<button type="submit">{{.Tr "button.login"}}</button>
 	</form>
 </section>

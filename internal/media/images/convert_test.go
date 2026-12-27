@@ -86,6 +86,7 @@ func TestConvertFormats(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests["webp"] = webp
+	tests["ico with png"] = icoFile(tests["png"])
 	for name, raw := range tests {
 		t.Run(name, func(t *testing.T) {
 			convertedPNG(t, raw)

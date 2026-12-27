@@ -19,8 +19,7 @@ import (
 
 // The newer radios play no playlists, and an address in a playlist may be https, which the older ones do not
 // play. So the proxy opens a playlist (M3U or PLS) and streams the first address in it that works. HLS is
-// another thing, although it has the same types: its playlist lists short parts of the audio and changes all the
-// time. It is passed on as it is.
+// another thing, although it has the same types: see hls.go.
 
 const (
 	// maxPlaylist is how much of a playlist is read. The playlist of a station has a few lines.
@@ -48,9 +47,9 @@ var playlistTypes = map[string]bool{
 	"application/pls+xml":           true,
 }
 
-// hasPlaylistName reports whether the path of u ends as a playlist does.
+// hasPlaylistName reports whether the path of u ends as a playlist does, one of HLS too.
 func hasPlaylistName(u *url.URL) bool {
-	return u != nil && IsPlaylistPath(u.Path)
+	return u != nil && (IsPlaylistPath(u.Path) || strings.EqualFold(path.Ext(u.Path), ".m3u8"))
 }
 
 // IsPlaylistPath reports whether the path p has the extension of an M3U or PLS playlist. The extension of HLS
@@ -109,12 +108,26 @@ func (o *opener) open(ctx context.Context, rawURL string, depth int) (*http.Resp
 		return resp, nil
 	}
 
-	text, err := readPlaylist(resp)
+	text, err := readPlaylist(resp, maxPlaylist)
 	if err != nil {
 		resp.Body.Close()
 		return nil, fmt.Errorf("read playlist: %w", err)
 	}
 	if isHLS(text) {
+		more, err := readPlaylist(resp, maxHLSPlaylist-maxPlaylist)
+		if err != nil {
+			resp.Body.Close()
+			return nil, fmt.Errorf("read playlist: %w", err)
+		}
+		text = append(text, more...)
+		if len(text) < maxHLSPlaylist { // else it is not complete
+			audio, err := o.openHLS(ctx, text, resp)
+			if !errors.Is(err, errHLSFormat) {
+				resp.Body.Close()
+				return audio, err
+			}
+		}
+		// a radio may still be able to play it
 		if err := checkMedia(resp); err != nil {
 			resp.Body.Close()
 			return nil, err
@@ -155,19 +168,14 @@ type prefixed struct {
 	io.Closer
 }
 
-// readPlaylist reads the body of resp, up to maxPlaylist bytes and for up to playlistTimeout. The body stays open.
-func readPlaylist(resp *http.Response) ([]byte, error) {
+// readPlaylist reads up to limit bytes of the body of resp, for up to playlistTimeout. The body stays open.
+func readPlaylist(resp *http.Response, limit int64) ([]byte, error) {
 	timer := time.AfterFunc(playlistTimeout, func() { resp.Body.Close() }) // ends the read
-	text, err := io.ReadAll(io.LimitReader(resp.Body, maxPlaylist))
+	text, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if !timer.Stop() && err == nil {
 		err = context.DeadlineExceeded // closed after the read, so the rest is gone
 	}
 	return text, err
-}
-
-// isHLS reports whether the playlist text is one of HLS: only these have tags that start with EXT-X.
-func isHLS(text []byte) bool {
-	return bytes.HasPrefix(text, []byte("#EXT-X-")) || bytes.Contains(text, []byte("\n#EXT-X-"))
 }
 
 // playlistURLs returns the http and https addresses of an M3U or PLS playlist, in its order. An address may be

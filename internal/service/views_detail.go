@@ -56,7 +56,7 @@ func (s *Service) Episode(ctx context.Context, rd store.Radio, id, n int) (Detai
 	}
 	e := episodeEntry(playing.Podcast.Feed.Title, Place{Kind: PlaceEpisode, ID: id, Episode: n}, playing.Episode.Title, false,
 		s.episodeLink(ctx, rd, playing.Podcast.Item, n, playing.Episode.URL, true))
-	e.Desc, e.Logo = playing.Episode.Description, s.logo(rd.ID, strconv.Itoa(id), playing.Podcast.Feed.Logo)
+	e.Desc, e.Logo = playing.Episode.Description, s.logo(rd.ID, strconv.Itoa(id), playing.Podcast.Logo())
 	return Detail{Prev: prev, Entry: e}, nil
 }
 

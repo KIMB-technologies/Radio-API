@@ -89,22 +89,6 @@ func TestStreamOpensPlaylists(t *testing.T) {
 	}
 }
 
-// TestStreamPassesHLS: a playlist of HLS reaches the radio unchanged, also a long one.
-func TestStreamPassesHLS(t *testing.T) {
-	text := "#EXTM3U\n#EXT-X-TARGETDURATION:6\n" + strings.Repeat("#EXTINF:6,\nHOST/audio.mp3\n", 5000)
-	host, asked := playlistHost(t, map[string][2]string{"/a.m3u8": {"application/vnd.apple.mpegurl", text}})
-	rec, err := play(host+"/a.m3u8", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := strings.ReplaceAll(text, "HOST", host); len(want) <= maxPlaylist || rec.Body.String() != want {
-		t.Errorf("%d bytes, want the %d of the playlist", rec.Body.Len(), len(want))
-	}
-	if len(*asked) != 1 {
-		t.Errorf("asked for %v, want the playlist only", *asked)
-	}
-}
-
 func TestStreamPlaylistFailures(t *testing.T) {
 	var many strings.Builder
 	for i := range 50 {

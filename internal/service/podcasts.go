@@ -6,12 +6,22 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/media/podcast"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // Podcast is a podcast item with its loaded feed.
 type Podcast struct {
 	Item store.Item
 	Feed podcast.Feed
+}
+
+// Logo returns the outside logo of the podcast: that of its feed, or the one the user entered if the feed has none
+// that can be shown.
+func (p Podcast) Logo() string {
+	if outbound.IsHTTPURL(p.Feed.Logo) {
+		return p.Feed.Logo
+	}
+	return p.Item.Logo
 }
 
 // Playing is an episode that is started.

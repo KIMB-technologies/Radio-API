@@ -604,7 +604,7 @@ type Item struct {
 	Id       int      `json:"id"`
 	Kind     ItemKind `json:"kind"`
 
-	// Logo The logo of a station; not used for podcasts, which show the logo of their feed (for a Nextcloud share, a file named logo...)
+	// Logo The logo of a station. For a podcast, the logo if its feed has none (for a Nextcloud share, no image file named logo...)
 	Logo string `json:"logo"`
 	Name string `json:"name"`
 
@@ -628,7 +628,7 @@ type ItemInput struct {
 	FinalUrl *bool    `json:"final_url,omitempty"`
 	Kind     ItemKind `json:"kind"`
 
-	// Logo http or https URL, optional; the logo of a station. Not used for podcasts, which show the logo of their feed
+	// Logo http or https URL, optional; the logo of a station, or of a podcast whose feed has none
 	Logo *string `json:"logo,omitempty"`
 	Name string  `json:"name"`
 

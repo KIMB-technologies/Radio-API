@@ -99,6 +99,8 @@ These are deliberate and are not to be "fixed" to match the legacy output:
 - Stream links point to `/api/radios/{id}/utils/stream/{streamId}` with `?radio_token=`, not to `/stream.php?id=&eid=`.
 - Nextcloud stations: `m3u.php?id=…&mac=…` gave a playlist of track links (proxied through `stream.php` when the proxy was on). The Go app gives one URL, `/api/radios/{id}/utils/nextcloud/{streamId}?radio_token=…`, which is one live stream of the shuffled files (see [Architecture.md](Architecture.md#nextcloud-stations)). The shuffle is always on (`CONF_SHUFFLE_MUSIC` is not read), and `CONF_LEGACY_NEXTCLOUD` is dropped, so Nextcloud servers below version 31 are not supported.
 - The proxy opens M3U and PLS playlists and streams the audio in them; `stream.php` passes the playlist on. A Radio-Browser station whose address is a playlist is played at `url_resolved`, not at `url`.
+- The proxy joins the segments of an HLS station to one stream; `stream.php` passes the playlist on.
+- A podcast whose feed has no logo shows the logo entered for it; the PHP app shows its default image.
 - A request without identity redirects to `/app/`, not to `/gui/`.
 - An unknown station ID in a list or search gives the error directory, not an empty page.
 - XML radios get every episode with the full field set; the play status is ignored, as in the legacy XML output.

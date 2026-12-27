@@ -99,7 +99,6 @@ function updateItemForm() {
 	const newCategory = fields.category_id.value === 'new';
 	$$('#item-form [data-kind]').forEach((node) => { node.hidden = node.dataset.kind !== editedKind; });
 	fields.description.disabled = podcast;
-	fields.logo.disabled = podcast;
 	fields.final_url.disabled = !podcast;
 	fields.proxy.disabled = ncStation;
 	fields.new_category.disabled = !newCategory;

@@ -169,7 +169,7 @@ Admins see all radios and users, export and import the database as JSON, import 
 ### Logos
 Every radio entry has a logo. With `IMAGE_CACHE` off (the default), a logo links to the server it is on, and an entry without a logo gets the default image (`/logo-default.png`). With `IMAGE_CACHE` set to a directory, every logo is served by *Radio-API* as a 256×256 PNG.
 
-Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP or SVG. A logo that cannot be loaded shows the default image.
+Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP, ICO or SVG. The logo you enter for a podcast is shown if its feed has none. A logo that cannot be loaded shows the default image.
 
 ### Own streams
 `STREAM_JSON` is the URL of a JSON list of audio streams (mp3 or similar, no podcast feeds). Its entries are shared by all radios. A radio shows them under **Stream**.
