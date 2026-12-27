@@ -32,7 +32,7 @@ This redirect is possible by manipulating the DNS queries.
 1. The radio turns on and does a DNS query for `*.wifiradiofrontier.com` (or `*.internetradiofrontier.com`)
 	- For *Radio-API*, the DNS server was set to a custom one (edit possible in menu and webinterface)
 	- The custom DNS server, e.g., the one integrated in *Radio-API* Go, returns a self defined IP address for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com`, all other DNS queries remain unchanged
-2. The radios connect to the returned IP address with a matching host header
+2. The radio connects to the returned IP address with a matching host header
 	- The radio now connects to the self defined IP address at which *Radio-API* runs instead of the default servers
 	- The server with *Radio-API* needs to accept request for hosts `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` at port 80 and 443 (any SSL certificate)
 3. The radio uses an XML or JSON API to fetch stations, podcasts, ...
@@ -53,7 +53,7 @@ You will need a server (external VPS, local Raspberry Pi, router, NAS server, ..
 The server needs to be accessible via IPv4 for the radio, a local IPv4 works fine.
 
 Additionally, you will need a way to tamper the DNS requests for `*.wifiradiofrontier.com` and `*.internetradiofrontier.com` (some routers provide such feature).
-Alternatively, *Radio-API* Go provides an integrated DNS server for tampering the DNS queries correctly. If can be activated with `LISTEN_ADDR_DNS=:53`, see details [here](#dns-server).
+Alternatively, *Radio-API* Go provides an integrated DNS server for tampering the DNS queries correctly. It can be activated with `LISTEN_ADDR_DNS=:53`, see details [here](#dns-server).
 You only need to configure *Radio-API* Go's IPv4 address as DNS server in your radios' network settings (possible via radio's webinterface and menu in network settings).
 
 ### Download *Radio-API*
