@@ -9,16 +9,16 @@ I am using *Radio-API* Go for my radios!
 
 Topics to consider and open tasks before we can make a stable version (`v4.0.0`):
 
-- General bugfixes along daily usage.
+- [ ] General bugfixes along daily usage.
 - [ ] Logos XML radios:
 	- The XML radio shows no logos, they work fine with the JSON radio and the preview.
 	- The logs show that the radio is requesting the logo and gets a 200 status code.
 	- Checks of Go's png files compares the png files by the PHP image.php do not show any relevant differences.
 	- The `Content-Length` header is set correctly.
 	- Checks so far and the next one: [History.md](History.md), section "Logos on the XML radio".
-- [ ] More information on `R_ID`s:
-	- See [`WiFi-RadioAPI#1`](https://github.com/kimbtech/WiFi-RadioAPI/issues/1) and update the [documentation](https://github.com/kimbtech/WiFi-RadioAPI).
-	- Can use the information to make the `R_ID`-based authentication more secure?
+- [x] More information on `R_ID`s:
+	- See [`WiFi-RadioAPI#1`](https://github.com/kimbtech/WiFi-RadioAPI/issues/1) and update the [documentation](https://github.com/kimbtech/WiFi-RadioAPI). &rarr; Added section [`WiFi-RadioAPI#Authorization Details`](https://github.com/kimbtech/WiFi-RadioAPI/blob/master/MajorityAPI.md#authorization-details) 
+	- Can we use the information to make the `R_ID`-based authentication more secure? &rarr; Unfortunately not, the `R_ID` is the only identifier and secret specific to an individual device. 
 
 ## Final Version
 The first stable version of the Go rewrite will be `v4.0.0`. 
