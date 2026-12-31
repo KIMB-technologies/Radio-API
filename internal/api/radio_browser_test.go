@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kimb-technologies.eu/radio-api/internal/media/browser"
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 const (
@@ -70,11 +71,11 @@ func TestCacheStationLimits(t *testing.T) {
 	if !accepted {
 		t.Fatal("station was not accepted")
 	}
-	if n := len([]rune(got.Name)); n != browser.MaxNameLength {
-		t.Errorf("name has %d runes, want %d", n, browser.MaxNameLength)
+	if n := len([]rune(got.Name)); n != store.MaxNameLength {
+		t.Errorf("name has %d runes, want %d", n, store.MaxNameLength)
 	}
-	if n := len([]rune(got.Description)); n != browser.MaxDescLength {
-		t.Errorf("description has %d runes, want %d", n, browser.MaxDescLength)
+	if n := len([]rune(got.Description)); n != store.MaxDescLength {
+		t.Errorf("description has %d runes, want %d", n, store.MaxDescLength)
 	}
 	if got.Logo != "" {
 		t.Errorf("logo = %q, want none for a non-http address", got.Logo)

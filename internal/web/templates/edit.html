@@ -159,12 +159,12 @@
 	<form id="item-form" class="stack">
 		<label>{{.Tr "label.name"}}<input name="name" maxlength="200" required></label>
 		<label>{{.Tr "edit.item.type"}}<select name="type"></select></label>
-		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="1000" aria-describedby="url-hint" required></label>
+		<label>{{.Tr "label.url"}}<input name="url" type="url" maxlength="2000" aria-describedby="url-hint" required></label>
 		<p id="url-hint" class="hint"></p>
 		<label>{{.Tr "label.category"}}<select name="category_id"></select></label>
 		<label id="new-category-field" hidden>{{.Tr "edit.category.new_name"}}<input name="new_category" maxlength="200" required disabled></label>
 		<label data-kind="station">{{.Tr "label.description"}}<input name="description" maxlength="1000"></label>
-		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="1000"></label>
+		<label>{{.Tr "label.logo"}}<input name="logo" type="url" maxlength="2000"></label>
 		<p data-kind="station" class="hint">{{.Tr "edit.note.logo"}}</p>
 		<p data-kind="podcast" class="hint">{{.Tr "edit.note.logo_podcast"}}</p>
 		<label class="check"><input name="proxy" type="checkbox">{{.Tr "label.proxy"}}</label>

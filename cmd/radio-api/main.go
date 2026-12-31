@@ -53,7 +53,7 @@ const fetchWait = 5 * time.Second
 // unusedRadioAge is how long an unclaimed radio without content is kept after its last call; cleanupInterval
 // is how often such radios are looked for.
 const (
-	unusedRadioAge  = 10 * 24 * time.Hour
+	unusedRadioAge  = 3 * 24 * time.Hour
 	cleanupInterval = time.Hour
 )
 

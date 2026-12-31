@@ -799,3 +799,17 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 
 - Built: two buttons above the episodes in the preview, "Mark all as heard" and "Mark all as not heard".
 - Decided by the owner: JS only. The page calls the finished route for each episode that changes, so the JSON API has no new route. If a call fails, the page stops there and shows the error; the marks set before stay.
+
+## Review of the whole code (step 18d, 2026-12-31)
+
+- Fixed: a small HLS playlist could take the server down. Each line became a full address, so 512 KiB of short lines took 296 MiB, and the search for duplicate variants was quadratic: 2 MiB ran for more than 100 s, also after the radio had left. Now segments are resolved when they are loaded, and segments, variants, addresses and their lengths are limited (`TestLargePlaylists`).
+- Fixed: a 416 of the source was answered with 502. If an address of a playlist answers 416, the next ones are tried first, since a short page may be before the audio (`TestStreamRangePastTheEnd`, `TestStreamOpensPlaylists`).
+- Fixed: a share with a file of an absurd size could overflow the length of the stream (`TestNewSessionSkipsOversizedFile`). Such a file is skipped, and the files after it are played.
+- Changed: a password that finds no free place for its hash is answered with 429 at once; before, it waited in a queue without end (`TestBusy`, `TestBusyLoginIs429`).
+- Decided by the owner: no limit per IP or username in the app. The NGINX example limits logins and registrations, and sends HSTS for the real name. A public server checks its users in a tool of its own, which creates the accounts through the JSON API and watches the number of radios; so `ALLOW_REGISTER` stays on by default, for servers at home.
+- Changed: the addresses of a domain that cannot be resolved stay allowed for 24 hours, not until the restart. Radios that nobody claimed are removed after 3 days instead of 10. More IPv6 ranges that can hold a local IPv4 address are refused.
+- Changed: addresses may have 2000 characters instead of 1000, also those of Radio-Browser and in the forms. Nextcloud streams have the bandwidth limit of proxied ones.
+- Changed: the actions of the workflows are pinned by commit hash.
+- Decided by the owner: radios still register themselves; unclaim keeps the GUI code and the content, since it hands the radio to another user (delete removes both); admins may merge radios of different users; `ADMIN_PW` still resets the password at each start; episodes are still marked by their number, since the feed comes from the cache and the mark is stored by the address.
+- Merged: the check for http and https addresses (`outbound.IsHTTPURL`), the form of a MAC and an R-ID (`internal/radioid`), the limits of the item fields (`store`), the insert of an item (`insertItem`), the sorting by key (`natural.SortBy`). The limit of a list on a radio is `radioapi.MaxDisplayItems` now, since `store.MaxItems` is another one.
+- Removed: `Service.Podcast`, `Service.Finished`, `Playing.Number`, `Entry.Order`, `Entry.Favorite`, `cache.Len`, `Session.Files` and three texts of the radio tree without use.

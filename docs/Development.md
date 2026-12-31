@@ -91,7 +91,7 @@ go vet -tags minimal ./...
 The tests that work in parallel (many radios at the same time) also run with the race detector:
 
 ```sh
-go test -race -count=1 ./internal/radioserver ./internal/media/...
+go test -race -count=1 ./internal/api ./internal/radioserver ./internal/dnsserver ./internal/media/...
 ```
 
 The golden files in `internal/radioserver/testdata/golden` hold the output of the legacy PHP app. Rewrite them only for an intended change of that output:
@@ -167,7 +167,7 @@ The Go version uses the tags `v0.y.z` and `v4` or higher, the PHP version (branc
 
 ## Update the dependencies
 
-Dependabot opens pull requests for the Go modules, the actions and the base image of the Dockerfile against `ng-golang`. Its config is on `master`, because GitHub reads it only there. Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
+Dependabot opens pull requests for the Go modules, the actions (pinned by commit hash in the workflows, with the version as a comment) and the base image of the Dockerfile against `ng-golang`. Its config is on `master`, because GitHub reads it only there. Its security alerts cover only the default branch, so run `govulncheck` by hand. To update by hand:
 
 ```sh
 # check for vulnerabilities (go install golang.org/x/vuln/cmd/govulncheck@latest)
@@ -228,10 +228,11 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
 - `internal/web/`: Web UI under `/app/`
 - `internal/i18n/`: UI texts, one INI file per language in `locales/`
+- `internal/radioid/`: the form of a MAC and an R-ID, shared by the server and the emulator
 - `internal/access/`: network filters for `ALLOWED_DOMAIN` and the allowed networks of a radio
 - `internal/dnsserver/`: DNS server for the radios (`LISTEN_ADDR_DNS`)
 - `internal/media/`: the media sources, and what is done with their audio and images:
-  - `internal/media/play.go` (package `media`): the answer of a play request, streamed, resolved or redirected
+  - `internal/media/play.go` (package `media`): the answer of a play request, streamed or redirected
   - `internal/media/podcast/`: RSS, Atom and Nextcloud feed loading
   - `internal/media/browser/`: Radio-Browser client
   - `internal/media/images/`: logo cache and conversion (the `minimal` build converts nothing)

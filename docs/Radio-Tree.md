@@ -62,7 +62,7 @@ ROOT → [GET /api/radios/{id}/radio, the start page]
 		Top Vote → [GET .../radio-browser/topvote; stations, most voted first] [German: Am höchsten bewertet]
 			Station
 			...
-	Recent → [GET .../radio/recent; the last streams of the radio, newest first; German name not translated yet]
+	Recent → [GET .../radio/recent; the last streams of the radio, newest first] [German: Zuletzt]
 		Station [a station of the radio that was played; GET .../radio/station/{stationId}]
 		Podcast [a podcast of the radio that was opened; GET .../radio/podcast/{podcastId}]
 		Station [Radio-Browser station that was played]

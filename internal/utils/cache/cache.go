@@ -93,13 +93,6 @@ func (c *Cache[V]) Set(key string, value V) {
 	c.size += size
 }
 
-// Len returns the number of stored entries, including expired ones not yet removed.
-func (c *Cache[V]) Len() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return len(c.items)
-}
-
 // Clear removes all entries.
 func (c *Cache[V]) Clear() {
 	c.mu.Lock()

@@ -9,6 +9,7 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/store"
+	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
 
 const (
@@ -68,6 +69,9 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "conflict with existing data")
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, auth.ErrBusy):
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusTooManyRequests, auth.ErrBusy.Error())
 	case errors.Is(err, service.ErrUpstream):
 		// the client gets the message only; the log gets the cause
 		log.Printf("api: %s", service.LogText(err))

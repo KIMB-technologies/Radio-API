@@ -31,8 +31,8 @@ func TestSetSweepsExpiredEntries(t *testing.T) {
 	now = now.Add(time.Minute)
 	// a and b are never read again; the next Set after one TTL must remove them
 	c.Set("c", "3")
-	if n := c.Len(); n != 1 {
-		t.Fatalf("Len() = %d after sweep; want 1", n)
+	if n := len(c.items); n != 1 {
+		t.Fatalf("entries = %d after sweep; want 1", n)
 	}
 	if v, ok := c.Get("c"); !ok || v != "3" {
 		t.Fatalf("Get(c) = %q, %v; want \"3\", true", v, ok)
@@ -55,13 +55,13 @@ func TestLimitedRemovesOldest(t *testing.T) {
 	}
 	// an entry above the maximum is not stored and pushes nothing out
 	c.Set("d", "12345678901")
-	if _, ok := c.Get("d"); ok || c.Len() != 2 {
-		t.Errorf("too large entry stored = %v, Len() = %d; want false, 2", ok, c.Len())
+	if _, ok := c.Get("d"); ok || len(c.items) != 2 {
+		t.Errorf("too large entry stored = %v, entries = %d; want false, 2", ok, len(c.items))
 	}
 	c.Clear()
 	c.Set("e", "1234567890")
-	if _, ok := c.Get("e"); !ok || c.Len() != 1 {
-		t.Errorf("after Clear: e found = %v, Len() = %d; want true, 1", ok, c.Len())
+	if _, ok := c.Get("e"); !ok || len(c.items) != 1 {
+		t.Errorf("after Clear: e found = %v, entries = %d; want true, 1", ok, len(c.items))
 	}
 }
 
@@ -70,7 +70,7 @@ func TestLimitedCountsEntries(t *testing.T) {
 	for i, key := range []string{"a", "b", "c"} {
 		c.Set(key, i)
 	}
-	if _, ok := c.Get("a"); ok || c.Len() != 2 {
-		t.Errorf("a found = %v, Len() = %d; want false, 2", ok, c.Len())
+	if _, ok := c.Get("a"); ok || len(c.items) != 2 {
+		t.Errorf("a found = %v, entries = %d; want false, 2", ok, len(c.items))
 	}
 }

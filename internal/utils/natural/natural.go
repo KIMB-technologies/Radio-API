@@ -1,7 +1,10 @@
 // Package natural compares strings in the order the legacy radio lists use.
 package natural
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // Less reports whether a sorts before b. The comparison is case-insensitive and compares digit runs by their
 // numeric value, so "Episode 2" sorts before "Episode 10".
@@ -27,6 +30,11 @@ func Less(a, b string) bool {
 		a, b = a[1:], b[1:]
 	}
 	return len(a) < len(b)
+}
+
+// SortBy sorts list by the key of each entry, in the order of Less. Entries with the same key keep their order.
+func SortBy[T any](list []T, key func(T) string) {
+	sort.SliceStable(list, func(i, j int) bool { return Less(key(list[i]), key(list[j])) })
 }
 
 // isDigit reports whether c is an ASCII digit.

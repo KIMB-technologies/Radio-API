@@ -72,7 +72,7 @@ func TestEpisodeShowsOwnLogo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pod, err := f.svc.Podcast(f.ctx, rd, it.ID)
+	pod, err := f.svc.podcast(f.ctx, rd.ID, it.ID)
 	if err != nil || pod.Feed.Logo != "" {
 		t.Fatalf("logo of the feed %q, %v; want none", pod.Feed.Logo, err)
 	}

@@ -27,6 +27,9 @@ const (
 	// addresses of the last good lookup stay allowed, so a short DNS failure does not lock the radios out, and
 	// a broken domain does not cost a lookup on every request.
 	failRetry = time.Minute
+	// maxStale is how old the last good lookup may be for its addresses to stay allowed: the address of a domain
+	// that is gone may belong to someone else by then.
+	maxStale = 24 * time.Hour
 	// keepDomain is how long the Resolver remembers a domain after its last good lookup. The addresses are looked up
 	// again much earlier (the ttl of the Resolver); this only drops the domains that no radio lists any more.
 	keepDomain = 24 * time.Hour
@@ -53,6 +56,7 @@ type domainIPs struct {
 	name    string
 	mu      sync.Mutex // held during a lookup, so concurrent requests wait for one lookup
 	ips     []net.IP   // of the last lookup that worked
+	good    time.Time  // when that was
 	expires time.Time  // when to look up again
 }
 
@@ -247,7 +251,7 @@ func (f *Filter) Allowed(ip net.IP) bool {
 }
 
 // ips returns the addresses of a domain, looked up again when they expired. A failed lookup keeps the addresses
-// of the last good one and is tried again after failRetry.
+// of the last good one for maxStale, and is tried again after failRetry.
 func (r *Resolver) ips(d *domainIPs) []net.IP {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -260,10 +264,13 @@ func (r *Resolver) ips(d *domainIPs) []net.IP {
 	resolved, err := r.lookup(ctx, d.name)
 	if err != nil {
 		d.expires = now.Add(min(failRetry, r.ttl))
+		if now.Sub(d.good) >= maxStale {
+			d.ips = nil
+		}
 		log.Printf("access: lookup of %s failed, %d known address(es) stay allowed: %v", d.name, len(d.ips), err)
 		return d.ips
 	}
-	d.ips = resolved
+	d.ips, d.good = resolved, now
 	d.expires = now.Add(r.ttl)
 	r.domains.Set(d.name, d) // remembered for keepDomain from now on
 	return d.ips

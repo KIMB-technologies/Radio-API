@@ -109,6 +109,22 @@ func TestFailedLookupIsCachedAndKeepsKnownAddresses(t *testing.T) {
 	if calls != 3 {
 		t.Fatalf("lookups after failRetry = %d, want 3", calls)
 	}
+
+	// the address is not kept for ever, and comes back when the lookup works again
+	fail = true
+	c.t = c.t.Add(maxStale - time.Minute)
+	if !f.Allowed(ip) {
+		t.Error("the address was dropped before maxStale")
+	}
+	c.t = c.t.Add(time.Minute)
+	if f.Allowed(ip) {
+		t.Error("the address is still allowed after maxStale")
+	}
+	fail = false
+	c.t = c.t.Add(failRetry)
+	if !f.Allowed(ip) {
+		t.Error("the address is not allowed after a good lookup")
+	}
 }
 
 func TestEmptyListRejected(t *testing.T) {
@@ -224,8 +240,8 @@ func TestFilterKeepsForgottenDomain(t *testing.T) {
 	if _, err := r.Filter("a.example, b.example, c.example"); err != nil {
 		t.Fatal(err)
 	}
-	if n := r.domains.Len(); n != 2 {
-		t.Errorf("domains kept = %d, want 2", n)
+	if _, known := r.domains.Get("home.example"); known {
+		t.Fatal("the Resolver still has the domain")
 	}
 	c.t, fail = c.t.Add(time.Hour), true
 	if !f.Allowed(net.ParseIP("192.0.2.10")) {

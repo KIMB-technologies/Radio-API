@@ -28,11 +28,6 @@ var DefaultURL = "https://all.api.radio-browser.info"
 const (
 	// SearchLimit is the number of stations a list or search returns.
 	SearchLimit = 50
-	// MaxNameLength, MaxDescLength and MaxURLLength are the limits of the item fields,
-	// so that a cached station can be added as a station.
-	MaxNameLength = 200
-	MaxDescLength = 1000
-	MaxURLLength  = 1000
 
 	attempts = 3
 	timeout  = 10 * time.Second
@@ -166,10 +161,11 @@ func Cache(list []Station, now int64) []store.BrowserStation {
 	return out
 }
 
-// CacheStation converts one Radio-Browser station. The description joins language, country, state and tags as the legacy app does.
+// CacheStation converts one Radio-Browser station. Its fields keep the limits of an item, so that it can be added as a
+// station. The description joins language, country, state and tags as the legacy app does.
 func CacheStation(u Station, now int64) (store.BrowserStation, bool) {
 	id := StationID(u.StationUUID)
-	if _, ok := UUID(id); !ok || strings.TrimSpace(u.Name) == "" || !IsHTTPURL(u.URL) || len(u.URL) > MaxURLLength {
+	if _, ok := UUID(id); !ok || strings.TrimSpace(u.Name) == "" || !outbound.IsHTTPURL(u.URL) || len(u.URL) > store.MaxURLLength {
 		return store.BrowserStation{}, false
 	}
 	var parts []string
@@ -179,15 +175,15 @@ func CacheStation(u Station, now int64) (store.BrowserStation, bool) {
 		}
 	}
 	logo := ""
-	if IsHTTPURL(u.Favicon) && len(u.Favicon) <= MaxURLLength {
+	if outbound.IsHTTPURL(u.Favicon) && len(u.Favicon) <= store.MaxURLLength {
 		logo = u.Favicon
 	}
 	return store.BrowserStation{
 		UUID:        id,
-		Name:        Clip(strings.TrimSpace(u.Name), MaxNameLength),
+		Name:        Clip(strings.TrimSpace(u.Name), store.MaxNameLength),
 		URL:         u.URL,
 		Logo:        logo,
-		Description: Clip(strings.Join(parts, ", "), MaxDescLength),
+		Description: Clip(strings.Join(parts, ", "), store.MaxDescLength),
 		FetchedAt:   now,
 	}, true
 }
@@ -197,7 +193,7 @@ func CacheStation(u Station, now int64) (store.BrowserStation, bool) {
 // followed the redirects too, which may end at an address that expires or at https.
 func streamURL(u Station) string {
 	p, err := url.Parse(u.URL)
-	if err == nil && proxy.IsPlaylistPath(p.Path) && IsHTTPURL(u.URLResolved) && len(u.URLResolved) <= MaxURLLength {
+	if err == nil && proxy.IsPlaylistPath(p.Path) && outbound.IsHTTPURL(u.URLResolved) && len(u.URLResolved) <= store.MaxURLLength {
 		return u.URLResolved
 	}
 	return u.URL
@@ -209,10 +205,4 @@ func Clip(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
-}
-
-// IsHTTPURL reports whether raw is an absolute http or https URL.
-func IsHTTPURL(raw string) bool {
-	u, err := url.Parse(raw)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

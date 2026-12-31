@@ -38,7 +38,7 @@ The views of a radio: the menu a radio shows, and the way to reach each part of 
 	- `GET /api/radios/{id}/radio/radio-browser/{by}`: a list by `by`.
 	- `GET /api/radios/{id}/radio/radio-browser/{by}/{term}`: a list by `by` and a term. The term is URL-encoded and is one path segment. Pages are selected with the `offset` query parameter.
 	- Radio-Browser stations link to `/api/radios/{id}/radio/station/{uuid}`.
-- `GET /api/radios/{id}/radio/episodes/{episodeId}`: the full view of an episode. `episodeId` is `<podcastId>X<n>`, e.g. `1001X2`. An own stream ID (1 to 999) is accepted too, see the own-stream bullets below. In the OpenAPI spec it is one string path parameter with the pattern `^([0-9]+X[0-9]+|[1-9][0-9]{0,2})$`, parsed in the handler, because a path segment holds one parameter.
+- `GET /api/radios/{id}/radio/episodes/{episodeId}`: the full view of an episode. `episodeId` is `<podcastId>X<n>`, e.g. `1001X2`. An own stream ID (1 to 999) is accepted too, see the own-stream bullets above. In the OpenAPI spec it is one string path parameter with the pattern `^([0-9]+X[0-9]+|[1-9][0-9]{0,2})$`, parsed in the handler, because a path segment holds one parameter.
 
 ## Previous page (`previous`)
 
@@ -152,4 +152,4 @@ There is no POST. Recent and the unread state change only in these cases:
 - 32 hex digits: Radio-Browser stations
 - `<podcast id>X<nr>`: episodes
 
-Favorites are categories with the favorite flag. They are listed after the root entries, as in the legacy app.
+Favorites are categories with the favorite flag. They are listed before the other root entries.

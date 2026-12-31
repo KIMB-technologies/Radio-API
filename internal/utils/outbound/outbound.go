@@ -83,6 +83,10 @@ var reserved = []netip.Prefix{
 	netip.MustParsePrefix("240.0.0.0/4"),    // reserved, with the broadcast address 255.255.255.255
 	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64: an IPv4 address in IPv6, possibly a local one
 	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 for local use
+	netip.MustParsePrefix("2002::/16"),      // 6to4: an IPv4 address in IPv6, possibly a local one
+	netip.MustParsePrefix("2001::/32"),      // Teredo: the same
+	netip.MustParsePrefix("::/96"),          // IPv4-compatible addresses, no longer used: the same
+	netip.MustParsePrefix("fec0::/10"),      // site-local addresses, no longer used
 }
 
 // isLocal reports whether addr is not a public unicast address.

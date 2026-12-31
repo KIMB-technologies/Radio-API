@@ -96,8 +96,8 @@ func TestRootFollowsTheLegacySortOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fav.Prev.Kind != PlaceRoot || !fav.Entries[0].Favorite {
-		t.Errorf("favorite category prev = %+v, favorite = %v; want the root", fav.Prev, fav.Entries[0].Favorite)
+	if fav.Prev.Kind != PlaceRoot {
+		t.Errorf("favorite category prev = %+v; want the root", fav.Prev)
 	}
 
 	pods, err := f.svc.Section(f.ctx, rd, store.KindPodcast)

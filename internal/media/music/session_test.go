@@ -1,6 +1,7 @@
 package music
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -40,7 +41,7 @@ func TestNewSessionShuffles(t *testing.T) {
 	}
 	s := NewSession(Key{}, KindMP3, files, time.Now(), reverse)
 	if s.files[0].Name != "c.mp3" || s.files[2].Name != "a.mp3" {
-		t.Errorf("order = %v, want c, b, a", s.Files())
+		t.Errorf("order = %v, want c, b, a", s.files)
 	}
 }
 
@@ -60,17 +61,18 @@ func TestNewSessionSkipsOversizedFile(t *testing.T) {
 	files := []File{
 		{Name: "huge.mp3", Size: MaxLength + 1},
 		{Name: "small.mp3", Size: 20},
+		{Name: "endless.mp3", Size: math.MaxInt64}, // must not overflow
 	}
 	s := NewSession(Key{}, KindMP3, files, time.Now(), noShuffle)
-	if len(s.files) != 1 || s.files[0].Name != "small.mp3" {
-		t.Fatalf("files = %+v, want small.mp3", s.Files())
+	if len(s.files) != 1 || s.files[0].Name != "small.mp3" || s.Total() <= 0 {
+		t.Fatalf("files = %+v, total %d; want small.mp3", s.files, s.Total())
 	}
 }
 
 func TestNewSessionEmpty(t *testing.T) {
 	s := NewSession(Key{}, KindMP3, []File{{Name: "a.ogg", Size: 5}}, time.Now(), noShuffle)
-	if s.Total() != 0 || len(s.Files()) != 0 {
-		t.Errorf("empty share: total %d, files %d", s.Total(), len(s.Files()))
+	if s.Total() != 0 || len(s.files) != 0 {
+		t.Errorf("empty share: total %d, files %d", s.Total(), len(s.files))
 	}
 }
 

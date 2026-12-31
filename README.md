@@ -271,11 +271,32 @@ The HTTPS port uses TLS 1.2 or newer with Go's default cipher suites. Old TLS st
 Behind a reverse proxy that does the TLS, leave `LISTEN_ADDR_TLS` at `off` and set `TRUST_X_IP_PROTO = true`, so the links use the scheme of the proxy. The headers are then trusted from every client that reaches the app, so its port must be reachable only through the proxy (for example a Docker port bound to the host's loopback address), and the proxy must set `X-Real-IP` itself, e.g., for NGINX:
 
 ```nginx
+# At most 10 logins and new accounts per minute from one IP address, after a few at once.
+# Requests with an empty key are not counted, so all other paths have no limit.
+map $uri $login_client {
+	default        "";
+	/api/login     $binary_remote_addr;
+	/api/register  $binary_remote_addr;
+}
+limit_req_zone $login_client zone=radio_api_login:10m rate=10r/m;
+
+# HSTS: browsers use the user interface over HTTPS only. The header is sent on HTTPS and with the real
+# name, not to the radios. An empty value sends no header.
+map "$scheme://$host" $radio_api_hsts {
+	default                      "";
+	"https://radio.example.com"  "max-age=31536000";
+}
+
 server {
 	# the real name of the server and the two radio domains
 	server_name radio.example.com .wifiradiofrontier.com .internetradiofrontier.com;
 
+	add_header Strict-Transport-Security $radio_api_hsts always;
+
 	location / {
+		limit_req zone=radio_api_login burst=5 nodelay;
+		limit_req_status 429;
+
 		set $url "${scheme}${request_uri}";
 		if ( $url ~* "^http/app.*$" ){ # user interface shall use HTTPS
 			return 301 https://radio.example.com$request_uri;
@@ -309,6 +330,8 @@ server {
 }
 ```
 
+The two `map` blocks and `limit_req_zone` belong in the `http` block, outside of `server` (a file in `conf.d` or `sites-enabled` is inside of it already). Only turn on HSTS if HTTPS works for the real name: for a year, browsers will not open it over HTTP any more, on any port.
+
 ### Public network
 `ALLOWED_DOMAIN` compares the client's IP address with its list. The entries can be mixed, separated by commas:
 
@@ -323,8 +346,10 @@ A radio identifies itself only by its MAC or RID, so on a server that allows man
 - The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record, or if its address or range is listed. Devices usually have their own, changing IPv6 addresses, so list the prefix of your network (often a `/56` or `/64`) if it is static.
 - If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.
 - After a DynDNS address changes, the new address is refused until the cache expires (`CACHE_EXPIRE`, 20 minutes by default).
+- If a domain cannot be resolved any more, its last addresses stay allowed for 24 hours.
+- For a server with accounts for the public, set `ALLOW_REGISTER=false` and let your own sign-up (with a check of the email address, for example) create the accounts with an admin login of the JSON API (`POST /api/admin/users`). It can also watch the number of radios per user (`GET /api/admin/radios`).
 - The app limits what one user can take: a radio plays at most 3 streams through the server at once (proxied and Nextcloud; one more stops the oldest) and has at most 5000 stations and podcasts (a list on the radio shows only the first 200 entries, so sort more into categories), 200 categories and 10,000 heard episodes (the oldest are dropped), and a user loads at most 5 feeds and logos at once. For a big server, you can compile the app with higher limits, see [`docs/Development.md`](./docs/Development.md#higher-limits-for-big-servers).
-- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` (each login check is a slow password hash, there is protection against too much CPU consumption) and the *Radio-API* paths (an unknown MAC or RID registers a new radio). It also waits for clients that send their request slowly, which NGINX cuts off by default. Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes need a login, and after 10 wrong codes a user has to wait an hour.
+- The app does not limit the number of requests, e.g., against brute-force attacks. With `ALLOWED_DOMAIN = all` on the public internet, limit the requests in the reverse proxy or firewall, mainly for `/api/login` and `/api/register` (see the [NGINX example](#reverse-proxy)) and the *Radio-API* paths (an unknown MAC or RID registers a new radio; one that nobody claims is removed after 3 days). Each login check is a slow password hash. The app runs only a few at once and answers 429 to more, so a flood of logins takes no more than half of the CPUs, but it can keep users from logging in. It also waits for clients that send their request slowly, which NGINX cuts off by default. Login tokens (256 bits) and radio tokens (130 bits) are too long to guess; claim codes need a login, and after 10 wrong codes a user has to wait an hour.
 
 ### Troubleshooting
 - Check the logs in `LOG_FILE` (default `stdout`)

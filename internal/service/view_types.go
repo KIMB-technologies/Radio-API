@@ -2,7 +2,6 @@ package service
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/utils/natural"
@@ -67,10 +66,6 @@ type Entry struct {
 	Stream Link
 	Unread bool // episode: not finished yet
 	Last   bool // directory: the last entry of its list ("next page")
-	// Favorite is set for entries of a favorite category, which sort first.
-	Favorite bool
-	// Order sorts the entries of one kind; empty sorts them by name.
-	Order string
 	// Key is the sort key of the entry, see sortKey.
 	Key string
 }
@@ -117,14 +112,15 @@ func sortOr(value, name string) string {
 	return value
 }
 
-// dirEntry returns a link to another page. A last directory ("next page") sorts after the others.
+// dirEntry returns a link to another page. order sorts the entries of one kind, an empty one by name; those of a
+// favorite category (fav) come first. This is so for all entries. A last directory ("next page") sorts after the others.
 func dirEntry(name string, place Place, last bool, order string, fav bool) Entry {
 	prefix := "dir"
 	if last {
 		prefix = "zdir"
 	}
 	return Entry{
-		Kind: EntryDir, Name: name, Place: place, Last: last, Order: order, Favorite: fav,
+		Kind: EntryDir, Name: name, Place: place, Last: last,
 		Key: sortKey(prefix, sortOr(order, name), fav),
 	}
 }
@@ -132,7 +128,7 @@ func dirEntry(name string, place Place, last bool, order string, fav bool) Entry
 // stationEntry returns a station that plays through stream.
 func stationEntry(name string, place Place, stream Link, order string, fav bool) Entry {
 	return Entry{
-		Kind: EntryStation, Name: name, Place: place, Stream: stream, Order: order, Favorite: fav,
+		Kind: EntryStation, Name: name, Place: place, Stream: stream,
 		Key: sortKey("ra", sortOr(order, name), fav),
 	}
 }
@@ -140,7 +136,7 @@ func stationEntry(name string, place Place, stream Link, order string, fav bool)
 // podcastEntry returns a podcast that opens its episodes.
 func podcastEntry(name string, place Place, order string, fav bool) Entry {
 	return Entry{
-		Kind: EntryPodcast, Name: name, Place: place, Order: order, Favorite: fav,
+		Kind: EntryPodcast, Name: name, Place: place,
 		Key: sortKey("pod", sortOr(order, name), fav),
 	}
 }
@@ -165,9 +161,7 @@ func (l *Listing) add(e Entry) {
 
 // sortEntries sorts the entries naturally by their keys.
 func sortEntries(es []Entry) {
-	sort.SliceStable(es, func(i, j int) bool {
-		return natural.Less(es[i].Key, es[j].Key)
-	})
+	natural.SortBy(es, func(e Entry) string { return e.Key })
 }
 
 // num returns the decimal form of n.

@@ -194,8 +194,9 @@ func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 }
 
 // releaseRadio is the part of an unclaim that does not touch the user: it removes the merge of the radio and
-// the merges of other radios into it, and renews its utility token. A merge only joins radios of one user, so
-// after a change of the user no radio of the old user may show its content, and it shows no content of them.
+// the merges of other radios into it, and renews its utility token. After a change of the user no radio of the old
+// user may show its content, and it shows no content of them. Only an admin can merge radios of different users, and
+// does so again if that is wanted.
 // The allowed networks are those of the old user. They are removed too, since a radio in another network could not
 // show its GUI code to the next user.
 func releaseRadio(ctx context.Context, ex execer, id int) error {

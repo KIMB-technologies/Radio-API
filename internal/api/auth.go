@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -96,16 +95,6 @@ func clearTokenCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
-// dummyHash is checked for unknown usernames, so that a failed login takes as long as for a known one.
-// It is made on first use, as hashing takes a moment.
-var dummyHash = sync.OnceValue(func() string {
-	h, err := auth.HashPassword("radio-api dummy password")
-	if err != nil {
-		return ""
-	}
-	return h
-})
-
 // maxLongLifetime is the longest lifetime that the expire parameter of a login may ask for: a year. A token that
 // lives longer is a password that never expires, so it is not offered.
 const maxLongLifetime = 365 * 24 * time.Hour
@@ -142,7 +131,10 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, params LoginParam
 	user, err := s.store.GetUserByName(r.Context(), body.Username)
 	if errors.Is(err, store.ErrNotFound) {
 		// hash anyway, so the response time does not reveal which usernames exist
-		auth.VerifyPassword(body.Password, dummyHash())
+		if _, err := auth.VerifyPassword(body.Password, auth.DummyHash()); err != nil {
+			writeStoreError(w, err)
+			return
+		}
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
@@ -150,7 +142,10 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, params LoginParam
 		writeStoreError(w, err)
 		return
 	}
-	if !auth.VerifyPassword(body.Password, user.PasswordHash) {
+	if ok, err := auth.VerifyPassword(body.Password, user.PasswordHash); err != nil {
+		writeStoreError(w, err)
+		return
+	} else if !ok {
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
@@ -232,7 +227,10 @@ func (s *Server) ChangeOwnPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !auth.VerifyPassword(body.CurrentPassword, user.PasswordHash) {
+	if ok, err := auth.VerifyPassword(body.CurrentPassword, user.PasswordHash); err != nil {
+		writeStoreError(w, err)
+		return
+	} else if !ok {
 		writeError(w, http.StatusForbidden, "the current password is wrong")
 		return
 	}

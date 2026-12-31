@@ -48,7 +48,7 @@ func checkText(field, value string, max int, required bool) error {
 // checkCategoryName trims the name and checks it.
 func checkCategoryName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if err := checkText("name", name, maxNameLength, true); err != nil {
+	if err := checkText("name", name, MaxNameLength, true); err != nil {
 		return "", err
 	}
 	return name, nil

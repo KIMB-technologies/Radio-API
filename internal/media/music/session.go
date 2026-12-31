@@ -117,7 +117,7 @@ func (f *failures) clear(i int) {
 // NewSession lays out the files of kind kind into a new session. Files of another kind, without a
 // size, or with a name that is not MP3 or AAC are left out. shuffle orders the files, as rand.Shuffle
 // does. The order is repeated until the stream is as long as MaxLength allows, so the stream does
-// not end after one pass. Files past MaxLength are left out.
+// not end after one pass. A file that would go past MaxLength is left out.
 func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n int, swap func(i, j int))) *Session {
 	var usable []File
 	for _, f := range files {
@@ -134,7 +134,7 @@ func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n 
 	s := &Session{ID: newID(), Key: key, Kind: kind, Created: now, starts: []int64{0},
 		failures: &failures{now: time.Now, list: map[int]failure{}}}
 	for _, f := range usable {
-		if s.cycle+f.Size > MaxLength {
+		if f.Size > MaxLength-s.cycle { // not cycle+Size, which can overflow: a share can claim any size
 			continue
 		}
 		s.files = append(s.files, f)
@@ -150,11 +150,6 @@ func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n 
 // Total is the length of the stream in bytes. It is 0 if the share has no playable file.
 func (s *Session) Total() int64 {
 	return s.total
-}
-
-// Files returns the files of one pass, in the order they are played.
-func (s *Session) Files() []File {
-	return append([]File(nil), s.files...)
 }
 
 // locate returns the index of the file that holds the byte off of the stream, and the offset of that

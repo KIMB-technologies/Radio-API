@@ -98,6 +98,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/login:
     post:
@@ -134,6 +136,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/logout:
     post:
@@ -197,6 +201,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/me/ip:
     get:
@@ -394,6 +400,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/admin/users/{id}:
     put:
@@ -429,6 +437,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: adminDeleteUser
       tags:
@@ -1519,6 +1529,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '416':
+          description: The Range is past the end of the audio; Content-Range has its length, if the source gave it
         '502':
           $ref: '#/components/responses/BadGateway'
 
@@ -1812,7 +1824,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     TooManyRequests:
-      description: Too many wrong codes, try again later
+      description: Too many wrong codes, or too many passwords checked at the same time (with Retry-After); try again later
       content:
         application/json:
           schema:
@@ -2097,11 +2109,11 @@ components:
         logo:
           type: string
           description: http or https URL, optional; the logo of a station, or of a podcast whose feed has none
-          maxLength: 1000
+          maxLength: 2000
         url:
           type: string
           description: http or https URL of the stream, the feed or the Nextcloud share
-          maxLength: 1000
+          maxLength: 2000
         type:
           $ref: '#/components/schemas/ItemType'
         final_url:

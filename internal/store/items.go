@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"net/url"
 	"strings"
 
 	"kimb-technologies.eu/radio-api/internal/utils/limit"
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 const (
@@ -15,9 +15,10 @@ const (
 	KindStation = "station"
 	KindPodcast = "podcast"
 
-	maxNameLength = 200
-	maxDescLength = 1000
-	maxURLLength  = 2000
+	// MaxNameLength, MaxDescLength and MaxURLLength are the most characters of the fields of an item.
+	MaxNameLength = 200
+	MaxDescLength = 1000
+	MaxURLLength  = 2000
 )
 
 // MaxItems is how many stations and podcasts a radio can have together. A radio that has more already keeps
@@ -48,11 +49,10 @@ func checkURL(field, value string, required bool) error {
 		}
 		return nil
 	}
-	if len(value) > maxURLLength {
-		return invalidf("%s is longer than %d characters", field, maxURLLength)
+	if len(value) > MaxURLLength {
+		return invalidf("%s is longer than %d characters", field, MaxURLLength)
 	}
-	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if !outbound.IsHTTPURL(value) {
 		return invalidf("%s must be an http or https URL", field)
 	}
 	return nil
@@ -81,10 +81,10 @@ func validateItem(in *ItemInput) error {
 		return invalidf("kind must be station or podcast")
 	}
 
-	if err := checkText("name", in.Name, maxNameLength, true); err != nil {
+	if err := checkText("name", in.Name, MaxNameLength, true); err != nil {
 		return err
 	}
-	if err := checkText("description", in.Description, maxDescLength, false); err != nil {
+	if err := checkText("description", in.Description, MaxDescLength, false); err != nil {
 		return err
 	}
 	if err := checkURL("logo", in.Logo, false); err != nil {
@@ -101,7 +101,21 @@ func scanItem(r *sql.Rows) (Item, error) {
 	return it, err
 }
 
-const itemColumns = `SELECT id, radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id FROM items`
+const (
+	itemFields  = `id, radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id`
+	itemColumns = `SELECT ` + itemFields + ` FROM items`
+)
+
+// insertItem adds a valid item to a radio and returns its ID. A nil id gives it the next free one.
+func insertItem(ctx context.Context, ex execer, id *int, radioID int, in ItemInput) (int, error) {
+	res, err := ex.ExecContext(ctx, `INSERT INTO items (`+itemFields+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, radioID, in.Kind, in.Name, in.Description, in.Logo, in.URL, in.Type, in.FinalURL, in.Proxy, in.CategoryID)
+	if err != nil {
+		return 0, err
+	}
+	newID, err := res.LastInsertId()
+	return int(newID), err
+}
 
 // queryItem returns the single item matching the query, or ErrNotFound.
 func queryItem(ctx context.Context, q dbtx, query string, args ...any) (Item, error) {
@@ -158,21 +172,14 @@ func (s *Store) CreateItem(ctx context.Context, radioID int, in ItemInput) (Item
 	if n >= MaxItems {
 		return Item{}, errItemLimit
 	}
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO items (radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		radioID, in.Kind, in.Name, in.Description, in.Logo, in.URL, in.Type, in.FinalURL, in.Proxy, in.CategoryID)
-	if err != nil {
-		return Item{}, err
-	}
-	id, err := res.LastInsertId()
+	id, err := insertItem(ctx, tx, nil, radioID, in)
 	if err != nil {
 		return Item{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Item{}, err
 	}
-	return s.GetItem(ctx, radioID, int(id))
+	return s.GetItem(ctx, radioID, id)
 }
 
 // UpdateItem replaces the fields of an item of a radio. The kind cannot be changed.

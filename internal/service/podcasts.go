@@ -27,7 +27,6 @@ func (p Podcast) Logo() string {
 // Playing is an episode that is started.
 type Playing struct {
 	Podcast Podcast
-	Number  int // 1-based episode number, as the radios and the JSON API number them
 	Episode podcast.Episode
 }
 
@@ -37,19 +36,6 @@ func episodeAt(feed podcast.Feed, n int) (podcast.Episode, bool) {
 		return podcast.Episode{}, false
 	}
 	return feed.Episodes[n-1], true
-}
-
-// Podcast returns the podcast with id of the content radio of rd, with its feed loaded, as the episode
-// list of the radio shows it: a started episode of this podcast is reverted to unread (see
-// service.Tracker.Listed). A station is ErrInvalid; a feed that cannot be loaded is ErrUpstream.
-func (s *Service) Podcast(ctx context.Context, rd store.Radio, id int) (Podcast, error) {
-	ctx = forRadio(ctx, rd)
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return Podcast{}, err
-	}
-	s.tracker.Listed(ctx, key, id)
-	return s.podcast(ctx, key, id)
 }
 
 // podcast loads the podcast with id of the state radio key, without touching the listening state.
@@ -70,15 +56,6 @@ func (s *Service) podcast(ctx context.Context, key, id int) (Podcast, error) {
 		return Podcast{}, fail(ErrUpstream, "podcast could not be loaded", err)
 	}
 	return Podcast{Item: it, Feed: feed}, nil
-}
-
-// Finished returns the episode URLs the content radio of rd has finished.
-func (s *Service) Finished(ctx context.Context, rd store.Radio) (map[string]bool, error) {
-	key, err := s.contentKey(ctx, rd)
-	if err != nil {
-		return nil, err
-	}
-	return s.store.FinishedURLs(ctx, key)
 }
 
 // PlayEpisode starts the episode n of the podcast id of rd and returns it. The episode becomes
@@ -104,7 +81,6 @@ func (s *Service) PlayEpisode(ctx context.Context, rd store.Radio, id, n int) (P
 	}
 	return Playing{
 		Podcast: p,
-		Number:  n,
 		Episode: ep,
 	}, nil
 }

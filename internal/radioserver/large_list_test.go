@@ -12,10 +12,10 @@ import (
 	"kimb-technologies.eu/radio-api/internal/store"
 )
 
-// The radios crash on long lists, so no list has more than radioapi.MaxItems entries, however many items the
+// The radios crash on long lists, so no list has more than radioapi.MaxDisplayItems entries, however many items the
 // radio has. Items above it are reached through categories, whose lists are limited on their own.
 func TestLongListsAreCut(t *testing.T) {
-	const perList = radioapi.MaxItems + 5
+	const perList = radioapi.MaxDisplayItems + 5
 	f := newFixture(t)
 	ctx := context.Background()
 	rid := testRID
@@ -71,7 +71,7 @@ func TestLongListsAreCut(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			want := min(size, radioapi.MaxItems)
+			want := min(size, radioapi.MaxDisplayItems)
 			if n := c.count(fmt.Sprintf("%s/category/%d", c.prefix, cat.ID)); n != want {
 				t.Errorf("%s: category of %d stations lists %d, want %d", c.prefix, size, n, want)
 			}
@@ -86,8 +86,8 @@ func TestLongListsAreCut(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if n := c.count(c.prefix + "/stations"); n != radioapi.MaxItems {
-			t.Errorf("%s: long section lists %d entries, want %d", c.prefix, n, radioapi.MaxItems)
+		if n := c.count(c.prefix + "/stations"); n != radioapi.MaxDisplayItems {
+			t.Errorf("%s: long section lists %d entries, want %d", c.prefix, n, radioapi.MaxDisplayItems)
 		}
 	}
 }

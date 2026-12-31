@@ -231,12 +231,12 @@ func TestNextcloudNewLinkStartsANewSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Session == old.Session || !strings.HasPrefix(plan.Session.Files()[0].URL, share.URL) {
-		t.Errorf("the session still plays %s", plan.Session.Files()[0].URL)
+	if plan.Session == old.Session || !strings.HasPrefix(plan.Session.Key.Share, share.URL) {
+		t.Errorf("the session still plays %s", plan.Session.Key.Share)
 	}
 	// the restart marker of the old share does not bring it back
 	plan, err = f.svc.NextcloudStream(f.ctx, f.rd, f.id, NextcloudRequest{Last: -1}, old.Session.ID)
-	if err != nil || !strings.HasPrefix(plan.Session.Files()[0].URL, share.URL) {
+	if err != nil || !strings.HasPrefix(plan.Session.Key.Share, share.URL) {
 		t.Errorf("restart with the old marker: %v, %v", plan.Session, err)
 	}
 }

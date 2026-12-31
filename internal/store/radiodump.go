@@ -467,20 +467,13 @@ func addContent(ctx context.Context, tx *sql.Tx, radioID int, c radioContent) (I
 		if count >= MaxItems {
 			return 0, false, errItemLimit
 		}
-		r, err := tx.ExecContext(ctx,
-			`INSERT INTO items (radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			radioID, in.Kind, in.Name, in.Description, in.Logo, in.URL, in.Type, in.FinalURL, in.Proxy, in.CategoryID)
+		newID, err := insertItem(ctx, tx, nil, radioID, in)
 		if err != nil {
 			return 0, false, err
 		}
-		newID, err := r.LastInsertId()
-		if err != nil {
-			return 0, false, err
-		}
-		itemByKey[key] = int(newID)
+		itemByKey[key] = newID
 		count++
-		return int(newID), true, nil
+		return newID, true, nil
 	}
 	itemByRef := map[int]int{}
 	for _, it := range c.items {

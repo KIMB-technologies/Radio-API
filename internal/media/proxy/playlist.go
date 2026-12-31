@@ -30,10 +30,15 @@ const (
 	maxPlaylistFetches = 8
 	// playlistTimeout is how long reading one playlist may take, after its headers.
 	playlistTimeout = 10 * time.Second
+	// maxAddress is the longest address that is taken from a playlist, and the longest one a playlist may have.
+	maxAddress = 8 << 10
 )
 
 // errPlaylist means that a playlist has no address that could be tried.
 var errPlaylist = errors.New("the playlist has no address of a stream")
+
+// errLongAddress means that an address is longer than maxAddress.
+var errLongAddress = errors.New("the address is too long")
 
 // playlistTypes are the types of M3U and PLS playlists.
 var playlistTypes = map[string]bool{
@@ -108,6 +113,10 @@ func (o *opener) open(ctx context.Context, rawURL string, depth int) (*http.Resp
 		return resp, nil
 	}
 
+	if len(resp.Request.URL.String()) > maxAddress { // a redirect may lead to any length
+		resp.Body.Close()
+		return nil, errLongAddress
+	}
 	text, err := readPlaylist(resp, maxPlaylist)
 	if err != nil {
 		resp.Body.Close()
@@ -141,14 +150,28 @@ func (o *opener) open(ctx context.Context, rawURL string, depth int) (*http.Resp
 	}
 
 	err = errPlaylist
+	var pastEnd *http.Response // an address that is shorter than the Range: maybe the audio, maybe a page
 	for _, next := range playlistURLs(text, resp.Request.URL) {
 		var audio *http.Response
 		if audio, err = o.open(ctx, next, depth+1); err == nil {
-			return audio, nil
+			if audio.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+				if pastEnd != nil {
+					pastEnd.Body.Close()
+				}
+				return audio, nil
+			}
+			if pastEnd == nil {
+				pastEnd = audio
+			} else {
+				audio.Body.Close()
+			}
 		}
 		if ctx.Err() != nil || o.fetches >= maxPlaylistFetches {
 			break
 		}
+	}
+	if pastEnd != nil {
+		return pastEnd, nil
 	}
 	return nil, err
 }
@@ -178,15 +201,28 @@ func readPlaylist(resp *http.Response, limit int64) ([]byte, error) {
 	return text, err
 }
 
-// playlistURLs returns the http and https addresses of an M3U or PLS playlist, in its order. An address may be
-// relative to base, the address of the playlist.
+// resolve returns the full address of line, an address in a playlist that may be relative to base, the address of
+// the playlist.
+func resolve(base *url.URL, line string) (string, error) {
+	if len(line) > maxAddress {
+		return "", errLongAddress
+	}
+	u, err := base.Parse(line)
+	if err != nil {
+		return "", err
+	}
+	return u.String(), nil
+}
+
+// playlistURLs returns the first http and https addresses of an M3U or PLS playlist, in its order, as many as can be
+// tried (maxPlaylistFetches). An address may be relative to base, the address of the playlist.
 func playlistURLs(text []byte, base *url.URL) []string {
 	text = bytes.TrimPrefix(text, []byte("\xef\xbb\xbf")) // the byte order mark
 	pls := false
 	var out []string
 	lines := bufio.NewScanner(bytes.NewReader(text))
 	lines.Buffer(nil, maxPlaylist+1)
-	for lines.Scan() {
+	for len(out) < maxPlaylistFetches && lines.Scan() {
 		line := strings.TrimSpace(lines.Text())
 		if strings.EqualFold(line, "[playlist]") {
 			pls = true
@@ -202,11 +238,9 @@ func playlistURLs(text []byte, base *url.URL) []string {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		u, err := base.Parse(line)
-		if err != nil || !outbound.IsHTTPURL(u.String()) {
-			continue
+		if address, err := resolve(base, line); err == nil && outbound.IsHTTPURL(address) {
+			out = append(out, address)
 		}
-		out = append(out, u.String())
 	}
 	return out
 }

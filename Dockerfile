@@ -30,7 +30,7 @@ EXPOSE 80 443
 #	the DNS server for the radios (full build only), off until LISTEN_ADDR_DNS is set
 EXPOSE 53/udp 53/tcp
 
-# ALLOWED_DOMAIN: we do not set ot, users need to decide that!
+# ALLOWED_DOMAIN: we do not set it, users need to decide that!
 #	Docker user normally use a different container update mechanisms
 ENV UPDATE_CHECK=false 
 #	use absolute paths

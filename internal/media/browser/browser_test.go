@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"kimb-technologies.eu/radio-api/internal/store"
 )
 
 // TestStationsOfPlaylists: the address Radio-Browser found in a playlist is used, and only for a playlist.
@@ -16,7 +18,7 @@ func TestStationsOfPlaylists(t *testing.T) {
 		{"pls", "https://example.com/a.pls", "http://example.com/a.mp3", "http://example.com/a.mp3"},
 		{"not resolved", "https://example.com/a.m3u", "", "https://example.com/a.m3u"},
 		{"resolved to another scheme", "https://example.com/a.m3u", "icy://example.com/a", "https://example.com/a.m3u"},
-		{"resolved is too long", "https://example.com/a.m3u", "https://example.com/" + strings.Repeat("a", MaxURLLength), "https://example.com/a.m3u"},
+		{"resolved is too long", "https://example.com/a.m3u", "https://example.com/" + strings.Repeat("a", store.MaxURLLength), "https://example.com/a.m3u"},
 		{"audio", "http://example.com/a.mp3", "https://cdn.example.com/a.mp3?token=1", "http://example.com/a.mp3"},
 		{"hls", "https://example.com/a.m3u8", "https://example.com/b.m3u8", "https://example.com/a.m3u8"},
 	}

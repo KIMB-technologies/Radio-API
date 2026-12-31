@@ -16,18 +16,15 @@ var radioKeys = map[string]string{
 	"Play Episode":                    "radio.play_episode",
 	"Play Stream":                     "radio.play_stream",
 	"Error":                           "radio.error",
-	"Episodes":                        "radio.episodes",
 	"List":                            "radio.list",
 	"Categories":                      "radio.categories",
 	"Countries":                       "radio.countries",
 	"All States":                      "radio.all_states",
 	"Languages":                       "radio.languages",
-	"My Last":                         "radio.my_last",
 	"Tags":                            "radio.tags",
 	"Top Click":                       "radio.top_click",
 	"Top Vote":                        "radio.top_vote",
 	"Next Page":                       "radio.next_page",
-	"You do not have last stations.":  "radio.no_last_stations",
 	"You do not have recent streams.": "radio.no_recent",
 }
 

@@ -243,13 +243,13 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	p, err := f.svc.Podcast(f.ctx, rd, show.ID)
+	p, err := f.svc.podcast(f.ctx, rd.ID, show.ID)
 	if err != nil || len(p.Feed.Episodes) != 2 {
 		t.Fatalf("podcast = %+v, %v; want two episodes", p.Feed, err)
 	}
 
 	first, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 1)
-	if err != nil || first.Episode.URL != p.Feed.Episodes[0].URL || first.Number != 1 {
+	if err != nil || first.Episode.URL != p.Feed.Episodes[0].URL {
 		t.Fatalf("play episode 1 = %+v, %v", first, err)
 	}
 	// the podcast is the last stream of the radio
@@ -260,7 +260,7 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 2); err != nil {
 		t.Fatal(err)
 	}
-	finished, err := f.svc.Finished(f.ctx, rd)
+	finished, err := f.st.FinishedURLs(f.ctx, rd.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	if err := f.svc.SetFinished(f.ctx, rd, show.ID, 1, true); err != nil {
 		t.Fatal(err)
 	}
-	finished, _ = f.svc.Finished(f.ctx, rd)
+	finished, _ = f.st.FinishedURLs(f.ctx, rd.ID)
 	if finished[p.Feed.Episodes[1].URL] || !finished[p.Feed.Episodes[0].URL] {
 		t.Errorf("after set false and set true, finished = %v", finished)
 	}
@@ -282,7 +282,7 @@ func TestPodcastEpisodesStateAndErrors(t *testing.T) {
 	if _, err := f.svc.PlayEpisode(f.ctx, rd, show.ID, 9); !errors.Is(err, ErrNotFound) {
 		t.Errorf("episode 9: err = %v, want ErrNotFound", err)
 	}
-	if _, err := f.svc.Podcast(f.ctx, rd, 999999); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.PodcastView(f.ctx, rd, 999999); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown podcast: err = %v, want ErrNotFound", err)
 	}
 }
@@ -296,7 +296,7 @@ func TestPodcastSourceFailureIsUpstream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Podcast(f.ctx, rd, broken.ID); !errors.Is(err, ErrUpstream) {
+	if _, err := f.svc.PodcastView(f.ctx, rd, broken.ID); !errors.Is(err, ErrUpstream) {
 		t.Fatalf("unreachable feed: err = %v, want ErrUpstream", err)
 	}
 }

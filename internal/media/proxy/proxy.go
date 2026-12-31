@@ -60,13 +60,17 @@ func isMedia(contentType string) bool {
 }
 
 // checkMedia reports whether resp is an answer to pass on: one with a good status and a media type (see isMedia).
-// An answer without a type gets application/octet-stream.
+// An answer without a type gets application/octet-stream. A 416 to a Range is passed on too, since it tells the
+// radio the length of the audio; its body is not (see Stream).
 func checkMedia(resp *http.Response) error {
 	switch resp.StatusCode {
 	case http.StatusNotModified:
 		return nil
 	case http.StatusOK, http.StatusPartialContent:
 	default:
+		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && resp.Request.Header.Get("Range") != "" {
+			return nil
+		}
 		return fmt.Errorf("upstream answered %s", resp.Status)
 	}
 	switch ct := resp.Header.Get("Content-Type"); {
@@ -100,6 +104,14 @@ func Stream(w http.ResponseWriter, r *http.Request, client *http.Client, rawURL 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+		// the type and the length are those of an error page, which is not sent
+		if v := resp.Header.Get("Content-Range"); v != "" {
+			w.Header().Set("Content-Range", v)
+		}
+		w.WriteHeader(resp.StatusCode)
+		return nil
+	}
 	for _, name := range forwardedResponseHeaders {
 		if v := resp.Header.Get(name); v != "" {
 			w.Header().Set(name, v)
@@ -123,15 +135,9 @@ func CopyStream(ctx context.Context, dst io.Writer, src io.Reader) error {
 	return copyRateLimited(ctx, dst, src, maxStreamBytesPerSec, streamBurstBytes)
 }
 
-// copyRateLimited copies src to dst using a token bucket capped at bytesPerSec with an initial burst.
+// copyRateLimited copies src to dst using a token bucket capped at bytesPerSec with an initial burst. Both are
+// above zero.
 func copyRateLimited(ctx context.Context, dst io.Writer, src io.Reader, bytesPerSec, burst int64) error {
-	if bytesPerSec <= 0 {
-		_, err := io.Copy(dst, src)
-		return err
-	}
-	if burst < 1 {
-		burst = 1
-	}
 	buf := make([]byte, 32<<10)
 	tokens := burst
 	last := time.Now()

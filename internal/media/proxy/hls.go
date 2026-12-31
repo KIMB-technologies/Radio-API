@@ -26,11 +26,15 @@ import (
 const (
 	// maxHLSPlaylist is how much of a playlist of HLS is read. One of a long recording lists thousands of segments.
 	maxHLSPlaylist = 2 << 20
+	// maxHLSSegments is how many segments a playlist may have: a recording of a day has 14,400 of six seconds.
+	maxHLSSegments = 50_000
 	// hlsLiveSegments is how many segments before the end of its playlist a live stream starts. The specification
 	// asks for a distance of three.
 	hlsLiveSegments = 3
 	// hlsMaxRate is the bandwidth (in bit/s) up to which the best variant of a stream is taken.
 	hlsMaxRate = 400_000
+	// maxHLSVariants is how many variants are looked at, the best first. A stream has a few.
+	maxHLSVariants = 100
 	// maxHLSFailures is how many segments may fail one after another before the stream ends.
 	maxHLSFailures = 5
 	// hlsSegmentTimeout is how long loading one segment may take, and hlsRetry the pause before the second try.
@@ -53,7 +57,10 @@ func isHLS(text []byte) bool {
 
 // hlsSegment is one segment of a playlist.
 type hlsSegment struct {
-	url    string
+	// line is the address as the playlist has it, which may be relative to base. It is resolved when the segment is
+	// loaded: a small playlist can name very many segments, and a long base in each of them would take all memory.
+	line   string
+	base   *url.URL
 	number int64
 	// cut is set if the audio does not go on from the segment before.
 	cut bool
@@ -66,6 +73,11 @@ type hlsPlaylist struct {
 	segments []hlsSegment
 	target   time.Duration // the longest duration of a segment
 	ended    bool          // no segments will be added
+}
+
+// address returns the full address of the segment.
+func (s hlsSegment) address() (string, error) {
+	return resolve(s.base, s.line)
 }
 
 // parseHLS reads the playlist text, whose addresses may be relative to base. It returns errHLSFormat if its
@@ -101,12 +113,10 @@ func parseHLS(text []byte, base *url.URL) (hlsPlaylist, error) {
 		if strings.HasPrefix(line, "#") {
 			continue
 		}
-		u, err := base.Parse(line)
-		if err != nil {
-			next.gap = true
-		} else {
-			next.url = u.String()
+		if len(p.segments) == maxHLSSegments {
+			return p, fmt.Errorf("the playlist has more than %d segments", maxHLSSegments)
 		}
+		next.line, next.base = line, base
 		p.segments = append(p.segments, next)
 		next = hlsSegment{number: next.number + 1}
 	}
@@ -148,14 +158,15 @@ func hlsAttributes(text string) map[string]string {
 
 // hlsVariant is one of the forms in which a stream is offered.
 type hlsVariant struct {
-	url   string
+	line  string // the address as the playlist has it
 	rate  int
 	video bool
 }
 
 // hlsVariants returns the addresses of the variants in the playlist text, the best one for a radio first: audio
 // only, with the highest rate up to hlsMaxRate. One with video comes last, the smallest first, since the video is
-// loaded for nothing. It returns nil if text is a playlist of segments.
+// loaded for nothing. It returns no more than can be tried (maxPlaylistFetches), and nil if text is a playlist of
+// segments.
 func hlsVariants(text []byte, base *url.URL) (variants []string, isMaster bool) {
 	groups := map[string]string{} // the address of an audio track that is apart from the video
 	for line := range hlsLines(text) {
@@ -178,16 +189,15 @@ func hlsVariants(text []byte, base *url.URL) (variants []string, isMaster bool) 
 		if strings.HasPrefix(line, "#") || info == nil {
 			continue
 		}
-		v := hlsVariant{url: line}
+		v := hlsVariant{line: line}
 		v.rate, _ = strconv.Atoi(info["BANDWIDTH"])
 		audio, video := hlsCodecs(info["CODECS"])
 		v.video = video || info["RESOLUTION"] != ""
 		if track := groups[info["AUDIO"]]; track != "" {
-			v.url, v.video = track, false
+			v.line, v.video = track, false
 		}
 		info = nil
-		if u, err := base.Parse(v.url); err == nil && audio {
-			v.url = u.String()
+		if audio {
 			found = append(found, v)
 		}
 	}
@@ -203,9 +213,12 @@ func hlsVariants(text []byte, base *url.URL) (variants []string, isMaster bool) 
 		}
 		return a.rate - b.rate
 	})
-	for _, v := range found {
-		if !slices.Contains(variants, v.url) {
-			variants = append(variants, v.url)
+	for _, v := range found[:min(len(found), maxHLSVariants)] {
+		if len(variants) == maxPlaylistFetches {
+			break
+		}
+		if address, err := resolve(base, v.line); err == nil && !slices.Contains(variants, address) {
+			variants = append(variants, address)
 		}
 	}
 	return variants, isMaster
@@ -284,6 +297,9 @@ func fetchHLS(fetch func() (*http.Response, error)) (text []byte, base *url.URL,
 	if resp.StatusCode != http.StatusOK {
 		return nil, nil, fmt.Errorf("playlist answered %s", resp.Status)
 	}
+	if len(resp.Request.URL.String()) > maxAddress {
+		return nil, nil, errLongAddress
+	}
 	text, err = readPlaylist(resp, maxHLSPlaylist)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read playlist: %w", err)
@@ -342,13 +358,15 @@ func (b *hlsBody) fill() error {
 		for len(b.queue) > 0 {
 			seg := b.queue[0]
 			b.queue = b.queue[1:]
+			address, err := seg.address()
+			seg.gap = seg.gap || err != nil
 			if seg.cut || seg.gap {
 				b.rest = nil
 			}
 			if seg.gap {
 				continue
 			}
-			err := b.load(seg)
+			err = b.load(address)
 			if err == nil {
 				b.failures = 0
 				return nil
@@ -371,14 +389,14 @@ func (b *hlsBody) fill() error {
 	}
 }
 
-// load reads the audio of seg. A segment that cannot be loaded is tried a second time.
-func (b *hlsBody) load(seg hlsSegment) error {
-	data, kind, err := b.fetchSegment(seg.url)
+// load reads the audio of the segment at address. A segment that cannot be loaded is tried a second time.
+func (b *hlsBody) load(address string) error {
+	data, kind, err := b.fetchSegment(address)
 	if err != nil && !errors.Is(err, errHLSFormat) {
 		if err := b.wait(hlsRetry); err != nil {
 			return err
 		}
-		data, kind, err = b.fetchSegment(seg.url)
+		data, kind, err = b.fetchSegment(address)
 	}
 	if err != nil {
 		return fmt.Errorf("segment: %w", err)

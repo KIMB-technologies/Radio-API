@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"gopkg.in/ini.v1"
+
+	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
 
 // Config holds the app settings. Environment variables override INI values.
@@ -186,8 +187,7 @@ func streamJSON(value string) (string, error) {
 	if value == StreamJSONOff {
 		return StreamJSONOff, nil
 	}
-	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if !outbound.IsHTTPURL(value) {
 		return "", fmt.Errorf("STREAM_JSON: %q is not off or an http(s) URL", value)
 	}
 	return value, nil

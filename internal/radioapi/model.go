@@ -1,15 +1,14 @@
 package radioapi
 
 import (
-	"sort"
 	"strconv"
 
 	"kimb-technologies.eu/radio-api/internal/service"
 	"kimb-technologies.eu/radio-api/internal/utils/natural"
 )
 
-// MaxItems is the most entries of one page. More entries make the radio crash.
-const MaxItems = 200
+// MaxDisplayItems is the most entries of one page. More entries make the radio crash.
+const MaxDisplayItems = 200
 
 // Kind is the kind of an Entry.
 type Kind int
@@ -91,17 +90,10 @@ func (p *Page) addDir(name, url string) {
 	p.add(Entry{Kind: KindDir, Name: name, URL: url, Key: "dir==" + name})
 }
 
-// sortEntries sorts the entries naturally by their keys, as the legacy app does.
-func sortEntries(es []Entry) {
-	sort.SliceStable(es, func(i, j int) bool {
-		return natural.Less(es[i].Key, es[j].Key)
-	})
-}
-
-// finish sorts the entries naturally by their keys and cuts the page to MaxItems.
+// finish sorts the entries naturally by their keys, as the legacy app does, and cuts the page to MaxDisplayItems.
 func (p *Page) finish() {
-	sortEntries(p.Entries)
-	if len(p.Entries) > MaxItems {
-		p.Entries = p.Entries[:MaxItems]
+	natural.SortBy(p.Entries, func(e Entry) string { return e.Key })
+	if len(p.Entries) > MaxDisplayItems {
+		p.Entries = p.Entries[:MaxDisplayItems]
 	}
 }

@@ -395,8 +395,9 @@ func testStreamLimit(t *testing.T, reads bool) {
 		play()
 	}
 	ended := make(chan error, 1) // how the oldest stream ends for its client
+	oldest := bodies[0]          // play changes bodies while this one is read
 	readOldest := func() {
-		_, err := io.Copy(io.Discard, bodies[0])
+		_, err := io.Copy(io.Discard, oldest)
 		ended <- err
 	}
 	if reads {

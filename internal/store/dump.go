@@ -173,7 +173,7 @@ func (s *Store) Export(ctx context.Context, w io.Writer) error {
 		}); err != nil {
 		return fmt.Errorf("export categories: %w", err)
 	}
-	if d.Items, err = queryItems(ctx, tx); err != nil {
+	if d.Items, err = queryAll(ctx, tx, itemColumns+` ORDER BY id`, scanItem); err != nil {
 		return fmt.Errorf("export items: %w", err)
 	}
 	if d.RadioBrowserKnown, err = queryAll(ctx, tx,
@@ -267,11 +267,8 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 		}
 	}
 	for _, it := range d.Items {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO items (id, radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			it.ID, it.RadioID, it.Kind, it.Name, it.Description, it.Logo,
-			it.URL, it.Type, it.FinalURL, it.Proxy, it.CategoryID); err != nil {
+		if _, err := insertItem(ctx, tx, &it.ID, it.RadioID, ItemInput{Kind: it.Kind, Name: it.Name, Description: it.Description,
+			Logo: it.Logo, URL: it.URL, Type: it.Type, FinalURL: it.FinalURL, Proxy: it.Proxy, CategoryID: it.CategoryID}); err != nil {
 			return invalidf("import: item %d: %w", it.ID, err)
 		}
 	}
@@ -351,19 +348,6 @@ func (d Dump) validate() error {
 		}
 	}
 	return nil
-}
-
-// queryItems reads the items table, ordered by id.
-func queryItems(ctx context.Context, q querier) ([]Item, error) {
-	return queryAll(ctx, q,
-		`SELECT id, radio_id, kind, name, description, logo, url, type, final_url, proxy, category_id
-		 FROM items ORDER BY id`,
-		func(r *sql.Rows) (Item, error) {
-			var it Item
-			err := r.Scan(&it.ID, &it.RadioID, &it.Kind, &it.Name, &it.Description, &it.Logo,
-				&it.URL, &it.Type, &it.FinalURL, &it.Proxy, &it.CategoryID)
-			return it, err
-		})
 }
 
 // queryAll runs query and maps every row with scan. It never returns a nil slice.
