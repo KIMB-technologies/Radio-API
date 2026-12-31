@@ -70,3 +70,4 @@ When it is time to call *Radio-API* Go *stable* (presumably late 2027), the bran
 18. [x] More features: HLS through the proxy as one endless stream, ICO logos, the logo a user enters for a podcast as a fallback, and a checkbox to stay logged in. See [Architecture.md](Architecture.md#feeds-streams-and-i18n) and [History.md](History.md).
 18a. [x] Factors for the limits, set when the app is compiled (`SERVER_LIMIT_FACTOR`, `USER_LIMIT_FACTOR`, default 1), for big servers. See [Architecture.md](Architecture.md#limits) and [History.md](History.md).
 18b. [x] Allowed networks per radio, in the format of `ALLOWED_DOMAIN`, for the XML and JSON radio routes, set on the edit page. See [Architecture.md](Architecture.md#network) and [History.md](History.md).
+18c. [x] Buttons in the preview that mark all episodes of a podcast as heard or not heard. See [History.md](History.md).

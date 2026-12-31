@@ -2,7 +2,7 @@
 // a list of entries: a directory or podcast opens the next list, a station or episode plays. Only the radio
 // views and the finished route are called. A view URL from the server is followed as it is; errors keep the
 // list on screen, so "up" still works.
-import { $, api, button, el, fail, radioId, run, t } from './common.js';
+import { $, $$, api, button, el, fail, radioId, run, t } from './common.js';
 
 let current = '';
 let previous = '';
@@ -53,6 +53,30 @@ function episodeRow(entry) {
 	return el('li', {}, play, el('label', { class: 'check' }, done, el('span', { text: t('edit.finished') })));
 }
 
+// markAll sets the finished mark of all episodes of the podcast on screen, one call per episode that changes.
+async function markAll(finished) {
+	const url = current;
+	const boxes = [...$$('[data-episode]')];
+	let pending = boxes.filter((box) => box.checked !== finished);
+	// An episode started within the last two minutes shows as finished, but goes back to unread when the list is
+	// shown again. Any call for the podcast makes the marks final, so one is sent even if none has to change.
+	if (pending.length === 0) pending = boxes.slice(0, 1);
+	const buttons = $$('#mark-all button');
+	buttons.forEach((b) => { b.disabled = true; });
+	try {
+		for (const box of pending) {
+			const [podcastId, n] = box.dataset.episode.split('X');
+			await api('PUT', `/radios/${radioId}/items/${podcastId}/episodes/${n}/finished`, { finished });
+			// Set one by one, so the marks are right if a later call fails.
+			box.checked = finished;
+		}
+	} finally {
+		buttons.forEach((b) => { b.disabled = false; });
+	}
+	// The user may have opened another list in the meantime.
+	if (current === url) await showView(url);
+}
+
 // entryRow shows one entry of a view.
 function entryRow(entry) {
 	// An own stream that is not live is an episode with the ID of its stream alone (1 to 999): it has no finished
@@ -70,10 +94,13 @@ async function showView(url) {
 	$('#up').hidden = previous === '';
 	$('#entries').replaceChildren(...view.items.map(entryRow));
 	$('#entries-empty').hidden = view.items.length > 0;
+	$('#mark-all').hidden = $('[data-episode]') === null;
 }
 
 export function init() {
 	$('#now-logo').addEventListener('load', () => { $('#now-logo').hidden = false; });
 	$('#up').addEventListener('click', run(() => previous && showView(previous)));
+	$('#mark-heard').addEventListener('click', run(() => markAll(true)));
+	$('#mark-unheard').addEventListener('click', run(() => markAll(false)));
 	return showView(`/api/radios/${radioId}/radio`);
 }

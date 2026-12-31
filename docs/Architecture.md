@@ -264,6 +264,7 @@ Two factors, set by the linker (`internal/utils/limit/factor.go`, default 1, als
 - Dialogs are `<dialog>` elements. `ask` replaces `confirm()`, `tell` replaces `alert()`. Forms use `onSubmit`, which shows an error inside the dialog (`.form-error`), since the page behind it is covered.
 - The edit page has no audio and starts nothing. The preview is the only page that plays, because a play changes the listening state.
 - After a change of the finished mark, the preview loads its list again. It does not after a play: showing the list of a podcast sets an episode started within the last two minutes back to unread.
+- The buttons for all episodes of a podcast (`markAll` in `preview.js`) call the finished route once per episode that changes, one after the other; there is no route for a whole podcast.
 - `internal/web/web_test.go` checks the scripts against the templates (element IDs), the language files (text keys) and the OpenAPI spec (every `api('METHOD', ...)` call), so calls and keys are written as literals.
 
 ## Feeds, streams and i18n

@@ -794,3 +794,8 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Decided: the list is in the export of the whole database, else a restored backup would silently open the radios. It is not in the export of one radio, which has only the content. Backups of older versions can still be imported.
 - Decided: at most 10 entries per radio, since a call may wait for a lookup of each domain.
 - Checks: tests for the filters, the store, both APIs and both radio protocols. Not yet tried with a real radio.
+
+## Mark all episodes of a podcast (step 18c, 2026-12-31)
+
+- Built: two buttons above the episodes in the preview, "Mark all as heard" and "Mark all as not heard".
+- Decided by the owner: JS only. The page calls the finished route for each episode that changes, so the JSON API has no new route. If a call fails, the page stops there and shows the error; the marks set before stay.

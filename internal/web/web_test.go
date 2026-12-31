@@ -175,7 +175,7 @@ func TestPreviewPage(t *testing.T) {
 	if !strings.Contains(body, `data-page="preview"`) || !strings.Contains(body, `data-radio-id="12"`) {
 		t.Error("preview page does not carry the page and radio id")
 	}
-	for _, id := range []string{"entries", "audio", "up"} {
+	for _, id := range []string{"entries", "audio", "up", "mark-all"} {
 		if !strings.Contains(body, `id="`+id+`"`) {
 			t.Errorf("preview page has no #%s", id)
 		}
