@@ -192,25 +192,29 @@ The logo of a podcast is `Podcast.Logo` in the service: that of the feed, else t
 
 ## Limits
 
-The limits are constants, not config. They keep one user, or many, from taking all memory or connections.
+The limits are fixed in the build, not config. They keep one user, or many, from taking all memory or connections.
 
-| What | Limit | Above it | Where |
-| --- | --- | --- | --- |
-| Streams through the server (proxied and Nextcloud) | 3 per radio | the oldest is stopped | `internal/service/limits.go` |
-| Fetches at once: feeds, share listings, logos, Radio-Browser, final URLs | 5 per user (per radio without a user), 30 in all | waits up to 5 s, then fails | `cmd/radio-api/main.go` |
-| Cached feeds and share listings | 64 MiB | the oldest is removed | `internal/media/podcast` |
-| Cached Radio-Browser answers | 1000 lists of stations, 1000 of names | the oldest is removed | `internal/service/limits.go` |
-| Last Radio-Browser pages | 4 MiB, 24 hours | the oldest is removed | `internal/service/limits.go` |
-| Nextcloud sessions | 50,000 files in all (about 10 MB), 6 hours | the oldest is removed; its radio starts again with a 302 | `internal/media/music/session.go` |
-| Remembered failed logos | 4 MiB | the oldest is removed | `internal/media/images` |
-| Stations and podcasts | 5000 per radio | 400; an import skips them with a warning | `internal/store/items.go` |
-| Categories | 200 per radio | 400; an import skips them with a warning | `internal/store/categories.go` |
-| Finished episodes | 10,000 per radio | the ones finished first are removed, so they are unread again | `internal/store/merges.go` |
-| Wrong codes when claiming a radio | 10 per user, until an hour without one | 429 | `internal/api/radios.go` |
-| Password hashes at once | half of the CPUs | the others wait | `internal/utils/auth` |
-| Logo conversions | 2 at once, each 256 MB and 10 s | waits up to 5 s for a place, then the default logo; a logo that takes too much memory or time counts as broken | `internal/media/images/process.go` |
-| Offset of a Radio-Browser page on a radio | 1,000,000 | the limit is used | `internal/radioapi/respond.go` |
-| Entries of one list on a radio | 200 | the entries after them are left out | `MaxItems` in `internal/radioapi/model.go` |
+Two factors, set by the linker (`internal/utils/limit/factor.go`, default 1, also for the releases), raise them for big servers: `limit.Server(n)` for limits of the whole server, `limit.User(n)` for limits of one user or radio. The column Factor names the one that counts; the table shows the values for 1. Limits without a factor protect the radios (long lists crash them) or against guessing, or depend on the CPUs already. How to build with factors is in [Development.md](Development.md#higher-limits-for-big-servers).
+
+| What | Limit | Above it | Where | Factor |
+| --- | --- | --- | --- | --- |
+| Streams through the server (proxied and Nextcloud) | 3 per radio | the oldest is stopped | `internal/service/limits.go` | user |
+| Fetches at once: feeds, share listings, logos, Radio-Browser, final URLs | 5 per user (per radio without a user), 30 in all | waits up to 5 s, then fails | `cmd/radio-api/main.go` | user, and server for all |
+| Cached feeds and share listings | 64 MiB | the oldest is removed | `internal/media/podcast` | server |
+| Cached Radio-Browser answers | 1000 lists of stations, 1000 of names | the oldest is removed | `internal/service/limits.go` | server |
+| Last Radio-Browser pages | 4 MiB, 24 hours | the oldest is removed | `internal/service/limits.go` | server |
+| Nextcloud sessions | 50,000 files in all (about 10 MB), 6 hours | the oldest is removed; its radio starts again with a 302 | `internal/media/music/session.go` | server |
+| Remembered failed logos | 4 MiB | the oldest is removed | `internal/media/images` | server |
+| Stations and podcasts | 5000 per radio | 400; an import skips them with a warning | `internal/store/items.go` | user |
+| Categories | 200 per radio | 400; an import skips them with a warning | `internal/store/categories.go` | - |
+| Finished episodes | 10,000 per radio | the ones finished first are removed, so they are unread again | `internal/store/merges.go` | user |
+| Wrong codes when claiming a radio | 10 per user, until an hour without one | 429 | `internal/api/radios.go` | - |
+| Password hashes at once | half of the CPUs | the others wait | `internal/utils/auth` | - |
+| Logo conversions | 2 at once, each 256 MB and 10 s | waits up to 5 s for a place, then the default logo; a logo that takes too much memory or time counts as broken | `internal/media/images/process.go` | server |
+| DNS queries at once | 200 | dropped, the clients ask again | `internal/dnsserver` | server |
+| Users whose wrong claim codes are remembered | 10,000 | the oldest is forgotten | `internal/api/radios.go` | server |
+| Offset of a Radio-Browser page on a radio | 1,000,000 | the limit is used | `internal/radioapi/respond.go` | - |
+| Entries of one list on a radio | 200 | the entries after them are left out | `MaxItems` in `internal/radioapi/model.go` | - |
 
 - Fetches (`limit.Fetches`): the outbound client of these fetches takes a slot per request, from before the connection until the body is closed. A logo is converted after that, without a slot, so conversions that wait do not block feeds and Radio-Browser. An answer from a cache takes none. The service names the user in the context (`forRadio`, `forUser`). A load that several requests share counts for the first one. A fetch that got no slot (`limit.ErrBusy`) acts like a source that cannot be reached: 502, or the default logo. It is not remembered as a failed logo. The click that is counted at Radio-Browser does not wait (`limit.WithoutWait`): without a free slot it is left out.
 - Streams (`limit.Streams`, `Service.StartStream`) use the client without slots, since they run for hours. A new stream is never refused, because a radio reconnects before the server notices that its old connection is dead. Stopping one ends its context and sets a write deadline, which also ends a write that is blocked by a dead client. The handler waits until the deadline is set (`startStream` in `internal/api/utils.go`), so the client sees a cut stream and not a complete one, and the writer is never used after the handler returned, which ends the app with HTTP/2. Streams that are only redirected do not count.

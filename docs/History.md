@@ -776,3 +776,10 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - ICO logos (`internal/media/images/ico.go`): own reader, since the BMP decoder of `golang.org/x/image` reads neither the mask nor files without their header.
 - The logo a user enters for a podcast is shown if the feed has none (`TestPodcastLogo`, `TestEpisodeShowsOwnLogo`), a deliberate difference from the PHP app. The form shows the field for podcasts now.
 - The login has a checkbox to stay logged in for 30 days (`expire=720h`). Without it, `TOKEN_EXPIRE` counts as before.
+
+## Limit factors of the build (step 18a, 2026-12-31)
+
+- Why: the limits suit normal servers, but a big one may need more than 30 fetches at once. The owner asked for factors at compile time with the default 1, which all releases use.
+- Built: `limit.Server` and `limit.User` (`internal/utils/limit/factor.go`), with the factors set by `-ldflags -X`; `scripts/build.sh` reads them from `SERVER_LIMIT_FACTOR` and `USER_LIMIT_FACTOR`. The app logs factors above 1 at the start, since the linker ignores a wrong name.
+- Decided: whole numbers from 1 to 100; another value stops the app at the start. On 32-bit builds a scaled limit ends at the largest `int`.
+- Decided: no factor for the 200 entries of a list and the 200 categories (longer lists crash the radios), the wrong claim codes (protection against guessing), the password hashes (they follow the CPUs), and the limits of one single thing, which do not depend on the number of users: the size of one logo, feed, playlist or Radio-Browser answer, the memory and time of one logo conversion, and the bandwidth of one stream.

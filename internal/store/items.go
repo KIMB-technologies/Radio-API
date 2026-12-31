@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 const (
@@ -20,7 +22,7 @@ const (
 
 // MaxItems is how many stations and podcasts a radio can have together. A radio that has more already keeps
 // them, and the import of a whole database is not limited, so that a backup is restored in full.
-const MaxItems = 5000
+var MaxItems = limit.User(5000)
 
 // errItemLimit is an ErrInvalid: the radio has MaxItems items.
 var errItemLimit = invalidf("a radio can have at most %d stations and podcasts", MaxItems)

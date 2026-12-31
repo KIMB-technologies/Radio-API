@@ -9,16 +9,17 @@ import (
 	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
-const (
+var (
 	// maxStreams is how many streams that pass through the server (proxied and Nextcloud) one radio plays at once.
-	maxStreams = 3
+	maxStreams = limit.User(3)
 	// maxBrowserAnswers is how many Radio-Browser answers are kept, for the stations and for the names each.
-	maxBrowserAnswers = 1000
+	maxBrowserAnswers = limit.Server(1000)
 	// maxBrowses is the size of the last Radio-Browser pages of all radios, in bytes.
-	maxBrowses = 4 << 20 // 4 MiB
-	// browseLifetime is how long the last Radio-Browser page of a radio is kept.
-	browseLifetime = 24 * time.Hour
+	maxBrowses = limit.Server(4 << 20) // 4 MiB
 )
+
+// browseLifetime is how long the last Radio-Browser page of a radio is kept.
+const browseLifetime = 24 * time.Hour
 
 // placeSize is about the size of a remembered Radio-Browser page in bytes.
 func placeSize(key string, p Place) int {

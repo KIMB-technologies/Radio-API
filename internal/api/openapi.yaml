@@ -774,7 +774,7 @@ paths:
       tags:
         - app_radios_items
       summary: Add a station or podcast
-      description: A radio can have at most 5000 stations and podcasts together. One more is 400.
+      description: A radio can have at most 5000 stations and podcasts together (more if the server was built with a user limit factor). One more is 400.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -941,7 +941,8 @@ paths:
         stations in the category `Radio-Browser latest`, as in the import of the legacy app, so that no Radio-Browser
         requests are needed. Entries that are not valid, and stations, podcasts and categories above the limits of a
         radio (5000 stations and podcasts, 200 categories), are skipped and listed in `warnings`. Of the finished
-        episodes, a radio keeps the last 10000. Of a list with more than twice as many entries as its limit, the
+        episodes, a radio keeps the last 10000. A server that was built with a user limit factor allows more
+        stations, podcasts and finished episodes. Of a list with more than twice as many entries as its limit, the
         entries after that are not read. A radio that uses the
         stations and podcasts of another radio (a merge) cannot import (409).
       security:

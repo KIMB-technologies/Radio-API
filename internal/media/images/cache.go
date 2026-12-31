@@ -38,9 +38,10 @@ const (
 	MaxDownload = 5 << 20
 	// downloadTimeout limits one download, whatever the request that started it did.
 	downloadTimeout = 20 * time.Second
-	// maxFailed is the size of the remembered failed downloads, in bytes.
-	maxFailed = 4 << 20
 )
+
+// maxFailed is the size of the remembered failed downloads, in bytes.
+var maxFailed = limit.Server(4 << 20)
 
 var (
 	// ErrUnavailable is returned by Convert in the minimal build.

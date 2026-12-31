@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 // MergeTarget is the radio whose stations and podcasts another radio uses.
@@ -119,7 +121,7 @@ func (s *Store) ContentRadioID(ctx context.Context, radioID int) (int, error) {
 
 // maxFinished is how many finished episodes a radio keeps. Above it, the ones finished first are removed, so they
 // show as unread again. A variable, so tests can lower it.
-var maxFinished = 10000
+var maxFinished = limit.User(10000)
 
 // trimFinished removes the finished episodes of radioID above maxFinished, oldest first. The rowid grows with every
 // insert, so it is their order.

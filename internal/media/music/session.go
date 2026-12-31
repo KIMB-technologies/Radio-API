@@ -7,6 +7,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 // Lifetime is how long a session lives, counted from its creation.
@@ -171,7 +173,7 @@ func (s *Session) Expired(now time.Time) bool {
 // maxCachedFiles is how many files (name, url, size) all cached sessions hold together, at some 200
 // bytes each. A session counts as one file more, so that small ones are limited too. A variable, so
 // tests can lower it.
-var maxCachedFiles = 50_000
+var maxCachedFiles = limit.Server(50_000)
 
 // Cache keeps the sessions in memory. A session that is older than Lifetime is dropped, and so are the oldest
 // ones when all sessions hold more than maxCachedFiles; a stream that is running keeps its session. The cache is

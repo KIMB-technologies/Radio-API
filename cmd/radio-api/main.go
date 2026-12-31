@@ -43,11 +43,12 @@ const shutdownTimeout = 10 * time.Second
 
 // The fetches of feeds, logos, Radio-Browser and final URLs that run at once: of one user (or of one radio without
 // user) and in all. More of them wait up to fetchWait for a free slot, then they fail.
-const (
-	maxFetchesPerOwner = 5
-	maxFetches         = 30
-	fetchWait          = 5 * time.Second
+var (
+	maxFetchesPerOwner = limit.User(5)
+	maxFetches         = limit.Server(30)
 )
+
+const fetchWait = 5 * time.Second
 
 // unusedRadioAge is how long an unclaimed radio without content is kept after its last call; cleanupInterval
 // is how often such radios are looked for.
@@ -115,6 +116,10 @@ func run(cfgPath string) error {
 			return err
 		}
 		defer logFile.Close()
+	}
+
+	if server, user := limit.Factors(); server != 1 || user != 1 {
+		log.Printf("this build has higher limits: server factor %d, user factor %d", server, user)
 	}
 
 	// The shared dependencies are created once here, so all adapters share their caches and listening state.

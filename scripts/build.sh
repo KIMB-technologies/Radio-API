@@ -3,7 +3,8 @@
 #   full:    with image processing (logo conversion and the logo cache) and Swagger UI
 #   minimal: without it (build tag minimal); the image route answers 501, logos link to the outside,
 #            and /api/ links to the OpenAPI specs instead of showing Swagger UI
-# OUT_DIR overrides the output directory.
+# OUT_DIR overrides the output directory. For big servers, SERVER_LIMIT_FACTOR and USER_LIMIT_FACTOR (whole numbers
+# from 1 to 100, default 1) multiply the limits of the app, see docs/Development.md. Releases are built with 1.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -11,6 +12,12 @@ cd "$(dirname "$0")/.."
 out="${OUT_DIR:-dist}"
 rm -rf "$out"
 mkdir -p "$out"
+
+# Set in internal/utils/limit/factor.go. The linker ignores wrong names, so they must match the variables there.
+limits="kimb-technologies.eu/radio-api/internal/utils/limit"
+ldflags="-s -w"
+ldflags="$ldflags -X $limits.serverLimitFactor=${SERVER_LIMIT_FACTOR:-1}"
+ldflags="$ldflags -X $limits.userLimitFactor=${USER_LIMIT_FACTOR:-1}"
 
 targets="
 linux/amd64
@@ -37,10 +44,10 @@ for variant in full minimal; do
 		echo "building $name"
 		if [ -n "$tags" ]; then
 			CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
-				go build -trimpath -tags "$tags" -ldflags="-s -w" -o "$out/$name" ./cmd/radio-api
+				go build -trimpath -tags "$tags" -ldflags="$ldflags" -o "$out/$name" ./cmd/radio-api
 		else
 			CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
-				go build -trimpath -ldflags="-s -w" -o "$out/$name" ./cmd/radio-api
+				go build -trimpath -ldflags="$ldflags" -o "$out/$name" ./cmd/radio-api
 		fi
 	done
 done

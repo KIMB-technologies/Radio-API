@@ -114,6 +114,28 @@ This writes two variants for linux/amd64, linux/arm64, linux/arm/7, linux/arm/6,
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o radio-api-linux-amd64 ./cmd/radio-api
 ```
 
+## Higher limits for big servers
+
+The app has fixed limits, e.g., 30 outgoing fetches at once for all users (the table is in [Architecture.md](Architecture.md#limits)). They suit a normal server, and the releases use them. For a big server, two factors can be set when the app is compiled, whole numbers from 1 (the default) to 100:
+
+- `SERVER_LIMIT_FACTOR`: limits for the whole server, such as fetches and logo conversions at once, DNS queries at once, and the sizes of the caches. With 2, the app runs 60 fetches and 4 logo conversions at once. It then also needs more memory: up to 256 MB for each conversion, and 64 MiB times the factor for cached feeds.
+- `USER_LIMIT_FACTOR`: limits for one user or radio, such as streams and fetches at once, stations and podcasts, and heard episodes.
+
+```sh
+SERVER_LIMIT_FACTOR=2 USER_LIMIT_FACTOR=1 sh scripts/build.sh
+```
+
+The Docker image packs these binaries, so build it afterwards as below. For a single binary, set the variables with the linker:
+
+```sh
+limits=kimb-technologies.eu/radio-api/internal/utils/limit
+go build -ldflags "-X $limits.serverLimitFactor=2 -X $limits.userLimitFactor=1" -o radio-api ./cmd/radio-api
+```
+
+The linker ignores a mistyped name without an error. So check the log: with a factor above 1, the app writes `this build has higher limits` at the start. A value that is not allowed stops the app at the start.
+
+A user factor of 6 or more lets one user take all 30 fetches of the server, so raise the server factor with it. If a radio is exported from an app with a higher user factor, an app with a lower one skips the stations above its limit in the import, with a warning.
+
 ## Docker image
 
 The image packs the binaries of `dist/`, so build them first. `VARIANT` is `full` or `minimal`:
@@ -220,7 +242,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
   - `internal/utils/auth/`: password hashing (PBKDF2) and tokens
   - `internal/utils/outbound/`: outgoing HTTP client with the local address block (`PROXY_LOCAL_RANGE`)
   - `internal/utils/cache/`: internal cache with expiry
-  - `internal/utils/limit/`: limits for outgoing fetches and streams
+  - `internal/utils/limit/`: limits for outgoing fetches and streams, and the limit factors of the build
   - `internal/utils/natural/`: natural (case-insensitive) sort order
   - `internal/utils/phpurl/`: PHP's `rawurlencode`, for the legacy paths
 - `internal/update/`: the update check, which reads the releases on GitHub

@@ -10,6 +10,7 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 const (
@@ -17,9 +18,10 @@ const (
 	// of radios imported from the PHP version are short enough to be guessed otherwise.
 	maxWrongClaims = 10
 	claimPause     = time.Hour
-	// maxClaimUsers is how many users with wrong codes are remembered.
-	maxClaimUsers = 10000
 )
+
+// maxClaimUsers is how many users with wrong codes are remembered.
+var maxClaimUsers = limit.Server(10000)
 
 // errTooManyClaims means that the user has tried maxWrongClaims wrong codes.
 var errTooManyClaims = errors.New("too many wrong codes, try again in an hour")

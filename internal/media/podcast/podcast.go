@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/html/charset"
 
 	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 	"kimb-technologies.eu/radio-api/internal/utils/natural"
 	"kimb-technologies.eu/radio-api/internal/utils/outbound"
 )
@@ -36,7 +37,7 @@ const (
 const maxBody = 10 << 20 // 10 MiB
 
 // maxCache limits the size of all cached feeds, in bytes as feedSize counts them.
-const maxCache = 64 << 20 // 64 MiB
+var maxCache = limit.Server(64 << 20) // 64 MiB
 
 // loadTimeout limits one load from a remote host.
 const loadTimeout = 20 * time.Second

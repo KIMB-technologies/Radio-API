@@ -14,6 +14,8 @@ import (
 	"runtime/metrics"
 	"strings"
 	"time"
+
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 // A logo is converted in a process of its own. The files come from outside, and a small one can ask the image
@@ -32,10 +34,11 @@ const (
 	processMemory = 256 << 20
 	// processWatch is how often the process looks at its memory. A harmful file takes some 10 MB per millisecond.
 	processWatch = 2 * time.Millisecond
-	// maxProcesses is how many processes run at the same time; others wait. With processMemory it bounds the memory
-	// that logos take, whatever number of radios asks at once.
-	maxProcesses = 2
 )
+
+// maxProcesses is how many processes run at the same time; others wait. With processMemory it bounds the memory
+// that logos take, whatever number of radios asks at once.
+var maxProcesses = limit.Server(2)
 
 // Both are variables for the tests.
 var (

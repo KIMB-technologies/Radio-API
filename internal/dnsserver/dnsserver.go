@@ -17,6 +17,7 @@ import (
 	"github.com/miekg/dns"
 
 	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 // radioDomains are the domains a radio uses to reach its manufacturer. They include all their subdomains.
@@ -25,13 +26,14 @@ var radioDomains = []string{"wifiradiofrontier.com.", "internetradiofrontier.com
 const (
 	// answerTTL is how long (in seconds) a client may keep the answer for a radio domain.
 	answerTTL = 300
-	// maxQueries is how many queries are worked on at once. More are dropped, and the clients ask again.
-	maxQueries = 200
 	// queryTimeout limits all the work for one query, including the lookups in the upstream.
 	queryTimeout = 7 * time.Second
 	// udpSize is the largest UDP query that is read, and the size the own answers announce (EDNS).
 	udpSize = 1232
 )
+
+// maxQueries is how many queries are worked on at once. More are dropped, and the clients ask again.
+var maxQueries = limit.Server(200)
 
 // Server answers DNS queries over UDP and TCP.
 type Server struct {

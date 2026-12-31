@@ -8,7 +8,8 @@ import (
 )
 
 // MaxCategories is how many categories a radio can have, as many as a list on a radio shows. A radio that has more
-// already keeps them, and the import of a whole database is not limited (as for MaxItems).
+// already keeps them, and the import of a whole database is not limited (as for MaxItems). It has no factor
+// (limit.User), because longer lists crash the radios.
 const MaxCategories = 200
 
 // errCategoryLimit is an ErrInvalid: the radio has MaxCategories categories.
