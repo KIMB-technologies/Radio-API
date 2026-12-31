@@ -29,9 +29,9 @@ Rules for changing the Go code, learned in the steps so far (mostly step 13, see
 - Every read of stations, podcasts, finished episodes and last streams uses the content radio (`contentKey`, the merge target or the radio itself). Every write checks first that the radio uses its own items (`ownItems`).
 - A user reaches a radio through `Service.UserRadio`: the owner or an admin. A radio of someone else answers like a missing one (404 or "unknown code"), so its existence is not shown.
 - Store queries that take an item or category also take its radio (`WHERE id = ? AND radio_id = ?`). A category given with an item must belong to the same radio.
-- A change of a radio's owner (unclaim, an admin update) goes through `releaseRadio`: merges in both directions are removed and the `radio_token` is renewed.
+- A change of a radio's owner (unclaim, an admin update) goes through `releaseRadio`: merges in both directions and the allowed networks are removed, and the `radio_token` is renewed.
 - Secrets come from `crypto/rand`. Login tokens are stored hashed; tokens and the `radio_token` are never part of the JSON dump.
-- A schema change is a new migration at the end of `migrations.go`; a released migration is never edited. A column the dump does not carry gets its value on import too. If a migration changes what is in a dump, raise `minDumpSchema`; else older backups stay importable. A new foreign key gets an index. Foreign keys are off in a migration, so a `DELETE` there does not cascade.
+- A schema change is a new migration at the end of `migrations.go`; a released migration is never edited. A column the dump does not carry gets its value on import too. If a migration changes what is in a dump, raise `minDumpSchema`, unless it only adds a value that may be missing; else older backups stay importable. A new foreign key gets an index. Foreign keys are off in a migration, so a `DELETE` there does not cascade.
 - SQLite errors are told apart by their result code, never by the message.
 
 ## Untrusted input from outside

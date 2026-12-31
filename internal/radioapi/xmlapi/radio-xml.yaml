@@ -9,6 +9,10 @@ info:
     (the security scheme mac). The radio server checks it before a request
     reaches these routes; a valid MAC is registered on the first contact.
 
+    The user of a radio can limit it to some networks (allowed_domain, set with
+    the JSON API or on the edit page). The radio server then answers 403 as
+    plain text to every request with its mac from another network.
+
     The answer is an XML document (ListOfItems) that lists directories, stations,
     podcasts and episodes. The Dir links are plain paths: the radio adds its mac
     to them itself when it opens them. Every path not listed here, and every path

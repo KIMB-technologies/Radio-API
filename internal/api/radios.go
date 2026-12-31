@@ -112,13 +112,53 @@ func (s *Server) DeleteRadio(w http.ResponseWriter, r *http.Request, id Id) {
 }
 
 // UnclaimRadio removes the user from a radio of the user of the token, or from any radio for admins.
-// The radio keeps its stations, podcasts and listening state, but loses its merges and its radio_token.
+// The radio keeps its stations, podcasts and listening state, but loses its merges, its allowed networks and its radio_token.
 func (s *Server) UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id) {
 	rd, ok := s.ownRadio(w, r, id)
 	if !ok {
 		return
 	}
 	if err := s.store.UnclaimRadio(r.Context(), rd.ID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// GetAllowedDomain returns the networks a radio may call the Radio-API from, or null.
+func (s *Server) GetAllowedDomain(w http.ResponseWriter, r *http.Request, id Id) {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, AllowedDomain{AllowedDomain: rd.AllowedDomain})
+}
+
+// SetAllowedDomain sets the networks a radio may call the Radio-API from. The answer has the list as it is stored.
+func (s *Server) SetAllowedDomain(w http.ResponseWriter, r *http.Request, id Id) {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
+		return
+	}
+	var body AllowedDomainInput
+	if !readJSON(w, r, &body) {
+		return
+	}
+	stored, err := s.svc.SetAllowedDomain(r.Context(), rd, &body.AllowedDomain)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, AllowedDomain{AllowedDomain: stored})
+}
+
+// DeleteAllowedDomain removes the limit of a radio to its allowed networks.
+func (s *Server) DeleteAllowedDomain(w http.ResponseWriter, r *http.Request, id Id) {
+	rd, ok := s.ownRadio(w, r, id)
+	if !ok {
+		return
+	}
+	if _, err := s.svc.SetAllowedDomain(r.Context(), rd, nil); err != nil {
 		writeStoreError(w, err)
 		return
 	}

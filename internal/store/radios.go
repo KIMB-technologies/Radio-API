@@ -9,9 +9,12 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
-const radioColumns = `id, user_id, mac, r_id, code, radio_token, last_seen`
+const radioColumns = `id, user_id, mac, r_id, code, radio_token, last_seen, allowed_domain`
 
 // codeAttempts bounds the retries when a random GUI code is already taken.
 const codeAttempts = 5
@@ -22,7 +25,7 @@ func scanRadio(sc interface{ Scan(...any) error }) (Radio, error) {
 		rd   Radio
 		seen int64
 	)
-	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.RadioToken, &seen)
+	err := sc.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.RadioToken, &seen, &rd.AllowedDomain)
 	rd.LastSeen = time.Unix(seen, 0)
 	return rd, err
 }
@@ -95,7 +98,7 @@ func (s *Store) CreateRadio(ctx context.Context, rd Radio) (Radio, error) {
 
 // UpdateRadio replaces user, MAC and R-ID of the radio with id. The GUI code does not change.
 // A change of the user is an unclaim followed by a claim, in the same transaction: the merges of the radio
-// are removed (see releaseRadio) and it gets a new utility token. The same user keeps both.
+// and its allowed networks are removed (see releaseRadio) and it gets a new utility token. The same user keeps them.
 // It returns ErrNotFound, ErrConflict or ErrInvalid like CreateRadio.
 func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error) {
 	if err := validateRadio(rd); err != nil {
@@ -132,8 +135,40 @@ func (s *Store) UpdateRadio(ctx context.Context, id int, rd Radio) (Radio, error
 	return s.GetRadio(ctx, id)
 }
 
-// UnclaimRadio removes the user of the radio with id and its merges (see releaseRadio), and renews its utility
-// token, so that the links with the old token stop working. Its stations, podcasts, categories and listening
+// maxAllowedEntries is how many entries the allowed networks of a radio can have. A call of the radio may wait for a
+// DNS lookup of each.
+var maxAllowedEntries = limit.User(10)
+
+// SetAllowedDomain limits the radio with id to the networks of list, in the format of ALLOWED_DOMAIN. nil and "all"
+// remove the limit. It returns the value that is stored, ErrInvalid for a wrong list and ErrNotFound for an unknown
+// radio.
+func (s *Store) SetAllowedDomain(ctx context.Context, id int, list *string) (*string, error) {
+	if list != nil {
+		normalized, entries, err := access.Normalize(*list)
+		if err != nil {
+			return nil, invalidf("allowed_domain: %w", err)
+		}
+		if entries > maxAllowedEntries {
+			return nil, invalidf("allowed_domain: at most %d entries are allowed", maxAllowedEntries)
+		}
+		if list = &normalized; normalized == "all" {
+			list = nil
+		}
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE radios SET allowed_domain = ? WHERE id = ?`, list, id)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return nil, ErrNotFound
+	}
+	return list, nil
+}
+
+// UnclaimRadio removes the user of the radio with id, its merges and allowed networks (see releaseRadio), and renews
+// its utility token, so that the links with the old token stop working. Its stations, podcasts, categories and listening
 // state stay. It returns ErrNotFound for an unknown radio.
 func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -160,12 +195,14 @@ func (s *Store) UnclaimRadio(ctx context.Context, id int) error {
 // releaseRadio is the part of an unclaim that does not touch the user: it removes the merge of the radio and
 // the merges of other radios into it, and renews its utility token. A merge only joins radios of one user, so
 // after a change of the user no radio of the old user may show its content, and it shows no content of them.
+// The allowed networks are those of the old user. They are removed too, since a radio in another network could not
+// show its GUI code to the next user.
 func releaseRadio(ctx context.Context, ex execer, id int) error {
 	if _, err := ex.ExecContext(ctx,
 		`DELETE FROM radio_merges WHERE radio_id = ? OR target_radio_id = ?`, id, id); err != nil {
 		return err
 	}
-	_, err := ex.ExecContext(ctx, `UPDATE radios SET radio_token = ? WHERE id = ?`, newRadioToken(), id)
+	_, err := ex.ExecContext(ctx, `UPDATE radios SET radio_token = ?, allowed_domain = NULL WHERE id = ?`, newRadioToken(), id)
 	return err
 }
 

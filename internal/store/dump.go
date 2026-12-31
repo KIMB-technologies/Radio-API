@@ -10,6 +10,7 @@ import (
 	"time"
 
 	buildinfo "kimb-technologies.eu/radio-api"
+	"kimb-technologies.eu/radio-api/internal/access"
 )
 
 const (
@@ -61,6 +62,9 @@ type Radio struct {
 	RID        *string `json:"r_id"`
 	Code       string  `json:"code"`
 	RadioToken string  `json:"-"`
+	// AllowedDomain lists the networks the radio may call the Radio-API from, in the format of ALLOWED_DOMAIN; nil
+	// for no limit. Dumps of older versions do not have it.
+	AllowedDomain *string `json:"allowed_domain"`
 	// LastSeen is when the radio last called the Radio-API, set on create and import too; not in the dump
 	LastSeen time.Time `json:"-"`
 }
@@ -146,10 +150,10 @@ func (s *Store) Export(ctx context.Context, w io.Writer) error {
 		}); err != nil {
 		return fmt.Errorf("export users: %w", err)
 	}
-	if d.Radios, err = queryAll(ctx, tx, `SELECT id, user_id, mac, r_id, code FROM radios ORDER BY id`,
+	if d.Radios, err = queryAll(ctx, tx, `SELECT id, user_id, mac, r_id, code, allowed_domain FROM radios ORDER BY id`,
 		func(r *sql.Rows) (Radio, error) {
 			var rd Radio
-			err := r.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code)
+			err := r.Scan(&rd.ID, &rd.UserID, &rd.MAC, &rd.RID, &rd.Code, &rd.AllowedDomain)
 			return rd, err
 		}); err != nil {
 		return fmt.Errorf("export radios: %w", err)
@@ -246,8 +250,8 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	}
 	for _, rd := range d.Radios {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO radios (id, user_id, mac, r_id, code, radio_token, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, newRadioToken(), time.Now().Unix()); err != nil {
+			`INSERT INTO radios (id, user_id, mac, r_id, code, radio_token, last_seen, allowed_domain) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			rd.ID, rd.UserID, rd.MAC, rd.RID, rd.Code, newRadioToken(), time.Now().Unix(), rd.AllowedDomain); err != nil {
 			return invalidf("import: radio %d: %w", rd.ID, err)
 		}
 	}
@@ -324,6 +328,11 @@ func (d Dump) validate() error {
 		}
 		if rd.RID != nil && !ridPattern.MatchString(*rd.RID) {
 			return fmt.Errorf("radio %d: invalid RID", rd.ID)
+		}
+		if rd.AllowedDomain != nil {
+			if _, _, err := access.Normalize(*rd.AllowedDomain); err != nil {
+				return fmt.Errorf("radio %d: allowed_domain: %w", rd.ID, err)
+			}
 		}
 	}
 	for i := range d.Items {

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/store"
 	"kimb-technologies.eu/radio-api/internal/utils/auth"
 )
@@ -254,4 +255,17 @@ func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, userJSON(user))
+}
+
+// GetMyIp returns the IP of the client, as the network filters see it.
+func (s *Server) GetMyIp(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := s.authenticate(w, r); !ok {
+		return
+	}
+	var out ClientIp
+	if ip := access.ClientIP(r); ip != nil {
+		text := ip.String()
+		out.Ip = &text
+	}
+	writeJSON(w, http.StatusOK, out)
 }

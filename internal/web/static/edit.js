@@ -1,4 +1,4 @@
-// Edit page of a radio: stations and podcasts, categories, and the radio itself (merge, export, import, unclaim, delete).
+// Edit page of a radio: stations and podcasts, categories, and the radio itself (merge, allowed networks, export, import, unclaim, delete).
 import { $, $$, api, ask, button, closeWith, el, importSummary, onSubmit, openDialog, radioId, run, show, t, warningList } from './common.js';
 
 // The types a station or podcast can have, each with its name and what to enter as the address.
@@ -253,9 +253,37 @@ function initMerge(status) {
 	}));
 }
 
+// initNetwork shows the allowed networks of the radio and the IP address of the user, and saves them. An empty list
+// removes the limit.
+async function initNetwork() {
+	onSubmit($('#network-form'), async (fields) => {
+		const input = fields.allowed_domain;
+		const list = input.value.trim();
+		if (list) {
+			const saved = await api('PUT', `/radios/${radioId}/allowed-domain`, { allowed_domain: list });
+			input.value = saved.allowed_domain ?? '';
+		} else {
+			await api('DELETE', `/radios/${radioId}/allowed-domain`);
+		}
+		show(t(input.value.trim() ? 'edit.network.saved' : 'edit.network.removed'), false);
+	});
+	const [current, client] = await Promise.all([
+		api('GET', `/radios/${radioId}/allowed-domain`),
+		api('GET', '/me/ip'),
+	]);
+	$('#network-form').elements.allowed_domain.value = current.allowed_domain ?? '';
+	if (client.ip) {
+		$('#client-ip').textContent = client.ip;
+		$('#network-ip').hidden = false;
+		// The radios use IPv4, so an IPv6 address of the browser would lock them out.
+		$('#network-ipv6').hidden = !client.ip.includes(':');
+	}
+}
+
 export async function init() {
 	const status = await api('GET', `/radios/${radioId}/merge`);
 	initMerge(status);
+	await initNetwork();
 	$('#unclaim').addEventListener('click', run(unclaim));
 	$('#delete-radio').addEventListener('click', run(deleteRadio));
 	if (status.target_id) {

@@ -12,9 +12,12 @@ package service
 import (
 	"context"
 	"errors"
+	"log"
+	"net"
 	"net/http"
 	"time"
 
+	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/media/browser"
 	"kimb-technologies.eu/radio-api/internal/media/images"
@@ -60,6 +63,9 @@ type Options struct {
 	Images *images.Cache
 	// Streams loads the own streams (STREAM_JSON). Nil turns them off.
 	Streams *ownstreams.Loader
+	// Access checks the allowed networks of the radios. It is shared with ALLOWED_DOMAIN, so both use the same
+	// resolved domains. Nil makes one of its own.
+	Access *access.Resolver
 	// CacheExpire is how long Radio-Browser answers are kept in memory.
 	CacheExpire time.Duration
 	// Now is the clock; nil uses time.Now.
@@ -76,6 +82,7 @@ type Service struct {
 	tracker  *Tracker
 	images   *images.Cache
 	streams  *ownstreams.Loader // the own streams, nil when off
+	access   *access.Resolver
 	now      func() time.Time
 	sessions *music.Cache                    // the streams of Nextcloud stations, see nextcloud.go
 	stations *cache.Cache[[]browser.Station] // Radio-Browser station lists, by path and query
@@ -98,6 +105,10 @@ func New(o Options) *Service {
 	if fetch == nil {
 		fetch = client
 	}
+	resolver := o.Access
+	if resolver == nil {
+		resolver = access.NewResolver(o.CacheExpire)
+	}
 	return &Service{
 		store:    o.Store,
 		client:   client,
@@ -107,6 +118,7 @@ func New(o Options) *Service {
 		tracker:  o.Tracker,
 		images:   o.Images,
 		streams:  o.Streams,
+		access:   resolver,
 		now:      now,
 		sessions: music.NewCache(),
 		stations: cache.NewLimited[[]browser.Station](o.CacheExpire, maxBrowserAnswers, nil),
@@ -163,6 +175,27 @@ func (s *Service) contentKey(ctx context.Context, rd store.Radio) (int, error) {
 // claimed later with its GUI code.
 func (s *Service) RegisterRadio(ctx context.Context, mac, rid *string) (store.Radio, error) {
 	return s.store.RegisterRadio(ctx, mac, rid)
+}
+
+// RadioAllows reports whether rd may be used from ip: its allowed networks have it, or it has no such limit. The
+// adapters of the radios check it, since the MAC or R-ID alone is a weak secret. It does not replace ALLOWED_DOMAIN,
+// which the server checks before. It may wait for a DNS lookup.
+func (s *Service) RadioAllows(rd store.Radio, ip net.IP) bool {
+	if rd.AllowedDomain == nil {
+		return true
+	}
+	filter, err := s.access.Filter(*rd.AllowedDomain)
+	if err != nil { // the store checks the list, so only a change of the database by hand leads here
+		log.Printf("service: allowed networks of radio %d: %v", rd.ID, err)
+		return false
+	}
+	return filter.Allowed(ip)
+}
+
+// SetAllowedDomain limits rd to the networks of list, in the format of ALLOWED_DOMAIN; nil and "all" remove the
+// limit. It returns the list as it is stored.
+func (s *Service) SetAllowedDomain(ctx context.Context, rd store.Radio, list *string) (*string, error) {
+	return s.store.SetAllowedDomain(ctx, rd.ID, list)
 }
 
 // UserRadio returns the radio with id if user manages it: its owner, or any radio for an admin.

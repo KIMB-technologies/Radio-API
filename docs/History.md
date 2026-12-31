@@ -783,3 +783,14 @@ The owner's wishes: a footer, an update message, the API routes that had no form
 - Built: `limit.Server` and `limit.User` (`internal/utils/limit/factor.go`), with the factors set by `-ldflags -X`; `scripts/build.sh` reads them from `SERVER_LIMIT_FACTOR` and `USER_LIMIT_FACTOR`. The app logs factors above 1 at the start, since the linker ignores a wrong name.
 - Decided: whole numbers from 1 to 100; another value stops the app at the start. On 32-bit builds a scaled limit ends at the largest `int`.
 - Decided: no factor for the 200 entries of a list and the 200 categories (longer lists crash the radios), the wrong claim codes (protection against guessing), the password hashes (they follow the CPUs), and the limits of one single thing, which do not depend on the number of users: the size of one logo, feed, playlist or Radio-Browser answer, the memory and time of one logo conversion, and the bandwidth of one stream.
+
+## Allowed networks per radio (step 18b, 2026-12-31)
+
+- Why: a MAC or RID is all that a radio sends, and the RID is short. `ALLOWED_DOMAIN` protects the radios of a small server well, but not those of a big one, which allows many networks. The owner asked for the same list per radio, set by the user, for the XML and JSON radio routes only (the utilities have the `radio_token`).
+- Built: the column `allowed_domain` (migration 5), `/api/radios/{id}/allowed-domain`, `/api/me/ip`, and a section in the tab "Manage radio" of the edit page. `internal/access` got a `Resolver`, which all filters share.
+- Decided: a PUT needs a value and a DELETE removes the list, as for a merge, so an empty body cannot remove the protection by mistake.
+- Decided: a refused radio gets the plain 403 of `ALLOWED_DOMAIN`, not a message as a page of the radio.
+- Decided: unclaim and a new user remove the list. Otherwise the radio of the next user, in another network, could not show its GUI code.
+- Decided: the list is in the export of the whole database, else a restored backup would silently open the radios. It is not in the export of one radio, which has only the content. Backups of older versions can still be imported.
+- Decided: at most 10 entries per radio, since a call may wait for a lookup of each domain.
+- Checks: tests for the filters, the store, both APIs and both radio protocols. Not yet tried with a real radio.

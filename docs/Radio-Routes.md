@@ -33,6 +33,7 @@ Sources: `legacy/docs/MajorityAPI.md`.
 
 - The XML radio is identified by `mac`, the JSON radio by the RID in the header. A valid identity is registered on first contact. "Existing" in the header means "present and in the right format".
 - A request with no identity (no valid `mac` and no valid RID) redirects with 303 to `/app/`. The plain text "Unauthorized, no valid Mac or RadioID given!" is gone, and so is the `yesStay` parameter.
+- A radio with allowed networks (`allowed_domain`, set on its edit page) gets 403 `Not Allowed!` on all its routes from any other network. The login stub has no identity, so it is answered for everyone.
 - The identity chooses the protocol, not the path. A `mac` on a `/frontiersmart/…` path goes to the XML protocol, and a RID on a `/xml/…` path goes to the JSON protocol. A path the protocol does not know answers its start page, so a mismatched prefix gets the start page of the protocol the identity chose.
 
 The OpenAPI specs describe the identity as security schemes, so the generated docs show it:

@@ -9,6 +9,10 @@ info:
     before a request reaches these routes, and a valid RID is registered on the
     first contact.
 
+    The user of a radio can limit it to some networks (allowed_domain, set with
+    the JSON API or on the edit page). The radio server then answers 403 as
+    plain text to every request with its RID from another network.
+
     The answer is a JSON object in the airable style: an id chain, a title, a
     url and either the item's own content or a content.entries list. GET / is
     the airable index with the radio and podcast services. Every path under

@@ -147,7 +147,7 @@ func newEmulatorHandler(t *testing.T, host *httptest.Server) (http.Handler, *sto
 	jsonAPI := api.New(st, svc, api.Options{TokenExpire: time.Hour, Texts: texts})
 	// the same mux as the app (server.New), so /logo-default.png and the utility routes are answered as in
 	// production; the Web UI is not used by the emulator
-	filter, err := access.New("all", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("all")
 	if err != nil {
 		t.Fatal(err)
 	}

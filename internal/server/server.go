@@ -68,9 +68,7 @@ func stripProxyHeaders(trustProxy bool, next http.Handler) http.Handler {
 
 func networkFilter(filter *access.Filter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// a link-local IPv6 client has a zone (fe80::1%eth0), which net.ParseIP does not read
-		ip, _, _ := strings.Cut(clientAddr(r), "%")
-		if !isLocalHealthCheck(r) && !filter.Allowed(net.ParseIP(ip)) {
+		if !isLocalHealthCheck(r) && !filter.Allowed(access.ClientIP(r)) {
 			http.Error(w, "Not Allowed!", http.StatusForbidden)
 			return
 		}
@@ -103,18 +101,6 @@ func isLocalHealthCheck(r *http.Request) bool {
 func isLoopback(host string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
-}
-
-// clientAddr returns the client IP: X-Real-IP if set (stripProxyHeaders removed it unless trusted), else the TCP peer.
-func clientAddr(r *http.Request) string {
-	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
-		return ip
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 type statusWriter struct {
@@ -150,7 +136,7 @@ func requestLog(logger *log.Logger, next http.Handler) http.Handler {
 
 		if r.URL.Path != localHealthPath { // do not log healthz
 			logger.Printf("%s %s %s %s %d %s",
-				start.Format(time.RFC3339), clientAddr(r), r.Method, &c,
+				start.Format(time.RFC3339), access.ClientAddr(r), r.Method, &c,
 				sw.status, time.Since(start).Round(time.Microsecond))
 		}
 	})

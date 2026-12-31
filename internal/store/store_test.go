@@ -215,12 +215,18 @@ func TestMigrationsKeepTheData(t *testing.T) {
 	if err := old.migrate(ctx, 2); err != nil {
 		t.Fatal(err)
 	}
+	// the import is that of today, so it gets the column it needs, which schema 2 does not have
+	if _, err := db.Exec("ALTER TABLE radios ADD COLUMN allowed_domain TEXT"); err != nil {
+		t.Fatal(err)
+	}
 	if err := importDump(t, old, sampleDump()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("UPDATE radios SET last_seen = 1000 + id"); err != nil {
+	if _, err := db.Exec("ALTER TABLE radios DROP COLUMN allowed_domain; UPDATE radios SET last_seen = 1000 + id"); err != nil {
 		t.Fatal(err)
 	}
+	want := sampleDump()
+	want.Radios[0].AllowedDomain = nil
 	radios := func(s *Store) (all string) {
 		if err := s.db.QueryRow(`SELECT group_concat(id || radio_token || last_seen, ' ') FROM (SELECT * FROM radios ORDER BY id)`).Scan(&all); err != nil {
 			t.Fatal(err)
@@ -235,7 +241,7 @@ func TestMigrationsKeepTheData(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	assertDump(t, exportDump(t, s), sampleDump())
+	assertDump(t, exportDump(t, s), want)
 	if after := radios(s); after != before {
 		t.Errorf("radios after the migrations: %s, want %s", after, before)
 	}

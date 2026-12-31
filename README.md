@@ -150,7 +150,7 @@ Claiming the radio allows the user to edit content for radio in Web UI and get a
 ## Using *Radio-API*
 
 In the Web UI (`/app/`), users claim a radio with its code (the MAC and RID, the radio identifiers, are shown masked).
-On the edit page of a radio they manage its stations, podcasts and categories, find stations in [Radio-Browser](https://www.radio-browser.info/), merge it with another radio, export and import its content, and unclaim or delete it.
+On the edit page of a radio they manage its stations, podcasts and categories, find stations in [Radio-Browser](https://www.radio-browser.info/), merge it with another radio, limit the networks it may be used from, export and import its content, and unclaim or delete it.
 The preview shows the radio's menu as the radio shows it; episodes are played and marked as heard there.
 On the start page, users also change their password and see their active logins.
 Admins see all radios and users, export and import the database as JSON, import from the PHP version, clear the logo cache, and see the version and the health checks.
@@ -317,6 +317,8 @@ server {
 - An IP range as address and prefix length, such as `192.0.2.0/24` or `2001:db8:abcd::/48`: for your own network or IPv6 prefix. No DNS lookup is needed.
 
 A mistyped address or range stops the app at the start with an error.
+
+A radio identifies itself only by its MAC or RID, so on a server that allows many networks, someone who knows them can see the stations and podcasts of the radio. Users can therefore set **allowed networks** for each of their radios (edit page, tab *Manage radio*), with the same kinds of entries, at most 10. The radio is then refused from all other networks. `ALLOWED_DOMAIN` still applies to all requests. The page shows the IP address the server sees; behind a reverse proxy this is only right with `TRUST_X_IP_PROTO = true`.
 
 - The radios use IPv4. A client that connects over IPv6 is let in only if a domain has its IPv6 address as an AAAA record, or if its address or range is listed. Devices usually have their own, changing IPv6 addresses, so list the prefix of your network (often a `/56` or `/64`) if it is static.
 - If your internet provider shares your public IPv4 address with other customers (carrier-grade NAT, DS-Lite), they are let in too.

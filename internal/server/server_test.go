@@ -13,7 +13,7 @@ import (
 )
 
 func TestRouteGroupsAreRouted(t *testing.T) {
-	filter, err := access.New("all", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("all")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestRouteGroupsAreRouted(t *testing.T) {
 }
 
 func TestNetworkFilterUsesClientIP(t *testing.T) {
-	filter, err := access.New("127.0.0.1", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestNetworkFilterUsesClientIP(t *testing.T) {
 }
 
 func TestProxyHeadersOnlyWhenTrusted(t *testing.T) {
-	filter, err := access.New("all", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("all")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func placeholder(name string) http.Handler {
 }
 
 func TestFaviconIsServedFromTheBinary(t *testing.T) {
-	filter, err := access.New("all", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("all")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestFaviconIsServedFromTheBinary(t *testing.T) {
 // health check gets through. Everything else is filtered as before, and the peer address decides, not X-Real-IP.
 func TestHealthzFromLoopbackSkipsFilter(t *testing.T) {
 	// 10.0.0.1 is an IP literal, so the filter allows it without a DNS lookup; loopback is not allowed.
-	filter, err := access.New("10.0.0.1", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("10.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestHealthzFromLoopbackSkipsFilter(t *testing.T) {
 
 // TestFilterIPv6Clients: ranges in ALLOWED_DOMAIN match the peer address, also a link-local one with a zone.
 func TestFilterIPv6Clients(t *testing.T) {
-	filter, err := access.New("2001:db8:abcd::/48, fe80::/10", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("2001:db8:abcd::/48, fe80::/10")
 	if err != nil {
 		t.Fatal(err)
 	}

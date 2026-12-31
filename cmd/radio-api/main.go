@@ -97,9 +97,11 @@ func run(cfgPath string) error {
 	if err := api.EnsureInitialAdmin(context.Background(), st, cfg.AdminUser, cfg.AdminPW); err != nil {
 		return err
 	}
-	filter, err := access.New(cfg.AllowedDomain, cfg.CacheExpire)
+	// ALLOWED_DOMAIN and the allowed networks of the radios share the resolved domains
+	resolver := access.NewResolver(cfg.CacheExpire)
+	filter, err := resolver.Filter(cfg.AllowedDomain)
 	if err != nil {
-		return err
+		return fmt.Errorf("ALLOWED_DOMAIN: %w", err)
 	}
 
 	// LOG_FILE is a file path, or "stdout" / "stderr"
@@ -160,6 +162,7 @@ func run(cfgPath string) error {
 		Tracker:     service.NewTracker(st, time.Now),
 		Images:      imageCache,
 		Streams:     streams,
+		Access:      resolver,
 		CacheExpire: cfg.CacheExpire,
 	})
 	var updates *update.Checker

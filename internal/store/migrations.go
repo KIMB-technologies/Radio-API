@@ -136,11 +136,17 @@ DROP TABLE radios;
 ALTER TABLE radios_new RENAME TO radios;
 CREATE INDEX radios_user ON radios (user_id);
 `,
+	// 5: the networks a radio may call the Radio-API from, in the format of ALLOWED_DOMAIN; NULL for all that
+	// ALLOWED_DOMAIN allows
+	`
+ALTER TABLE radios ADD COLUMN allowed_domain TEXT;
+`,
 }
 
 // currentSchema is the schema version this build of the app expects.
 var currentSchema = len(migrations)
 
 // minDumpSchema is the oldest schema version whose dump can be imported: the migrations after it change nothing
-// that is in a dump. Raise it with a migration that does.
+// that is in a dump, or add a value that may be missing (allowed_domain of a radio). Raise it with a migration that
+// changes more.
 const minDumpSchema = 2

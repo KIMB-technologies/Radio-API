@@ -228,7 +228,7 @@ The Go app also listens on `:8080` by default. To run both, set `LISTEN_ADDR` to
 - `internal/radioserver/`: the Radio-API routes: login stub, radio identity, golden tests
 - `internal/web/`: Web UI under `/app/`
 - `internal/i18n/`: UI texts, one INI file per language in `locales/`
-- `internal/access/`: network filter for `ALLOWED_DOMAIN`
+- `internal/access/`: network filters for `ALLOWED_DOMAIN` and the allowed networks of a radio
 - `internal/dnsserver/`: DNS server for the radios (`LISTEN_ADDR_DNS`)
 - `internal/media/`: the media sources, and what is done with their audio and images:
   - `internal/media/play.go` (package `media`): the answer of a play request, streamed, resolved or redirected

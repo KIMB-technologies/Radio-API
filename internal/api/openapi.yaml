@@ -17,7 +17,7 @@ tags:
   - name: app
     description: Users and the login; search of Radio-Browser
   - name: app_radios
-    description: Claiming, merging and listing the radios of a user
+    description: Claiming, merging and listing the radios of a user, and the networks a radio may be used from
   - name: app_radios_items
     description: Stations, podcasts, categories and the finished state of episodes of a radio, and its recently played Radio-Browser stations
   - name: app_admin
@@ -198,6 +198,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/me/ip:
+    get:
+      operationId: getMyIp
+      tags:
+        - app
+      summary: Get the IP address this request comes from, as the server sees it
+      description: |
+        For the allowed networks of a radio (`/api/radios/{id}/allowed-domain`). It is the address that is compared with
+        them and with `ALLOWED_DOMAIN`. A radio in the same network may have another one, for example IPv4 instead of IPv6.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        '200':
+          description: The IP address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientIp'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/radios:
     get:
       operationId: listOwnRadios
@@ -277,7 +299,7 @@ paths:
       operationId: unclaimRadio
       tags:
         - app_radios
-      summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge and the merges into it are removed and its radio_token is renewed; allowed for its user and for admins
+      summary: Remove the user from a radio; its stations, podcasts and listening state are kept, its merge, the merges into it and its allowed networks are removed and its radio_token is renewed; allowed for its user and for admins
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -909,7 +931,7 @@ paths:
       summary: Export the stations, podcasts, categories, finished episodes and last streams of a radio as JSON
       description: |
         For a backup, or to move the content to another radio or server with the import of a radio. The radio itself
-        (MAC, R-ID, GUI code, owner, radio_token) and its merges are not part of it. A merged radio exports the content
+        (MAC, R-ID, GUI code, owner, allowed networks, radio_token) and its merges are not part of it. A merged radio exports the content
         it uses, that of its target. The file name is `Radio-API_user-export_radio-<id>_<date>_<time>.json` (UTC).
       security:
         - bearerAuth: []
@@ -1052,6 +1074,80 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/radios/{id}/allowed-domain:
+    get:
+      operationId: getAllowedDomain
+      tags:
+        - app_radios
+      summary: Get the networks this radio may call the Radio-API from
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The allowed networks, or null without a limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedDomain'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: setAllowedDomain
+      tags:
+        - app_radios
+      summary: Set the networks this radio may call the Radio-API from
+      description: |
+        A radio identifies itself only by its MAC or R-ID. With this list, the XML and JSON radio routes answer 403 to a
+        client with the MAC or R-ID of this radio from any other network. `ALLOWED_DOMAIN` of the server applies as well.
+        The stream and logo links are not affected, they have the `radio_token`. An unclaim, or a new user, removes the list.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowedDomainInput'
+      responses:
+        '200':
+          description: The allowed networks as they are stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteAllowedDomain
+      tags:
+        - app_radios
+      summary: Let this radio call the Radio-API from all networks that ALLOWED_DOMAIN allows
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: No limit is set
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/radio-browser/search:
     get:
       operationId: searchBrowserStations
@@ -2244,6 +2340,10 @@ components:
         code:
           type: string
           description: GUI code
+        allowed_domain:
+          type: string
+          nullable: true
+          description: Networks the radio may call the Radio-API from, null without a limit. Missing in files of older versions
     DatabaseRadioMerge:
       type: object
       description: The radio uses the stations and podcasts of the target radio
@@ -2530,6 +2630,39 @@ components:
           description: Number of radios here with the same MAC or R-ID, which were deleted (0, 1 or 2)
         imported:
           $ref: '#/components/schemas/RadioImportResult'
+
+    ClientIp:
+      type: object
+      required: [ip]
+      properties:
+        ip:
+          type: string
+          nullable: true
+          description: IPv4 or IPv6 address of the client; null if a reverse proxy sent a value that is no IP address
+          example: 192.0.2.7
+
+    AllowedDomain:
+      type: object
+      required: [allowed_domain]
+      properties:
+        allowed_domain:
+          type: string
+          nullable: true
+          description: Domains, IP addresses and IP ranges, separated by commas; null without a limit
+          example: home.example.org, 192.0.2.7, 2001:db8:abcd::/48
+
+    AllowedDomainInput:
+      type: object
+      required: [allowed_domain]
+      properties:
+        allowed_domain:
+          type: string
+          minLength: 1
+          description: |
+            In the format of the server setting `ALLOWED_DOMAIN`, a comma-separated list of domains (their resolved IP
+            addresses), IP addresses and IP ranges, or `all` to remove the limit. At most 10 entries (more on a server
+            that was built with a user limit factor)
+          example: home.example.org, 192.0.2.7, 2001:db8:abcd::/48
 
     MergeStatus:
       type: object

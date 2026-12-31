@@ -1,5 +1,6 @@
-// Package access is the network filter of ALLOWED_DOMAIN: it allows the clients whose IP is an address of an
-// allowed domain, is listed itself, or is in a listed range.
+// Package access holds the network filters: ALLOWED_DOMAIN for the whole server, and the allowed networks of a single
+// radio. Both are lists of domains, IP addresses and IP ranges. A filter allows the clients whose IP is an address of
+// a listed domain, is listed itself, or is in a listed range. All filters share the resolved domains (Resolver).
 package access
 
 import (
@@ -9,9 +10,14 @@ import (
 	"log"
 	"net"
 	"net/netip"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"kimb-technologies.eu/radio-api/internal/utils/cache"
+	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
 const (
@@ -21,59 +27,159 @@ const (
 	// addresses of the last good lookup stay allowed, so a short DNS failure does not lock the radios out, and
 	// a broken domain does not cost a lookup on every request.
 	failRetry = time.Minute
+	// keepDomain is how long the Resolver remembers a domain after its last good lookup. The addresses are looked up
+	// again much earlier (the ttl of the Resolver); this only drops the domains that no radio lists any more.
+	keepDomain = 24 * time.Hour
+	// allowAll is the list that allows every client.
+	allowAll = "all"
 )
 
-// Filter allows clients by IP, based on ALLOWED_DOMAIN ("all", or a comma-separated list of domains, IP addresses
-// and IP ranges).
-type Filter struct {
-	all     bool
-	ranges  []netip.Prefix // listed addresses and ranges, which need no lookup
-	domains []string
-	entries map[string]*domainIPs // by domain; the map is not changed after New
-	ttl     time.Duration
-	lookup  func(ctx context.Context, host string) ([]net.IP, error)
-	now     func() time.Time
+// maxDomains is how many domains the Resolver remembers, since users can list any domain for their radios.
+var maxDomains = limit.Server(10000)
+
+// Resolver looks up the domains of the filters and keeps their addresses, so filters with the same domain share one
+// lookup. The app has one Resolver. It is safe for concurrent use.
+type Resolver struct {
+	ttl    time.Duration
+	lookup func(ctx context.Context, host string) ([]net.IP, error)
+	now    func() time.Time
+
+	mu      sync.Mutex // held while a domain is looked for and added, so it is added once
+	domains *cache.Cache[*domainIPs]
 }
 
 // domainIPs are the resolved addresses of one domain.
 type domainIPs struct {
+	name    string
 	mu      sync.Mutex // held during a lookup, so concurrent requests wait for one lookup
 	ips     []net.IP   // of the last lookup that worked
 	expires time.Time  // when to look up again
 }
 
-// New parses ALLOWED_DOMAIN. Resolved domain IPs are cached for ttl.
-func New(allowed string, ttl time.Duration) (*Filter, error) {
-	return newFilter(allowed, ttl, func(ctx context.Context, host string) ([]net.IP, error) {
+// NewResolver returns a Resolver that uses the addresses of a domain for ttl.
+func NewResolver(ttl time.Duration) *Resolver {
+	return newResolver(ttl, func(ctx context.Context, host string) ([]net.IP, error) {
 		return net.DefaultResolver.LookupIP(ctx, "ip", host)
 	}, time.Now)
 }
 
-func newFilter(allowed string, ttl time.Duration, lookup func(context.Context, string) ([]net.IP, error), now func() time.Time) (*Filter, error) {
-	allowed = strings.TrimSpace(allowed)
-	if allowed == "all" {
+func newResolver(ttl time.Duration, lookup func(context.Context, string) ([]net.IP, error), now func() time.Time) *Resolver {
+	return &Resolver{ttl: ttl, lookup: lookup, now: now, domains: cache.NewLimited[*domainIPs](max(keepDomain, ttl), maxDomains, nil)}
+}
+
+// domain returns the entry of a domain, a new one without addresses if it is not known yet.
+func (r *Resolver) domain(name string) *domainIPs {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	d, ok := r.domains.Get(name)
+	if !ok {
+		d = &domainIPs{name: name}
+		r.domains.Set(name, d)
+	}
+	return d
+}
+
+// Filter allows clients by IP, based on a list ("all", or a comma-separated list of domains, IP addresses and IP
+// ranges).
+type Filter struct {
+	all      bool
+	ranges   []netip.Prefix // listed addresses and ranges, which need no lookup
+	domains  []*domainIPs   // kept here too, so a filter does not lose the ones the Resolver forgets
+	resolver *Resolver
+}
+
+// Filter parses a list. It makes no lookup, so a filter for a single request is cheap.
+func (r *Resolver) Filter(list string) (*Filter, error) {
+	if strings.TrimSpace(list) == allowAll {
 		return &Filter{all: true}, nil
 	}
-	f := &Filter{entries: map[string]*domainIPs{}, ttl: ttl, lookup: lookup, now: now}
-	for _, d := range strings.Split(allowed, ",") {
-		if d = strings.TrimSpace(d); d == "" {
-			continue
-		}
-		if looksLikeIP(d) {
-			p, err := parseRange(d)
-			if err != nil {
-				return nil, fmt.Errorf("ALLOWED_DOMAIN: %q is not a valid IP address or range: %w", d, err)
-			}
-			f.ranges = append(f.ranges, p)
-		} else if f.entries[d] == nil {
-			f.domains = append(f.domains, d)
-			f.entries[d] = &domainIPs{}
-		}
+	entries, err := parse(list)
+	if err != nil {
+		return nil, err
 	}
-	if len(f.domains) == 0 && len(f.ranges) == 0 {
-		return nil, errors.New(`ALLOWED_DOMAIN must be "all" or a comma-separated list of domains, IP addresses and IP ranges`)
+	f := &Filter{resolver: r}
+	for _, e := range entries {
+		if e.domain != "" {
+			f.domains = append(f.domains, r.domain(e.domain))
+		} else {
+			f.ranges = append(f.ranges, e.ips)
+		}
 	}
 	return f, nil
+}
+
+// entry is one entry of a list: a domain, or a range (of one address for a listed address).
+type entry struct {
+	domain string
+	ips    netip.Prefix
+}
+
+func (e entry) String() string {
+	switch {
+	case e.domain != "":
+		return e.domain
+	case e.ips.IsSingleIP():
+		return e.ips.Addr().String()
+	default:
+		return e.ips.String()
+	}
+}
+
+// parse reads the entries of a list that is not "all". Empty and repeated entries are left out.
+func parse(list string) ([]entry, error) {
+	var entries []entry
+	for _, text := range strings.Split(list, ",") {
+		if text = strings.TrimSpace(text); text == "" {
+			continue
+		}
+		var e entry
+		if looksLikeIP(text) {
+			p, err := parseRange(text)
+			if err != nil {
+				return nil, fmt.Errorf("%q is not a valid IP address or range: %w", text, err)
+			}
+			e.ips = p
+		} else {
+			e.domain = strings.ToLower(text)
+		}
+		if !slices.Contains(entries, e) {
+			entries = append(entries, e)
+		}
+	}
+	if len(entries) == 0 {
+		return nil, errors.New(`must be "all" or a comma-separated list of domains, IP addresses and IP ranges`)
+	}
+	return entries, nil
+}
+
+// domainPattern is the form of a domain: labels of letters, digits, - and _, with dots between them.
+var domainPattern = regexp.MustCompile(`^([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.?$`)
+
+// maxDomainLength is the length of the longest domain in DNS, as text.
+const maxDomainLength = 253
+
+// Normalize checks a list that a user entered and returns it in one form ("a.example, 192.0.2.0/24") with the number
+// of its entries. It is stricter than Filter: a domain that cannot exist is an error, since nobody would see in the
+// log that it never resolves.
+func Normalize(list string) (normalized string, entries int, err error) {
+	if strings.EqualFold(strings.TrimSpace(list), allowAll) {
+		return allowAll, 1, nil
+	}
+	parsed, err := parse(list)
+	if err != nil {
+		return "", 0, err
+	}
+	texts := make([]string, len(parsed))
+	for i, e := range parsed {
+		if e.domain == allowAll {
+			return "", 0, errors.New(`"all" cannot be combined with other entries`)
+		}
+		if e.domain != "" && (len(e.domain) > maxDomainLength || !domainPattern.MatchString(e.domain)) {
+			return "", 0, fmt.Errorf("%q is not a valid domain", e.domain)
+		}
+		texts[i] = e.String()
+	}
+	return strings.Join(texts, ", "), len(texts), nil
 }
 
 // looksLikeIP reports whether an entry is meant as an IP address or range: it has a character that no domain
@@ -108,7 +214,7 @@ func parseRange(entry string) (netip.Prefix, error) {
 	return p.Masked(), nil
 }
 
-// AllowsAll reports whether ALLOWED_DOMAIN is "all".
+// AllowsAll reports whether the list is "all".
 func (f *Filter) AllowsAll() bool {
 	return f.all
 }
@@ -131,7 +237,7 @@ func (f *Filter) Allowed(ip net.IP) bool {
 		}
 	}
 	for _, domain := range f.domains {
-		for _, candidate := range f.ips(domain) {
+		for _, candidate := range f.resolver.ips(domain) {
 			if candidate.Equal(ip) {
 				return true
 			}
@@ -140,25 +246,25 @@ func (f *Filter) Allowed(ip net.IP) bool {
 	return false
 }
 
-// ips returns the addresses of domain, looked up again when they expired. A failed lookup keeps the addresses
+// ips returns the addresses of a domain, looked up again when they expired. A failed lookup keeps the addresses
 // of the last good one and is tried again after failRetry.
-func (f *Filter) ips(domain string) []net.IP {
-	e := f.entries[domain]
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	now := f.now()
-	if now.Before(e.expires) {
-		return e.ips
+func (r *Resolver) ips(d *domainIPs) []net.IP {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := r.now()
+	if now.Before(d.expires) {
+		return d.ips
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 	defer cancel()
-	resolved, err := f.lookup(ctx, domain)
+	resolved, err := r.lookup(ctx, d.name)
 	if err != nil {
-		e.expires = now.Add(min(failRetry, f.ttl))
-		log.Printf("access: lookup of %s failed, %d known address(es) stay allowed: %v", domain, len(e.ips), err)
-		return e.ips
+		d.expires = now.Add(min(failRetry, r.ttl))
+		log.Printf("access: lookup of %s failed, %d known address(es) stay allowed: %v", d.name, len(d.ips), err)
+		return d.ips
 	}
-	e.ips = resolved
-	e.expires = now.Add(f.ttl)
-	return e.ips
+	d.ips = resolved
+	d.expires = now.Add(r.ttl)
+	r.domains.Set(d.name, d) // remembered for keepDomain from now on
+	return d.ips
 }

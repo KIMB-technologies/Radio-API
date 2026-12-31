@@ -42,7 +42,8 @@ func sampleDump() Dump {
 		{ID: 2, Username: "anna", PasswordHash: "pbkdf2-sha256$600000$salt2$hash2", IsAdmin: false},
 	}
 	d.Radios = []Radio{
-		{ID: 1, UserID: ptr(2), MAC: ptr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), RID: ptr("NAJJG59PI2T0K1L7L5Y8"), Code: "ZdsY0"},
+		{ID: 1, UserID: ptr(2), MAC: ptr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), RID: ptr("NAJJG59PI2T0K1L7L5Y8"), Code: "ZdsY0",
+			AllowedDomain: ptr("home.example, 192.0.2.0/24")},
 		{ID: 2, MAC: nil, RID: ptr("ABCDEFGHIJ"), Code: "Zabc1"},
 		{ID: 10000, Code: "Zbig1"}, // no upper limit for radio ids
 	}
@@ -140,15 +141,24 @@ func TestImportReplacesExistingData(t *testing.T) {
 	assertDump(t, exportDump(t, s), small)
 }
 
-// A dump of an older schema with the same data can be imported, so a backup outlives an update that only adds indexes.
+// A dump of an older schema with the same data can be imported, so a backup outlives an update that adds indexes or a value
+// that may be missing.
 func TestImportOlderSchema(t *testing.T) {
 	s, _ := openTemp(t)
 	d := sampleDump()
 	d.SchemaVersion = minDumpSchema
-	if err := importDump(t, s, d); err != nil {
+	d.Radios[0].AllowedDomain = nil
+	// files of older versions do not have the key
+	doc := bytes.ReplaceAll(encodeDump(t, d), []byte(`,"allowed_domain":null`), nil)
+	if bytes.Contains(doc, []byte("allowed_domain")) {
+		t.Fatal("the document still has allowed_domain")
+	}
+	if err := s.Import(context.Background(), bytes.NewReader(doc)); err != nil {
 		t.Fatal(err)
 	}
-	assertDump(t, exportDump(t, s), sampleDump())
+	want := d
+	want.SchemaVersion = currentSchema
+	assertDump(t, exportDump(t, s), want)
 }
 
 func TestImportRejectsInvalidDumpAndKeepsData(t *testing.T) {
@@ -160,6 +170,7 @@ func TestImportRejectsInvalidDumpAndKeepsData(t *testing.T) {
 		"invalid radio code":   func(d *Dump) { d.Radios[0].Code = "bad" },
 		"invalid MAC":          func(d *Dump) { d.Radios[0].MAC = ptr("XYZ") },
 		"invalid RID":          func(d *Dump) { d.Radios[0].RID = ptr("short") },
+		"invalid networks":     func(d *Dump) { d.Radios[0].AllowedDomain = ptr("192.0.2.300") },
 		"user without hash":    func(d *Dump) { d.Users[0].PasswordHash = "" },
 		"item id below 1000":   func(d *Dump) { d.Items[0].ID = 999 },
 		"invalid item kind":    func(d *Dump) { d.Items[1].Kind = "video" },

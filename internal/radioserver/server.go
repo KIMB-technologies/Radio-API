@@ -1,7 +1,7 @@
 // Package radioserver is the route of the Radio-API for radios: every path that is not /api/ or /app/.
 // It identifies the radio as the legacy index.php did: by its MAC (old XML radios, the mac parameter) or
 // its R-ID (new JSON radios, the Authorization header). The radio is registered on first contact and
-// passed to the XML or JSON adapter. Streams are not served here: they are the stream route of
+// passed to the XML or JSON adapter. A radio with allowed networks is refused (403) from all others. Streams are not served here: they are the stream route of
 // /api/radios/{id}/utils/stream/{streamId}, which the links of the radios point to.
 package radioserver
 
@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
@@ -57,6 +58,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("radioserver: identify radio: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if !s.svc.RadioAllows(rd, access.ClientIP(r)) {
+		http.Error(w, "Not Allowed!", http.StatusForbidden) // as a client outside of ALLOWED_DOMAIN
 		return
 	}
 	r = r.WithContext(radioapi.WithRadio(r.Context(), rd))

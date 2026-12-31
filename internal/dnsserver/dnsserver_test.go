@@ -110,7 +110,7 @@ func (f *fakeUpstream) count(key string) int {
 
 func newTestServer(t *testing.T, f *fakeUpstream, allowed string, change func(*Options)) *Server {
 	t.Helper()
-	filter, err := access.New(allowed, time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter(allowed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +429,7 @@ func TestUpstreamIsThisServer(t *testing.T) {
 }
 
 func TestSettings(t *testing.T) {
-	filter, err := access.New("all", time.Minute)
+	filter, err := access.NewResolver(time.Minute).Filter("all")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -103,6 +103,26 @@
 		<p><button type="button" id="unmerge" hidden>{{.Tr "button.unmerge"}}</button></p>
 	</section>
 	<section>
+		<h2>{{.Tr "edit.network.heading"}}</h2>
+		<p>{{.Tr "edit.network.hint"}}</p>
+		<details>
+			<summary>{{.Tr "help.network.title"}}</summary>
+			<ul>
+				<li>{{.Tr "help.network.domain"}} <code>home.example.org</code></li>
+				<li>{{.Tr "help.network.address"}} <code>192.0.2.7</code></li>
+				<li>{{.Tr "help.network.range"}} <code>192.0.2.0/24</code></li>
+				<li>{{.Tr "help.network.blocked"}}</li>
+			</ul>
+		</details>
+		<p id="network-ip" hidden>{{.Tr "edit.network.ip"}} <strong id="client-ip"></strong></p>
+		<p id="network-ipv6" class="hint" hidden>{{.Tr "edit.network.ipv6"}}</p>
+		<form id="network-form" class="stack">
+			<label>{{.Tr "edit.network.list"}}<input name="allowed_domain" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="network-empty"></label>
+			<p id="network-empty" class="hint">{{.Tr "edit.network.empty"}}</p>
+			<div class="buttons"><button type="submit" class="primary">{{.Tr "button.save"}}</button></div>
+		</form>
+	</section>
+	<section>
 		<h2>{{.Tr "edit.export.heading"}}</h2>
 		<p>{{.Tr "edit.export.hint"}}</p>
 		<p class="hint" data-merged hidden>{{.Tr "edit.export.merged"}}</p>

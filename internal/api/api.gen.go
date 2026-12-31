@@ -351,6 +351,25 @@ func (e RadioCategoryParamsType) Valid() bool {
 	}
 }
 
+// AllowedDomain defines model for AllowedDomain.
+type AllowedDomain struct {
+	// AllowedDomain Domains, IP addresses and IP ranges, separated by commas; null without a limit
+	//
+	// Example: home.example.org, 192.0.2.7, 2001:db8:abcd::/48
+	AllowedDomain *string `json:"allowed_domain"`
+}
+
+// AllowedDomainInput defines model for AllowedDomainInput.
+type AllowedDomainInput struct {
+	// AllowedDomain In the format of the server setting `ALLOWED_DOMAIN`, a comma-separated list of domains (their resolved IP
+	// addresses), IP addresses and IP ranges, or `all` to remove the limit. At most 10 entries (more on a server
+	// that was built with a user limit factor)
+	//
+	//
+	// Example: home.example.org, 192.0.2.7, 2001:db8:abcd::/48
+	AllowedDomain string `json:"allowed_domain"`
+}
+
 // BrowserStation defines model for BrowserStation.
 type BrowserStation struct {
 	Description string `json:"description"`
@@ -379,6 +398,14 @@ type CategoryInput struct {
 type Claim struct {
 	// Code GUI code shown on the radio
 	Code string `json:"code"`
+}
+
+// ClientIp defines model for ClientIp.
+type ClientIp struct {
+	// Ip IPv4 or IPv6 address of the client; null if a reverse proxy sent a value that is no IP address
+	//
+	// Example: 192.0.2.7
+	Ip *string `json:"ip"`
 }
 
 // Credentials defines model for Credentials.
@@ -478,6 +505,9 @@ type DatabaseLastStream struct {
 
 // DatabaseRadio defines model for DatabaseRadio.
 type DatabaseRadio struct {
+	// AllowedDomain Networks the radio may call the Radio-API from, null without a limit. Missing in files of older versions
+	AllowedDomain *string `json:"allowed_domain"`
+
 	// Code GUI code
 	Code string  `json:"code"`
 	Id   int     `json:"id"`
@@ -1079,6 +1109,9 @@ type ChangeOwnPasswordJSONRequestBody = PasswordChange
 // ClaimRadioJSONRequestBody defines body for ClaimRadio for application/json ContentType.
 type ClaimRadioJSONRequestBody = Claim
 
+// SetAllowedDomainJSONRequestBody defines body for SetAllowedDomain for application/json ContentType.
+type SetAllowedDomainJSONRequestBody = AllowedDomainInput
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryInput
 
@@ -1274,6 +1307,9 @@ type ServerInterface interface {
 	// GetMe Get the user of the token
 	// (GET /api/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// GetMyIp Get the IP address this request comes from, as the server sees it
+	// (GET /api/me/ip)
+	GetMyIp(w http.ResponseWriter, r *http.Request)
 	// ChangeOwnPassword Change the password of the user of the token; its other tokens are revoked, this one stays valid
 	// (PUT /api/me/password)
 	ChangeOwnPassword(w http.ResponseWriter, r *http.Request)
@@ -1289,6 +1325,15 @@ type ServerInterface interface {
 	// DeleteRadio Delete a radio; allowed for its user and for admins
 	// (DELETE /api/radios/{id})
 	DeleteRadio(w http.ResponseWriter, r *http.Request, id Id)
+	// DeleteAllowedDomain Let this radio call the Radio-API from all networks that ALLOWED_DOMAIN allows
+	// (DELETE /api/radios/{id}/allowed-domain)
+	DeleteAllowedDomain(w http.ResponseWriter, r *http.Request, id Id)
+	// GetAllowedDomain Get the networks this radio may call the Radio-API from
+	// (GET /api/radios/{id}/allowed-domain)
+	GetAllowedDomain(w http.ResponseWriter, r *http.Request, id Id)
+	// SetAllowedDomain Set the networks this radio may call the Radio-API from
+	// (PUT /api/radios/{id}/allowed-domain)
+	SetAllowedDomain(w http.ResponseWriter, r *http.Request, id Id)
 	// ListCategories List the categories of a radio, sorted by name
 	// (GET /api/radios/{id}/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, id Id)
@@ -1373,7 +1418,7 @@ type ServerInterface interface {
 	// RadioStations The stations without a category, and the categories that hold stations
 	// (GET /api/radios/{id}/radio/stations)
 	RadioStations(w http.ResponseWriter, r *http.Request, id Id)
-	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge and the merges into it are removed and its radio_token is renewed; allowed for its user and for admins
+	// UnclaimRadio Remove the user from a radio; its stations, podcasts and listening state are kept, its merge, the merges into it and its allowed networks are removed and its radio_token is renewed; allowed for its user and for admins
 	// (POST /api/radios/{id}/unclaim)
 	UnclaimRadio(w http.ResponseWriter, r *http.Request, id Id)
 	// ImageItem The logo of a station, of a podcast (its episodes share it) or of a Radio-Browser station, as a 256x256 PNG
@@ -1670,6 +1715,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyIp operation middleware
+func (siw *ServerInterfaceWrapper) GetMyIp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyIp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeOwnPassword operation middleware
 func (siw *ServerInterfaceWrapper) ChangeOwnPassword(w http.ResponseWriter, r *http.Request) {
 
@@ -1762,6 +1821,84 @@ func (siw *ServerInterfaceWrapper) DeleteRadio(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteRadio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAllowedDomain operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAllowedDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAllowedDomain(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAllowedDomain operation middleware
+func (siw *ServerInterfaceWrapper) GetAllowedDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAllowedDomain(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAllowedDomain operation middleware
+func (siw *ServerInterfaceWrapper) SetAllowedDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAllowedDomain(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3078,6 +3215,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/me/password", wrapper.ChangeOwnPassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/me/ip", wrapper.GetMyIp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios", wrapper.ListOwnRadios)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/radios/claim", wrapper.ClaimRadio)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}", wrapper.DeleteRadio)
@@ -3109,6 +3247,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.DeleteMerge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.GetMerge)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/merge", wrapper.SetMerge)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/radios/{id}/allowed-domain", wrapper.DeleteAllowedDomain)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/allowed-domain", wrapper.GetAllowedDomain)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/radios/{id}/allowed-domain", wrapper.SetAllowedDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radio-browser/search", wrapper.SearchBrowserStations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio-browser-recent", wrapper.ListRadioBrowserRecent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/radios/{id}/radio", wrapper.RadioRoot)
