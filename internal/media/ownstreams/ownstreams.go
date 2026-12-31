@@ -15,7 +15,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
@@ -67,7 +66,7 @@ func Parse(body []byte) (streams []Stream, cut int, err error) {
 // streamOf reads one entry of the list with the ID id.
 func streamOf(id int, item map[string]any) Stream {
 	s := Stream{ID: id, Live: true}
-	if u, ok := item["url"].(string); ok && validURL(u) {
+	if u, ok := item["url"].(string); ok && outbound.IsHTTPURL(u) {
 		s.URL = u
 	}
 	name := "Invalid Name"
@@ -84,16 +83,10 @@ func streamOf(id int, item map[string]any) Stream {
 	if v, ok := item["proxy"].(bool); ok {
 		s.Proxy = v
 	}
-	if l, ok := item["logo"].(string); ok && validURL(l) {
+	if l, ok := item["logo"].(string); ok && outbound.IsHTTPURL(l) {
 		s.Logo = l
 	}
 	return s
-}
-
-// validURL reports whether s is an absolute http or https URL with a host.
-func validURL(s string) bool {
-	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // Loader fetches the list and keeps it in memory for the cache lifetime (CACHE_EXPIRE). A failed fetch keeps the

@@ -17,7 +17,7 @@ const (
 
 	maxNameLength = 200
 	maxDescLength = 1000
-	maxURLLength  = 1000
+	maxURLLength  = 2000
 )
 
 // MaxItems is how many stations and podcasts a radio can have together. A radio that has more already keeps

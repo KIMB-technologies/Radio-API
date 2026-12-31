@@ -140,19 +140,6 @@ func (s *Service) browserStream(ctx context.Context, uuid string) (media.Stream,
 	return media.Stream{URL: cached.URL}, nil
 }
 
-// Identity patterns: the MAC of an old radio (XML) and the R-ID of a new radio (JSON), as the legacy app
-// wrote them.
-var (
-	macPattern = regexp.MustCompile(`^[0-9a-f]{28,40}$`)
-	ridPattern = regexp.MustCompile(`^[0-9A-Z]{10,20}$`)
-)
-
-// ValidMAC reports whether s has the form of a MAC.
-func ValidMAC(s string) bool { return macPattern.MatchString(s) }
-
-// ValidRID reports whether s has the form of an R-ID.
-func ValidRID(s string) bool { return ridPattern.MatchString(s) }
-
 // RadioByToken returns the radio of a utility token (radio_token), which the stream and logo routes accept
 // from the radio. Unlike RegisterRadio it never creates a radio: an unknown or malformed token is ErrNotFound.
 func (s *Service) RadioByToken(ctx context.Context, token string) (store.Radio, error) {

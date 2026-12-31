@@ -14,6 +14,7 @@ import (
 
 	"kimb-technologies.eu/radio-api/internal/access"
 	"kimb-technologies.eu/radio-api/internal/radioapi"
+	"kimb-technologies.eu/radio-api/internal/radioid"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 
@@ -76,14 +77,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // identify returns the MAC of an old radio (mac parameter) or else the R-ID of a new radio (the
 // Authorization header: base64 of "R-ID:..."). Both are nil if the request has neither.
 func identify(r *http.Request) (mac, rid *string) {
-	if m := r.URL.Query().Get("mac"); service.ValidMAC(m) {
+	if m := r.URL.Query().Get("mac"); radioid.ValidMAC(m) {
 		return &m, nil
 	}
 	if h := r.Header.Get("Authorization"); h != "" {
 		raw, err := base64.StdEncoding.DecodeString(h)
 		if err == nil && strings.Contains(string(raw), ":") {
 			id := strings.SplitN(string(raw), ":", 2)[0]
-			if service.ValidRID(id) {
+			if radioid.ValidRID(id) {
 				return nil, &id
 			}
 		}

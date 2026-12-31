@@ -135,7 +135,7 @@ func NewSession(key Key, kind Kind, files []File, now time.Time, shuffle func(n 
 		failures: &failures{now: time.Now, list: map[int]failure{}}}
 	for _, f := range usable {
 		if s.cycle+f.Size > MaxLength {
-			break
+			continue
 		}
 		s.files = append(s.files, f)
 		s.cycle += f.Size

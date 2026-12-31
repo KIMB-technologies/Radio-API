@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/radioid"
 	"kimb-technologies.eu/radio-api/internal/utils/limit"
 )
 
@@ -282,10 +283,10 @@ func (s *Store) ClaimRadio(ctx context.Context, userID int, code string) (Radio,
 
 // validateRadio checks the identifiers of a radio before they reach the database.
 func validateRadio(rd Radio) error {
-	if rd.MAC != nil && !macPattern.MatchString(*rd.MAC) {
+	if rd.MAC != nil && !radioid.ValidMAC(*rd.MAC) {
 		return invalidf("mac must be 28 to 40 lowercase hex digits")
 	}
-	if rd.RID != nil && !ridPattern.MatchString(*rd.RID) {
+	if rd.RID != nil && !radioid.ValidRID(*rd.RID) {
 		return invalidf("r_id must be 10 to 20 uppercase letters or digits")
 	}
 	return nil

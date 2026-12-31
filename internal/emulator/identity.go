@@ -9,21 +9,9 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	"regexp"
+
+	"kimb-technologies.eu/radio-api/internal/radioid"
 )
-
-// The forms the server accepts for an identity (see service.ValidMAC and service.ValidRID). They are
-// copied here, so the emulator does not import the server packages.
-var (
-	macPattern = regexp.MustCompile(`^[0-9a-f]{28,40}$`)
-	ridPattern = regexp.MustCompile(`^[0-9A-Z]{10,20}$`)
-)
-
-// ValidMAC reports whether s has the form of an XML radio's MAC.
-func ValidMAC(s string) bool { return macPattern.MatchString(s) }
-
-// ValidRID reports whether s has the form of a JSON radio's R-ID.
-func ValidRID(s string) bool { return ridPattern.MatchString(s) }
 
 // Identity is what the emulator presents as a radio. An XML radio identifies by its MAC, a JSON radio by
 // its R-ID. The server registers an unknown identity on first contact, so the identity is kept between runs.
@@ -79,7 +67,7 @@ func LoadIdentity(path string) (id Identity, created bool, err error) {
 	if err := json.Unmarshal(raw, &id); err != nil {
 		return Identity{}, false, fmt.Errorf("identity file %s: %w", path, err)
 	}
-	if !ValidMAC(id.MAC) || !ValidRID(id.RID) {
+	if !radioid.ValidMAC(id.MAC) || !radioid.ValidRID(id.RID) {
 		return Identity{}, false, fmt.Errorf("identity file %s has an invalid mac or rid; delete it to get a new one", path)
 	}
 	return id, false, nil
@@ -100,13 +88,13 @@ func saveIdentity(path string, id Identity) error {
 // Override returns id with mac and rid replaced where they are not empty. The override is not stored.
 func (id Identity) Override(mac, rid string) (Identity, error) {
 	if mac != "" {
-		if !ValidMAC(mac) {
+		if !radioid.ValidMAC(mac) {
 			return id, fmt.Errorf("-mac %q is not a valid MAC (28 to 40 lowercase hex digits)", mac)
 		}
 		id.MAC = mac
 	}
 	if rid != "" {
-		if !ValidRID(rid) {
+		if !radioid.ValidRID(rid) {
 			return id, fmt.Errorf("-rid %q is not a valid R-ID (10 to 20 upper case letters and digits)", rid)
 		}
 		id.RID = rid

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kimb-technologies.eu/radio-api/internal/media"
 	"kimb-technologies.eu/radio-api/internal/service"
 )
 
@@ -70,7 +71,8 @@ func (s *Server) NextcloudItem(w http.ResponseWriter, r *http.Request, id Id, st
 	body := s.svc.NextcloudBody(r.Context(), plan)
 	defer body.Close()
 	// the radio gets each part as it is read, not when the buffer is full
-	if _, err := io.Copy(flushingWriter{w: w, rc: http.NewResponseController(w)}, body); err != nil && r.Context().Err() == nil {
+	writer := flushingWriter{w: w, rc: http.NewResponseController(w)}
+	if err := media.CopyStream(r.Context(), writer, body); err != nil && r.Context().Err() == nil {
 		log.Printf("api: nextcloud stream of station %d of radio %d: %v", sid.ID, id, err)
 	}
 }

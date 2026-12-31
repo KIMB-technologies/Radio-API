@@ -114,8 +114,13 @@ func Stream(w http.ResponseWriter, r *http.Request, client *http.Client, rawURL 
 	if w.Header().Get("Content-Length") == "" {
 		_ = http.NewResponseController(w).Flush() // a live stream may start with little audio, so send the header now
 	}
-	_ = copyRateLimited(r.Context(), w, resp.Body, maxStreamBytesPerSec, streamBurstBytes)
+	_ = CopyStream(r.Context(), w, resp.Body)
 	return nil
+}
+
+// CopyStream copies a proxied audio stream to dst at the stream bandwidth limit.
+func CopyStream(ctx context.Context, dst io.Writer, src io.Reader) error {
+	return copyRateLimited(ctx, dst, src, maxStreamBytesPerSec, streamBurstBytes)
 }
 
 // copyRateLimited copies src to dst using a token bucket capped at bytesPerSec with an initial burst.

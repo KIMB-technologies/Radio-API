@@ -11,6 +11,7 @@ import (
 
 	buildinfo "kimb-technologies.eu/radio-api"
 	"kimb-technologies.eu/radio-api/internal/access"
+	"kimb-technologies.eu/radio-api/internal/radioid"
 )
 
 const (
@@ -19,8 +20,6 @@ const (
 )
 
 var (
-	macPattern = regexp.MustCompile(`^[0-9a-f]{28,40}$`)
-	ridPattern = regexp.MustCompile(`^[0-9A-Z]{10,20}$`)
 	// codePattern is the form of a GUI code: a letter and 4 to 7 letters or digits. New codes have 8 characters
 	// (see newCode); the 5 of the legacy app ("Z" and four) stay valid, so that its radios keep their codes.
 	codePattern = regexp.MustCompile(`^[A-Za-z][0-9A-Za-z]{4,7}$`)
@@ -323,10 +322,10 @@ func (d Dump) validate() error {
 		if !codePattern.MatchString(rd.Code) {
 			return fmt.Errorf("radio %d: invalid code", rd.ID)
 		}
-		if rd.MAC != nil && !macPattern.MatchString(*rd.MAC) {
+		if rd.MAC != nil && !radioid.ValidMAC(*rd.MAC) {
 			return fmt.Errorf("radio %d: invalid MAC", rd.ID)
 		}
-		if rd.RID != nil && !ridPattern.MatchString(*rd.RID) {
+		if rd.RID != nil && !radioid.ValidRID(*rd.RID) {
 			return fmt.Errorf("radio %d: invalid RID", rd.ID)
 		}
 		if rd.AllowedDomain != nil {

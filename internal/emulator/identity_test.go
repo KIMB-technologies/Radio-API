@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"kimb-technologies.eu/radio-api/internal/radioid"
 )
 
 func TestNewIdentityIsValid(t *testing.T) {
@@ -12,7 +14,7 @@ func TestNewIdentityIsValid(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !ValidMAC(id.MAC) || !ValidRID(id.RID) {
+		if !radioid.ValidMAC(id.MAC) || !radioid.ValidRID(id.RID) {
 			t.Fatalf("invalid identity %+v", id)
 		}
 	}

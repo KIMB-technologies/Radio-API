@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kimb-technologies.eu/radio-api/internal/radioid"
 )
 
 // The export of the legacy PHP app ("Import & Export" in its GUI, legacy/php/classes/ImExport.php) is one JSON
@@ -273,13 +275,13 @@ func parseLegacy(r io.Reader) ([]legacyRadio, []string, error) {
 		}
 		// an identifier the radios cannot send is left out (or, for the code, replaced on import), with a warning
 		lr := &legacyRadio{id: id, code: v[1]}
-		if macPattern.MatchString(v[0]) {
+		if radioid.ValidMAC(v[0]) {
 			lr.mac = &v[0]
 		} else {
 			lr.warnings = append(lr.warnings, fmt.Sprintf("invalid MAC %q left out", v[0]))
 		}
 		if len(v) == 3 {
-			if ridPattern.MatchString(v[2]) {
+			if radioid.ValidRID(v[2]) {
 				lr.rid = &v[2]
 			} else {
 				lr.warnings = append(lr.warnings, fmt.Sprintf("invalid R-ID %q left out", v[2]))

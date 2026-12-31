@@ -1,7 +1,9 @@
 package media
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"net/http"
 
 	"kimb-technologies.eu/radio-api/internal/media/proxy"
@@ -28,4 +30,9 @@ func Play(w http.ResponseWriter, r *http.Request, client *http.Client, s Stream)
 	}
 	http.Redirect(w, r, s.URL, http.StatusFound)
 	return nil
+}
+
+// CopyStream copies audio to dst with the bandwidth limit of a proxied stream.
+func CopyStream(ctx context.Context, dst io.Writer, src io.Reader) error {
+	return proxy.CopyStream(ctx, dst, src)
 }

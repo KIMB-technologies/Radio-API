@@ -56,6 +56,17 @@ func TestNewSessionCapsLength(t *testing.T) {
 	}
 }
 
+func TestNewSessionSkipsOversizedFile(t *testing.T) {
+	files := []File{
+		{Name: "huge.mp3", Size: MaxLength + 1},
+		{Name: "small.mp3", Size: 20},
+	}
+	s := NewSession(Key{}, KindMP3, files, time.Now(), noShuffle)
+	if len(s.files) != 1 || s.files[0].Name != "small.mp3" {
+		t.Fatalf("files = %+v, want small.mp3", s.Files())
+	}
+}
+
 func TestNewSessionEmpty(t *testing.T) {
 	s := NewSession(Key{}, KindMP3, []File{{Name: "a.ogg", Size: 5}}, time.Now(), noShuffle)
 	if s.Total() != 0 || len(s.Files()) != 0 {
