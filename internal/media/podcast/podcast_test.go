@@ -119,6 +119,10 @@ func TestLoadNextcloudAndCache(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		// without it, WebDAV asks for the files in all subfolders too
+		if got := r.Header.Get("Depth"); got != "1" {
+			t.Errorf("Depth = %q, want 1", got)
+		}
 		w.WriteHeader(http.StatusMultiStatus)
 		_, _ = w.Write([]byte(listing))
 	}))

@@ -189,6 +189,34 @@ Logos can be PNG, JPEG, GIF, WebP, TIFF, BMP, ICO or SVG. The logo you enter for
 
 The list is kept for `CACHE_EXPIRE`. Its URL may be on a local address, since the admin set it; the streams in it follow `PROXY_LOCAL_RANGE` when they are played.
 
+### Nextcloud
+A Nextcloud share is a folder with audio files, shared by a public link without a password. It can be added as a station or as a podcast. *Radio-API* needs no app or account on the Nextcloud server (version 31 or newer); it uses the public WebDAV interface.
+
+**1. The link is split** into the address of the server and the token of the share. `https://cloud.example.com/s/AbCdEf123` gives the server `https://cloud.example.com` and the token `AbCdEf123`. A server in a subfolder (`https://example.com/cloud/s/…`) and links with `/index.php/s/…` work too. The token may only have letters and digits, and nothing may follow it except a `/`.
+
+**2. The files are listed** with a WebDAV request. The token is the username, the password is empty:
+
+```http
+PROPFIND /public.php/webdav/ HTTP/1.1
+Host: cloud.example.com
+Authorization: Basic <base64 of "AbCdEf123:">
+Depth: 1
+```
+
+The answer is the usual WebDAV XML. *Radio-API* reads `href` (the file name), `getcontenttype` and `getcontentlength` of each file. Files of type `audio/*` are used, and an image whose name starts with `logo` becomes the logo of a podcast. The list is kept for `CACHE_EXPIRE`. `Depth: 1` asks for the shared folder only: files in subfolders are not used.
+
+**3. The files are loaded** with the token in the URL and without an `Authorization` header:
+
+```http
+GET /public.php/dav/files/AbCdEf123/episode%201.mp3 HTTP/1.1
+Host: cloud.example.com
+```
+
+- Podcast: the radio loads the file from this URL itself, or *Radio-API* does if **Stream through the server** is on.
+- Station: *Radio-API* always loads the files and joins them to one stream. It uses only `.mp3` and `.aac` files whose size is in the list, and asks for parts of files with `Range` headers.
+
+**Other servers**: any server works that has share links of this form and answers both requests as above. If its WebDAV paths differ, a reverse proxy in front of it can rewrite the two paths. This is not tested with other servers than Nextcloud. For a server in your local network, set `PROXY_LOCAL_RANGE = true`.
+
 ### DNS server
 *Radio-API* (full build only) can be the DNS server of your radios, on the same server and next to the web API server.
 It answers for the radio domains (`wifiradiofrontier.com`, `internetradiofrontier.com`, and subdomains of them) with the address of *Radio-API*, and responds normally for all other names by using `DNS_UPSTREAM`.

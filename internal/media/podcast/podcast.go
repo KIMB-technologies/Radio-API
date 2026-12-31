@@ -338,6 +338,7 @@ func (l *Loader) loadNextcloud(ctx context.Context, rawURL string) (Feed, error)
 
 	header := http.Header{}
 	header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(share+":")))
+	header.Set("Depth", "1") // the shared folder only; without it, WebDAV means all subfolders too
 	body, err := l.get(ctx, "PROPFIND", server+"/public.php/webdav/", header)
 	if err != nil {
 		return Feed{}, err
