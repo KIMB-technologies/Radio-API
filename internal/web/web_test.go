@@ -321,7 +321,7 @@ func TestBuildType(t *testing.T) {
 		t.Errorf("the footer has no %q", want)
 	}
 	// The texts are also in the page as JSON for the scripts, so only the paragraph counts.
-	want, not := "<p>The logo cache is off", "<p>This is the minimal build"
+	want, not := "<p>The logo cache is off", "<p>This server runs the minimal build"
 	if buildinfo.Type == "minimal" {
 		want, not = not, want
 	}
